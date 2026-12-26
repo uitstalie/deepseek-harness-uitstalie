@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { Context } from '@deepseek-ai/cordis'
 import Storage from '@deepseek-ai/dsh-storage'
 import { JsonStorageBackend } from '@deepseek-ai/dsh-storage-json'
-import { WORKSPACE_STORAGE_ROUTE_BACKEND, WORKSPACE_BUNDLE_PACKAGE } from '@deepseek-ai/dsh-workspace-storage'
+import { WORKSPACE_STORAGE_ROUTE_BACKEND } from '@deepseek-ai/dsh-workspace-storage'
 import { afterEach, expect, it, vi } from 'vitest'
 import * as LegacyStartup from '../src/startup.ts'
 
@@ -33,5 +33,5 @@ it('keeps the old workspace-tools/startup row working through the built-in stora
   expect(LegacyStartup.name).toBe('workspace-storage')
   expect(LegacyStartup.inject).toEqual(['storage'])
   expect(ctx.storage.backend.get(WORKSPACE_STORAGE_ROUTE_BACKEND)).toBeDefined()
-  expect(registerRemovalGuard).toHaveBeenCalledWith(WORKSPACE_BUNDLE_PACKAGE, expect.any(Function))
+  expect(registerRemovalGuard).toHaveBeenCalledWith('@deepseek-ai/dsh-uitstalie-workspace', expect.any(Function))
 })

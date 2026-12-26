@@ -5,11 +5,11 @@
 import { afterEach, expect, test } from 'vitest'
 import { Context } from '@deepseek-ai/cordis'
 import FeatureService from '../src/api.ts'
-import { FEATURES, FEATURE_NAMES, resolveEnabled, resolveLayer } from '../src/feature.ts'
+import { FEATURES, FEATURE_NAMES, resolveEnabled, resolveLayer, type FeatureName } from '../src/feature.ts'
 
 let ctx: Context
 /** The consumer-side read: resolve the service per call; absent means the feature entry is not composed. */
-const featureEnabled = (context: Context, name: 'softToolPolicy' | 'agentInstructions'): boolean =>
+const featureEnabled = (context: Context, name: FeatureName): boolean =>
   context.get('feature')?.isEnabled(name) ?? false
 
 afterEach(async () => {
@@ -27,6 +27,8 @@ test('every defined feature defaults to enabled', async () => {
   }
   expect(service.softToolPolicy.isEnabled()).toBe(true)
   expect(service.agentInstructions.isEnabled()).toBe(true)
+  expect(service.toolPairRepair.isEnabled()).toBe(true)
+  expect(service.compactionUnload.isEnabled()).toBe(true)
 })
 
 test('an explicit false turns a single feature off, and isDisabled is its inverse', async () => {
@@ -42,10 +44,8 @@ test('an explicit false turns a single feature off, and isDisabled is its invers
 
 test('turning every switch off leaves all of them disabled', async () => {
   ctx = new Context()
-  await ctx.plugin(FeatureService, {
-    softToolPolicy: false,
-    agentInstructions: false,
-  })
+  const allOff = Object.fromEntries(FEATURE_NAMES.map(name => [name, false]))
+  await ctx.plugin(FeatureService, allOff)
   const service = ctx.get('feature')!
   for (const name of FEATURE_NAMES) expect(service.isDisabled(name)).toBe(true)
 })

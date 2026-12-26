@@ -27,10 +27,9 @@ import z from '@deepseek-ai/schemastery'
 import { z as zod } from 'zod'
 import { Remote, RemoteError, TypertRemoteService } from '@deepseek-ai/dsh-typert-protocol'
 import type { Session, SessionEvent } from '@deepseek-ai/dsh-session'
-import type { SandboxMode } from '@deepseek-ai/dsh-sandbox'
+import type { RetiredSandboxMode, SandboxMode } from '@deepseek-ai/dsh-sandbox'
 import { SANDBOX_MODES, setSandboxMode } from '@deepseek-ai/dsh-sandbox-policy'
-// uitstalie-deepseek-flash, 2026/11/06, DH-902, home-write disabled (Low-integrity whole-tree relabel; no auto-rollback)
-import { assertSandboxModeEnabled, normalizeSandboxMode } from '@deepseek-ai/dsh-sandbox'
+import { RETIRED_SANDBOX_MODES, normalizeSandboxMode } from '@deepseek-ai/dsh-sandbox'
 // Side-effect type import: declaration-merges `ctx.shell` (the capability fact
 // `sandboxMode` this service reads), without a value dependency on the seam.
 import type {} from '@deepseek-ai/dsh-shell'
@@ -107,7 +106,7 @@ export interface KnobState {
   /** Last `permission/preset` payload, or null. */
   preset: string | null
   /** Last `sandbox/mode` payload, or null. */
-  sandbox: SandboxMode | null
+  sandbox: SandboxMode | RetiredSandboxMode | null
   /** Last `approval/policy` payload, or null. */
   approval: ApprovalPolicy | null
 }
@@ -129,10 +128,10 @@ const permissionStateSchema: zod.ZodType<PermissionProjectionState> = zod.object
   sandbox: zod.union([
     zod.literal('read-only'),
     zod.literal('workspace-write'),
-    zod.literal('home-write'),
-    // Compatibility: configurations written before the mode was folded.
-    zod.literal('non-critical-write').transform(() => 'home-write' as const),
     zod.literal('danger-full-access'),
+    // Historical logs may carry a retired mode; decode it so it reports as unmatched
+    // and the sandbox-policy resolver refuses it instead of misreading the log.
+    ...RETIRED_SANDBOX_MODES.map(mode => zod.literal(mode)),
   ]).nullable(),
   approval: zod.union([zod.literal('ask'), zod.literal('never')]).nullable(),
   seeded: zod.boolean(),
@@ -150,7 +149,7 @@ interface EffectivePermission {
   /** Derived preset identity; `custom` when the pair matches no entry or a knob is missing. */
   readonly preset: string
   /** Recorded sandbox mode, absent when the log never recorded one. */
-  readonly sandbox?: SandboxMode
+  readonly sandbox?: SandboxMode | RetiredSandboxMode
   /** Recorded approval policy, absent when the log never recorded one. */
   readonly approval?: ApprovalPolicy
   /** True when a knob is absent: the permission needs its initial pin before it is usable. */
@@ -246,10 +245,7 @@ export class PermissionPresetService extends TypertRemoteService {
   // Inline schema call: the config catalog walks `static Config` statically.
   static Config = z.object({
     presets: z.dict(z.object({
-      // uitstalie-deepseek-flash, 2026/11/06, DH-902, home-write disabled: only the
-      // advertised modes are configurable, and the folded non-critical-write alias
-      // is no longer accepted (its mode cannot be selected).
-      sandbox: z.union([...SANDBOX_MODES] as const).required(),
+      sandbox: z.union(SANDBOX_MODES as SandboxMode[]).required(),
       approval: z.union(APPROVAL_POLICIES as ApprovalPolicy[]).required(),
       name: z.string(),
       description: z.string(),
@@ -258,12 +254,6 @@ export class PermissionPresetService extends TypertRemoteService {
         sandbox: 'workspace-write', approval: 'ask',
         name: 'workspace-write', description: 'Write inside the workspace and permitted temporary directories; wider retries require approval.',
       },
-      // BEGIN uitstalie-deepseek-flash, 2026/11/06, DH-902, home-write disabled (Low-integrity whole-tree relabel; no auto-rollback)
-      // 'home-write': {
-      //   sandbox: 'home-write', approval: 'ask',
-      //   name: 'home-write', description: 'Write inside the user home except force-read-only paths; wider retries require approval.',
-      // },
-      // END uitstalie-deepseek-flash
       'danger-full-access': {
         sandbox: 'danger-full-access', approval: 'never',
         name: 'danger-full-access', description: 'Full file access without approval prompts.',
@@ -287,8 +277,6 @@ export class PermissionPresetService extends TypertRemoteService {
     // The schema defaulted the table — the cast records that runtime fact.
     this.presets = Object.fromEntries(Object.entries(config.presets).map(([name, spec]) => {
       const sandbox = normalizeSandboxMode(spec.sandbox)
-      // uitstalie-deepseek-flash, 2026/11/06, DH-902, home-write disabled: defence in depth for a programmatic bypass of the schema
-      assertSandboxModeEnabled(sandbox)
       return [name, { ...spec, sandbox }]
     }))
     if (CUSTOM_PRESET in this.presets) {
@@ -561,7 +549,7 @@ export class PermissionPresetService extends TypertRemoteService {
   }
 
   /** Resolve the preset for one complete knob pair (the shared mathematics of `current` and the projection unit). */
-  private derive(sandbox: SandboxMode, approval: ApprovalPolicy, preset: string | null): string {
+  private derive(sandbox: SandboxMode | RetiredSandboxMode, approval: ApprovalPolicy, preset: string | null): string {
     const matches = (spec: PresetSpec): boolean => spec.sandbox === sandbox && spec.approval === approval
     if (preset !== null) {
       const spec = this.specOf(preset)
@@ -658,7 +646,7 @@ export class PermissionPresetService extends TypertRemoteService {
       }
       const previousSandbox = before.sandbox
       if (previousSandbox !== undefined && current().sandbox !== previousSandbox) {
-        compensate('sandbox', () => { setSandboxMode(session, previousSandbox) })
+        compensate('sandbox', () => { setSandboxMode(session, normalizeSandboxMode(previousSandbox)) })
       }
       const previousApproval = before.approval
       if (previousApproval !== undefined && current().approval !== previousApproval) {
@@ -728,7 +716,7 @@ export class PermissionPresetService extends TypertRemoteService {
       session.append('permission/preset', { preset: effective, source: 'default' })
     }
     if (sandbox === null) {
-      setSandboxMode(session, sandboxMode, 'default')
+      setSandboxMode(session, this.ctx.shell.sandboxMode as SandboxMode, 'default')
     }
     if (approval === null) {
       setApprovalPolicy(session, approvalPolicy, 'default')

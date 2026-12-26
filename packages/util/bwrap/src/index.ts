@@ -5,8 +5,7 @@
  * @module @deepseek-ai/dsh-util-bwrap
  */
 
-import { existsSync } from 'node:fs'
-import { homeWriteReadOnlyRoots, homeWriteWritableRoots, workspaceWritableRoots } from '@deepseek-ai/dsh-sandbox'
+import { workspaceWritableRoots } from '@deepseek-ai/dsh-sandbox'
 import type { RunnerFailureRule, SandboxPolicy } from '@deepseek-ai/dsh-sandbox'
 
 /** The Bubblewrap executable, resolved through `PATH`. */
@@ -40,17 +39,6 @@ export function bwrapProfileArgs(policy: SandboxPolicy): string[] {
   if (policy.mode === 'workspace-write') {
     args.push('--tmpfs', '/tmp')
     for (const root of workspaceWritableRoots(policy)) args.push('--bind', root, root)
-  }
-  if (policy.mode === 'home-write') {
-    // Every writable root (home, non-system drives on Windows, the session
-    // workspace, temp exceptions) is bound read-write, then each exclusion is
-    // rebound read-only: a later bind on a child wins over its parent mount.
-    for (const root of homeWriteWritableRoots(policy)) {
-      if (existsSync(root)) args.push('--bind', root, root)
-    }
-    for (const root of homeWriteReadOnlyRoots(policy)) {
-      if (existsSync(root)) args.push('--ro-bind', root, root)
-    }
   }
   return args
 }

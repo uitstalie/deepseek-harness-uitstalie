@@ -22,19 +22,16 @@
  * @module @deepseek-ai/dsh-sandbox-policy
  */
 
-import { realpathSync, statSync } from 'node:fs'
-import { isAbsolute, resolve } from 'node:path'
+import { isAbsolute } from 'node:path'
 import { Context, Service } from '@deepseek-ai/cordis'
 import { z as zod } from 'zod'
-import { homeWriteTool } from './home-write-tool.ts'
 import z from '@deepseek-ai/schemastery'
 import type {} from '@deepseek-ai/dsh-agent'
-// uitstalie-deepseek-flash, 2026/11/06, DH-902, home-write disabled (Low-integrity whole-tree relabel; no auto-rollback)
 import {
-  HOME_WRITE_ENABLED, SandboxInvalidRootError, SandboxPreparationError,
-  SandboxSessionCwdError, assertSandboxModeEnabled, homeWriteRoots, normalizeSandboxMode,
+  RETIRED_SANDBOX_MODES, SandboxInvalidRootError, SandboxPreparationError,
+  SandboxSessionCwdError, normalizeSandboxMode,
 } from '@deepseek-ai/dsh-sandbox'
-import type { SandboxExecutionPolicy, SandboxMode } from '@deepseek-ai/dsh-sandbox'
+import type { RetiredSandboxMode, SandboxExecutionPolicy, SandboxMode } from '@deepseek-ai/dsh-sandbox'
 import type { Session } from '@deepseek-ai/dsh-session'
 import type { ProjectionHandle } from '@deepseek-ai/dsh-session-projection'
 import type {} from '@deepseek-ai/dsh-system-prompt'
@@ -42,7 +39,6 @@ import type {} from '@deepseek-ai/dsh-exec-host-policy'
 import type {} from '@deepseek-ai/dsh-working-directory'
 
 export { SANDBOX_MODES, setSandboxMode } from './session-mode.ts'
-export { HOME_WRITE_TOOL_NAME, homeWriteTool } from './home-write-tool.ts'
 
 /** Whether a path is usable as an execution-world grant: absolute and free of NUL bytes. */
 function isExecutionWorldPath(path: string): boolean {
@@ -66,28 +62,6 @@ function resolveAdditionalWritableRoots(roots: readonly string[] | undefined): r
   return Object.freeze([...new Set(roots)])
 }
 
-/** Resolve one configured directory, enforcing the physical-path rule and symlink opt-in. */
-const configuredRoot = (path: string, allowSymlinked: boolean, label: string): string => {
-  if (path.trim() === '' || !isAbsolute(path) || path.includes('\0')) {
-    throw /* plain-error: legacy */ new Error(`sandbox-policy: ${label} must be an absolute path without NUL bytes; got ${JSON.stringify(path)}`)
-  }
-  let physical: string
-  try {
-    physical = realpathSync.native(path)
-  } catch (error: unknown) {
-    throw /* plain-error: legacy */ new Error(`sandbox-policy: ${label} ${JSON.stringify(path)} cannot be resolved: ${String(error)}`)
-  }
-  if (!statSync(physical).isDirectory()) {
-    throw /* plain-error: legacy */ new Error(`sandbox-policy: ${label} ${JSON.stringify(path)} is not a directory`)
-  }
-  if (!allowSymlinked && physical !== resolve(path)) {
-    throw /* plain-error: legacy */ new Error(
-      `sandbox-policy: ${label} ${JSON.stringify(path)} is a symlink spelling; use ${JSON.stringify(physical)} or enable homeWriteAllowSymlinkedRoots`,
-    )
-  }
-  return physical
-}
-
 /** Render the policy without claiming which capabilities are mounted. */
 function renderPolicyContext(policy: SandboxExecutionPolicy): string {
   switch (policy.mode) {
@@ -99,18 +73,6 @@ function renderPolicyContext(policy: SandboxExecutionPolicy): string {
         ? ''
         : ` Additional writable directories: ${JSON.stringify(additional)}. On Windows, these additional grants apply to file tools only, not sandboxed processes.`
       return `Current DSH file policy: workspace-write. Any available operation enforced by the DSH file sandbox may modify files under the session workspace: ${JSON.stringify(policy.workspaceRoot)}.${extra} Some platform temporary areas may also be writable.`
-    }
-    case 'home-write': {
-      // uitstalie-deepseek-flash, 2026/11/06, DH-902, home-write disabled: kept
-      // for the preserved implementation; `resolve()` refuses the mode before
-      // this branch can render.
-      const extra = policy.homeWriteTempRoots === undefined || policy.homeWriteTempRoots.length === 0
-        ? ''
-        : ` Temporary exceptions: ${JSON.stringify(policy.homeWriteTempRoots)}.`
-      const excludes = policy.excludePaths === undefined || policy.excludePaths.length === 0
-        ? ''
-        : ` Excluded (forced read-only even inside a writable root): ${JSON.stringify(policy.excludePaths)}.`
-      return `Current DSH file policy: home-write. The DSH file sandbox may modify files under the session workspace: ${JSON.stringify(policy.workspaceRoot)},${extra} and the home-write roots: ${JSON.stringify(policy.homeWriteRoots)}.${excludes} On Windows the roots are C:\\Users\\<user> plus every fixed drive except the system drive; on Linux and macOS they are the signed-in user's home directory ($HOME, hidden entries included). Everything else is read-only; exclusions win over every root.`
     }
     case 'danger-full-access':
       return 'Current DSH file policy: danger-full-access. The DSH file sandbox does not restrict file modifications by available operations.'
@@ -137,7 +99,7 @@ declare module '@deepseek-ai/cordis' {
  */
 export interface Config {
   /** File-sandbox mode a session starts from (default: `read-only`). */
-  mode?: SandboxMode | 'non-critical-write'
+  mode?: SandboxMode
   /**
    * Absolute root for agentless calls (default: `process.cwd()`). Every Session call
    * uses its own working directory; a Session without one fails with
@@ -152,38 +114,6 @@ export interface Config {
    * `read-only`. Windows process confinement ignores them; harness file tools honor them.
    */
   additionalWritableRoots?: string[]
-  /**
-   * Explicit roots for `home-write`; default: the user home plus every
-   * non-system fixed drive on Windows, the user home elsewhere. Replace the
-   * default, not appended to it. Entries are execution-world paths and may
-   * start with `~`; the session workspace is always added separately. On
-   * Windows a C: root outside the user home is dropped (C: stays read-only).
-   *
-   * Compatibility: `nonCriticalRoots` (the folded mode's old key) and
-   * `homeWriteRoot` (a single root) are accepted aliases.
-   */
-  homeWriteRoots?: string[]
-  /** Compatibility alias for `homeWriteRoots` (the folded `non-critical-write` key). */
-  nonCriticalRoots?: string[]
-  /** Compatibility alias for a single-root `homeWriteRoots` configuration. */
-  homeWriteRoot?: string
-  /**
-   * Directories forced read-only inside `home-write`, even when they sit under
-   * a writable root (default: none — the home is fully writable, credential
-   * stores included). Entries are execution-world absolute paths; a leading
-   * `~` expands on the enforcing host. A trailing `/*` or `/**` means the same
-   * directory subtree; any other glob syntax is rejected. The path must exist
-   * when a confined call resolves the policy.
-   *
-   * Compatibility: `homeWriteReadOnlyRoots` is accepted as an alias.
-   */
-  excludePaths?: string[]
-  /** Compatibility alias for `excludePaths`. */
-  homeWriteReadOnlyRoots?: string[]
-  /** Temporary directories also writable under `home-write` (default: none). */
-  homeWriteTempRoots?: string[]
-  /** Allow symlink spellings for configured home-write roots (default false). */
-  homeWriteAllowSymlinkedRoots?: boolean
 }
 
 /** Inputs that select the sandbox policy for one capability call. */
@@ -208,13 +138,9 @@ export type FsWritableRootsProvider = (session: Session) => readonly string[] | 
 const sandboxModeStateSchema = zod.union([
   zod.literal('read-only'),
   zod.literal('workspace-write'),
-  // uitstalie-deepseek-flash, 2026/11/06, DH-902, home-write disabled: kept so a
-  // persisted home-write/non-critical-write override still decodes; `resolve()`
-  // then refuses it with the disabled-mode error instead of silently widening.
-  zod.literal('home-write'),
-  // Compatibility: logs written before the mode was folded into home-write.
-  zod.literal('non-critical-write').transform(() => 'home-write' as const),
   zod.literal('danger-full-access'),
+  // Historical logs may carry a retired mode; decode it so `resolve()` can refuse it.
+  ...RETIRED_SANDBOX_MODES.map(mode => zod.literal(mode)),
 ]).nullable()
 
 /**
@@ -227,24 +153,11 @@ const sandboxModeStateSchema = zod.union([
 export class SandboxPolicyService extends Service {
   // Inline schema call: the config catalog walks `static Config` statically.
   static Config: z<Config> = z.object({
-    // uitstalie-deepseek-flash, 2026/11/06, DH-902, home-write disabled:
-    // the literals stay accepted so the constructor refuses them with the
-    // explicit disabled-home-write message instead of a generic union error.
-    mode: z.union(['read-only', 'workspace-write', 'home-write', 'non-critical-write', 'danger-full-access'] as const).default('read-only'),
+    mode: z.union(['read-only', 'workspace-write', 'danger-full-access'] as const).default('read-only'),
     // No schema default: process.cwd() is resolved in the constructor so the
     // stored root is always absolute regardless of how it was supplied.
     workspaceRoot: z.string(),
     additionalWritableRoots: z.array(z.string()).default([]),
-    // uitstalie-deepseek-flash, 2026/11/06, DH-902, home-write disabled: the
-    // homeWrite* keys stay accepted so existing profiles keep loading, but they
-    // grant nothing because the mode itself is refused at load and on resolve.
-    homeWriteRoots: z.array(z.string()).default([]),
-    nonCriticalRoots: z.array(z.string()).default([]),
-    homeWriteRoot: z.string(),
-    excludePaths: z.array(z.string()).default([]),
-    homeWriteReadOnlyRoots: z.array(z.string()).default([]),
-    homeWriteTempRoots: z.array(z.string()).default([]),
-    homeWriteAllowSymlinkedRoots: z.boolean().default(false),
   })
 
   static inject = ['sessionProjections']
@@ -255,29 +168,17 @@ export class SandboxPolicyService extends Service {
   readonly workspaceRoot: string
   /** The frozen extra writable directories shared by every resolved policy, or `undefined` for none. */
   readonly additionalWritableRoots: readonly string[] | undefined
-  /** Canonical home-write roots (home and, on Windows, every non-system drive). */
-  readonly homeWriteRoots: readonly string[]
-  /** Canonical temporary exceptions under home-write (default: none). */
-  readonly homeWriteTempRoots: readonly string[]
-  /** Canonical read-only holes under home-write (`excludePaths`; default: none). */
-  readonly excludePaths: readonly string[] | undefined
-  /** Whether configured roots may use a symlink spelling. */
-  readonly homeWriteAllowSymlinkedRoots: boolean
   /** Independently owned grants for each live Session; never restored from its log. */
   private readonly writableRootRegistrations = new WeakMap<Session, Map<symbol, string>>()
   /** Transient, non-persisted execution-token escalation overrides; cleared when the owning execution finishes. */
   private readonly executionModeOverrides = new Map<symbol, SandboxMode>()
-  private sandboxModeProjectionHandle!: ProjectionHandle<SandboxMode | null>
+  private sandboxModeProjectionHandle!: ProjectionHandle<SandboxMode | RetiredSandboxMode | null>
   /** Session-scoped fs-only grants contributed by capabilities. */
   private readonly fsRootProviders = new Set<FsWritableRootsProvider>()
 
   constructor(ctx: Context, config: Config) {
     super(ctx, 'sandboxPolicy')
-    // The schema union accepts the folded mode name; every consumer sees the
-    // current vocabulary while old configurations keep loading.
-    this.defaultMode = normalizeSandboxMode(config.mode ?? 'read-only')
-    // uitstalie-deepseek-flash, 2026/11/06, DH-902, home-write disabled: fail the deployment default at load
-    assertSandboxModeEnabled(this.defaultMode)
+    this.defaultMode = config.mode ?? 'read-only'
     // Execution-world spelling is preserved; enforcing providers resolve filesystem identity on their host.
     const workspaceRoot = config.workspaceRoot ?? process.cwd()
     if (!isExecutionWorldPath(workspaceRoot)) {
@@ -285,22 +186,6 @@ export class SandboxPolicyService extends Service {
     }
     this.workspaceRoot = workspaceRoot
     this.additionalWritableRoots = resolveAdditionalWritableRoots(config.additionalWritableRoots)
-    const allowSymlinked = config.homeWriteAllowSymlinkedRoots === true
-    this.homeWriteAllowSymlinkedRoots = allowSymlinked
-    let rootInputs: readonly string[] | undefined
-    if ((config.homeWriteRoots?.length ?? 0) > 0) rootInputs = config.homeWriteRoots
-    else if ((config.nonCriticalRoots?.length ?? 0) > 0) rootInputs = config.nonCriticalRoots
-    else if (config.homeWriteRoot !== undefined) rootInputs = [config.homeWriteRoot]
-    this.homeWriteRoots = Object.freeze(homeWriteRoots(rootInputs === undefined ? {} : { configured: rootInputs })
-      // configuredRoot owns the diagnostic (symlink spelling, not a directory,
-      // unresolvable); homeWriteRoots already dropped a missing entry.
-      .map(path => configuredRoot(path, allowSymlinked, 'homeWriteRoots')))
-    const tempInputs = config.homeWriteTempRoots ?? []
-    this.homeWriteTempRoots = Object.freeze([...new Set(tempInputs.map(path => configuredRoot(path, true, 'homeWriteTempRoots')))])
-    const excludeInputs = config.excludePaths !== undefined && config.excludePaths.length > 0
-      ? config.excludePaths
-      : config.homeWriteReadOnlyRoots ?? []
-    this.excludePaths = excludeInputs.length === 0 ? undefined : Object.freeze([...new Set(excludeInputs)])
   }
 
   protected async [Service.init](): Promise<void> {
@@ -311,20 +196,6 @@ export class SandboxPolicyService extends Service {
       stateSchema: sandboxModeStateSchema,
       init: () => null,
       apply: (state, event) => (event.type === 'sandbox/mode' ? event.data.mode : state),
-    })
-
-    ctx.inject(['tools'], (scope: Context) => {
-      // BEGIN uitstalie-deepseek-flash, 2026/11/06, DH-902, home-write disabled (Low-integrity whole-tree relabel; no auto-rollback)
-      /* v8 ignore next 8 -- disabled gate; the registration body is preserved for a documented re-enable. */
-      if (HOME_WRITE_ENABLED) {
-        scope.tools.register(homeWriteTool(scope, {
-          homeWriteRoots: this.homeWriteRoots,
-          homeWriteTempRoots: this.homeWriteTempRoots,
-          excludePaths: this.excludePaths ?? [],
-          homeWriteAllowSymlinkedRoots: this.homeWriteAllowSymlinkedRoots,
-        }))
-      }
-      // END uitstalie-deepseek-flash
     })
 
     ctx.inject(['systemPrompt'], (scope: Context) => {
@@ -391,14 +262,11 @@ export class SandboxPolicyService extends Service {
       ?? (session === undefined ? undefined : this.overrideOf(session))
       ?? this.defaultMode
     const mode = normalizeSandboxMode(requestedMode)
-    // uitstalie-deepseek-flash, 2026/11/06, DH-902, home-write disabled: refuse session/approved overrides before any backend sees the mode
-    assertSandboxModeEnabled(mode)
     const fsRoots = mode === 'workspace-write' ? this.fsRootsOf(session) : undefined
     const registrations = session === undefined ? undefined : this.writableRootRegistrations.get(session)
     const additionalWritableRoots = registrations === undefined
       ? this.additionalWritableRoots
       : resolveAdditionalWritableRoots([...(this.additionalWritableRoots ?? []), ...registrations.values()])
-    const excludePaths = this.excludePaths === undefined ? {} : { excludePaths: this.excludePaths }
     return {
       mode,
       workspaceRoot: this.sessionWorkspaceRoot(session),
@@ -406,13 +274,6 @@ export class SandboxPolicyService extends Service {
         ? { additionalWritableRoots }
         : {},
       ...fsRoots === undefined ? {} : { fsAdditionalWritableRoots: fsRoots },
-      ...mode === 'home-write'
-        ? {
-          homeWriteRoots: this.homeWriteRoots,
-          homeWriteTempRoots: this.homeWriteTempRoots,
-          ...excludePaths,
-        }
-        : {},
       ...session === undefined ? {} : { sessionId: session.id },
     }
   }
@@ -508,7 +369,8 @@ export class SandboxPolicyService extends Service {
    * @returns the last logged mode, or `undefined` without one.
    */
   overrideOf(session: Session): SandboxMode | undefined {
-    return this.sandboxModeProjectionHandle.stateOf(session) ?? undefined
+    const state = this.sandboxModeProjectionHandle.stateOf(session)
+    return state === null ? undefined : normalizeSandboxMode(state)
   }
 }
 

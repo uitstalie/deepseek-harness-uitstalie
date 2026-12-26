@@ -17,6 +17,8 @@ import { AgentBusyError, type Agent, type ModelSelection, type PreStepDecision }
 import type { CommandId } from '@deepseek-ai/dsh-commands/types'
 // Type-only: makes the optional sibling service available to `ctx.get()`.
 import type {} from '@deepseek-ai/dsh-compaction-tool-result-pruner'
+// Type-only: pulls in the `ctx.feature` declaration so `ctx.get('feature')` is typed.
+import type {} from '@deepseek-ai/dsh-feature'
 import { answeredRouteProjectionDefinition } from './answered-route.ts'
 import type { AnsweredRoute } from './answered-route.ts'
 import {
@@ -210,7 +212,11 @@ export class BasicCompactionEngine extends CompactionEngine {
     this.config = resolveConfig(config)
     this.answeredRoute = this.ctx.sessionProjections.register(answeredRouteProjectionDefinition)
     if (this.config.auto) this._registerAutomaticCompaction()
-    if (this.config.unload.toolResults) this.unloadCalls = this._registerUnload()
+    // The feature switch restores upstream behavior: without it the engine registers
+    // no unload pass even when the configuration enables tool-result unloading.
+    if (this.config.unload.toolResults && this.ctx.get('feature')?.isEnabled('compactionUnload') === true) {
+      this.unloadCalls = this._registerUnload()
+    }
   }
 
   /** Fail plugin activation when a projection this engine reads cannot register. */

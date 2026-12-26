@@ -1,17 +1,19 @@
 /**
- * Built-in catalog sections for self-developed FWK and Dafeiyu plugin bundles on the Plugins page.
+ * Catalog sections for the self-developed FWK and Dafeiyu plugin bundles on the
+ * Plugins page, contributed by this branch plugin through `ctx.pluginSections`.
  *
- * The section uses the same `ctx.pluginSections` workspace mechanism as the official connectors:
- * installed entries are claimed through `ownedPackages` and open the standard bundle detail page
- * (switch and Remove); a missing entry opens an install view whose Install action starts the
- * existing install dialog with the local tarball target offered by the running Host.
+ * The section uses the same `ctx.pluginSections` workspace mechanism as the
+ * official connectors: installed entries are claimed through `ownedPackages`
+ * and open the standard bundle detail page (switch and Remove); a missing entry
+ * opens an install view whose Install action starts the existing install dialog
+ * with the local tarball target offered by the running Host.
  */
 import { useEffect, type ReactNode } from 'react'
 import type { HostObservable, InjectFace, PropsLocale, PropsRenderFactories, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/client'
 import type { SnapshotStore } from '@deepseek-ai/dsh-client-store'
-import type { PluginManagerLocaleKey } from './locales.ts'
-import type { PluginManagerState } from './manager-store.ts'
-import type { PluginSectionEntry, PluginSectionSnapshot } from './slot-contract.ts'
+import type {
+  PluginManagerState, PluginSectionEntry, PluginSectionSnapshot,
+} from '@deepseek-ai/dsh-client-ui-plugin-manager/client'
 
 /** The section id registered into `ctx.pluginSections` and `plugins.section.detail`. */
 export const BUNDLED_PLUGIN_SECTION = 'fwk-plugins'
@@ -41,37 +43,32 @@ export const DAFEIYU_BUNDLED_PLUGIN_CATALOG = [
   { id: 'personality', packageName: '@deepseek-ai/dsh-uitstalie-personality' },
 ] as const satisfies readonly BundledPluginCatalogEntry[]
 
-/** Every catalog entry across the self-developed family sections. */
-export const ALL_BUNDLED_PLUGIN_CATALOG: readonly BundledPluginCatalogEntry[] = [
-  ...BUNDLED_PLUGIN_CATALOG,
-  ...DAFEIYU_BUNDLED_PLUGIN_CATALOG,
-]
-
-/** Minimal face the section detail needs from the page controller. */
+/** Minimal face the section detail needs from the Plugins page. */
 export interface BundledPluginDetailFace {
   readonly hooks: { readonly pluginManager: SnapshotStore<PluginManagerState> }
   readonly ensure: () => void
   readonly resolveText: (text: string | { readonly en: string; readonly [locale: string]: string }) => string
+  /** Entries of the section whose detail slot renders this view. */
+  readonly catalog: readonly BundledPluginCatalogEntry[]
 }
 
 /** Options needed to build the observable catalog section. */
 export interface BundledPluginCatalogOptions {
-  readonly t: (key: PluginManagerLocaleKey) => string
+  /** Localized section heading. */
+  readonly label: string
   readonly resolveText: (text: string | { readonly en: string; readonly [locale: string]: string }) => string
   readonly hook: SnapshotStore<PluginManagerState>
-  /** Entries rendered by this section; defaults to the FWK catalog. */
-  readonly catalog?: readonly BundledPluginCatalogEntry[]
-  /** Locale key naming this section; defaults to `fwkPluginsSection`. */
-  readonly labelKey?: PluginManagerLocaleKey
+  /** Entries rendered by this section. */
+  readonly catalog: readonly BundledPluginCatalogEntry[]
 }
 
 /**
- * Build a catalog section observable from the page controller's bundle snapshot.
- * @param options - translator, localized-text resolver, and the shared bundle snapshot store.
+ * Build a catalog section observable from the Plugins page's bundle snapshot.
+ * @param options - localized heading, text resolver, shared bundle snapshot store, and entries.
  * @returns Section snapshot source for `ctx.pluginSections.register`.
  */
 export function createBundledPluginSectionSource(options: BundledPluginCatalogOptions): HostObservable<PluginSectionSnapshot> {
-  const catalog = options.catalog ?? BUNDLED_PLUGIN_CATALOG
+  const catalog = options.catalog
   let cached: PluginSectionSnapshot | undefined
   let dirty = true
   const listeners = new Set<() => void>()
@@ -93,7 +90,7 @@ export function createBundledPluginSectionSource(options: BundledPluginCatalogOp
       }
     })
     return {
-      label: options.t(options.labelKey ?? 'fwkPluginsSection'),
+      label: options.label,
       entries,
       ownedPackages: catalog.map(bundle => bundle.packageName),
     }
@@ -116,7 +113,7 @@ export function createBundledPluginSectionSource(options: BundledPluginCatalogOp
 
 /** Props of the catalog detail renderer. */
 export type BundledPluginDetailProps = PropsRuntime<'plugins.section.detail'> & PropsRenderFactories
-  & PropsLocale<'pluginManager'> & InjectFace<BundledPluginDetailFace>
+  & PropsLocale<'uiDafeiyu'> & InjectFace<BundledPluginDetailFace>
 
 /**
  * Detail view for a missing self-developed bundle entry.
@@ -124,9 +121,9 @@ export type BundledPluginDetailProps = PropsRuntime<'plugins.section.detail'> & 
  * @returns The shared plugin detail shell with the Install action, or null for an unknown entry.
  */
 export function BundledPluginCatalogDetail(props: BundledPluginDetailProps): ReactNode {
-  const { entryId, renderFactorySlot, t, usePluginManager, ensure, resolveText } = props
+  const { entryId, renderFactorySlot, t, usePluginManager, ensure, resolveText, catalog } = props
   const state = usePluginManager(value => value)
-  const catalogEntry = ALL_BUNDLED_PLUGIN_CATALOG.find(bundle => bundle.id === entryId)
+  const catalogEntry = catalog.find(bundle => bundle.id === entryId)
   if (catalogEntry === undefined) return null
   const pkg = state.packages.find(item => item.name === catalogEntry.packageName)
   const title = pkg?.meta?.title === undefined ? catalogEntry.packageName : resolveText(pkg.meta.title)

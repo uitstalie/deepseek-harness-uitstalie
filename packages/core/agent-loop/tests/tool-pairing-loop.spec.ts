@@ -19,13 +19,15 @@ import SessionProjectionRegistry from '@deepseek-ai/dsh-session-projection'
 import SystemPrompt from '@deepseek-ai/dsh-system-prompt'
 import ToolRuntime from '@deepseek-ai/dsh-tools'
 import AgentRegistry, { type Agent } from '@deepseek-ai/dsh-agent'
+import FeatureService from '@deepseek-ai/dsh-feature'
 import AgentLoop from '@deepseek-ai/dsh-agent-loop'
 import * as NativeToolExecutor from '@deepseek-ai/dsh-tool-registry-native'
 import { defineContentToolFixture } from '@deepseek-ai/dsh-tool-testkit'
 import { MockAdapter, textResponse, toolCallResponse } from './mock-adapter.ts'
 
-async function harness(adapter: MockAdapter) {
+async function harness(adapter: MockAdapter, feature: { toolPairRepair?: boolean } = {}) {
   const ctx = new Context()
+  await ctx.plugin(FeatureService, { toolPairRepair: feature.toolPairRepair ?? true })
   await ctx.plugin(MemorySessionDataService)
   await ctx.plugin(LlmRuntime)
   await ctx.plugin(SessionStore)
@@ -377,4 +379,38 @@ describe('request tool-call pairing at the loop boundary', () => {
       await ctx.fiber.dispose()
     }
   })
+  it('skips the request repair and its durable events when the feature switch is off', async () => {
+    const adapter = new MockAdapter([
+      toolCallResponse('victim', 'notice-feature-fixture', {}),
+      textResponse('second request'),
+    ])
+    const ctx = await harness(adapter, { toolPairRepair: false })
+    try {
+      ctx.tools.register(defineContentToolFixture({
+        name: 'notice-feature-fixture',
+        description: 'returns one result',
+        parameters: {},
+        execute: async () => [{ type: 'text', text: 'recorded' }],
+      }))
+      const agent = (await ctx.agents.create({ sessionId: SessionId('pair-feature-off'), agentOptions: { provider: 'mock', model: 'mock' } })).agent
+      send(agent, 'call the tool')
+      await agent.whenIdle()
+      const resultEvent = agent.session.snapshotEvents().find(e => e.type === 'tool/result')!
+      agent.session.append('user/message',
+        createUserMessage({ content: [{ type: 'text', text: '(result shadowed)' }], source: { kind: 'user' } }),
+        { surfaceOp: { op: 'replace', startSeq: resultEvent.seq, endSeq: resultEvent.seq }, sourceEventSeqs: [resultEvent.seq] })
+      send(agent, 'continue')
+      await agent.whenIdle()
+      const request = adapter.requests[2]!
+      const { calls, answers } = pairings(request.messages)
+      expect(calls).toContain('victim')
+      expect(answers).not.toContain('victim')
+      const events = agent.session.snapshotEvents()
+      expect(events.some(e => e.type === 'agent/tool-pair-repair')).toBe(false)
+      expect(events.some(e => e.type === 'agent/tool-pair-drop')).toBe(false)
+    } finally {
+      await ctx.fiber.dispose()
+    }
+  })
+
 })

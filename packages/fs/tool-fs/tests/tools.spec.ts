@@ -1139,22 +1139,20 @@ describe('sandbox escalation API (write/edit)', () => {
     }])
   })
 
-  it('refuses a home-write escalation with the disabled-mode error', async () => {
-    // uitstalie-deepseek-flash, 2026/11/06, DH-902, home-write disabled (Low-integrity whole-tree relabel; no auto-rollback)
+  it('refuses an unsupported sandbox escalation before approval', async () => {
     const { ctx, fs } = await setupConfining({ approval: true })
     ctx.on('approval/request', () => Promise.resolve('allowed-once' as const))
     const result = await executeToolFixture(ctx, {
-      callId: brandString<ToolCallId>('call-fs-esc-home'),
+      callId: brandString<ToolCallId>('call-fs-esc-unsupported'),
       name: 'write',
-      arguments: { file_path: 'a.txt', content: 'x', sandbox_permissions: 'home-write', justification: 'write into the user home' },
+      arguments: { file_path: 'a.txt', content: 'x', sandbox_permissions: 'unexpected-mode', justification: 'try an unsupported mode' },
       agent: escalationAgent() as never,
       signal: new AbortController().signal,
     })
     expect(result.isError).toBe(true)
-    // The disabled mode is not in the advertised enum, so the call is refused
+    // The mode is not in the advertised enum, so the call is refused
     // at argument validation before any approval or mutation.
     expect(text(result)).toContain('"sandbox_permissions" must be one of')
-    expect(text(result)).not.toContain('home-write')
     expect(fs.stamped).toHaveLength(0)
   })
 

@@ -47,7 +47,7 @@ export type TerminalParty = 'user' | 'agent'
  * Sandbox mode of an agent terminal. Kept member-identical to `SandboxMode` in
  * `@deepseek-ai/dsh-sandbox` without a wire dependency on it; change both together.
  */
-export type TerminalSandboxMode = 'read-only' | 'workspace-write' | 'home-write' | 'danger-full-access'
+export type TerminalSandboxMode = 'read-only' | 'workspace-write' | 'danger-full-access'
 
 /** Host-owned terminal state; process exit never creates a replacement shell. */
 export interface WebTerminalInfo {

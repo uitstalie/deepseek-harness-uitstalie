@@ -178,6 +178,6 @@ Append-only. The context section is stable while the profile is stable; a `/poli
 <details>
 <summary>Working context for maintainers — click to expand</summary>
 
-The session profile is stored in the existing `permission/preset` event so an older build can replay a newer session without an unknown event type; the payload is a profile name here and was a permission-preset name before. `SESSION_FORMAT_VERSION` is unchanged. The retired four sandbox previews (`read-only`, `workspace-write`, `home-write`, `danger-full-access`) are deliberately not profile names, so a stale selection falls back to the deployment default.
+The session profile is stored in the existing `permission/preset` event so an older build can replay a newer session without an unknown event type; the payload is a profile name here and was a permission-preset name before. `SESSION_FORMAT_VERSION` is unchanged. The retired sandbox previews (`read-only`, `workspace-write`, `danger-full-access`) are deliberately not profile names, so a stale selection falls back to the deployment default.
 
 </details>

@@ -4,15 +4,10 @@
  * The existing `bwrap.e2e.ts` / `landlock.e2e.ts` each prove one rung; this
  * file runs the SAME matrix through both rungs so their observable differences
  * are recorded side by side: `$HOME` writes under workspace-write, `/tmp`
- * (workspace-write's private tmpfs vs Landlock's host grant vs home-write's
- * absent grant), `TMPDIR`, symlink escapes, `/proc/self/root`, `/dev`, and the
- * Landlock-only `excludePaths` refusal. It also proves the real ladder
- * fallback (a failing `bwrap` probe selects the launcher) and the
+ * (workspace-write's private tmpfs vs Landlock's host grant), `TMPDIR`,
+ * symlink escapes, `/proc/self/root`, and `/dev`. It also proves the real
+ * ladder fallback (a failing `bwrap` probe selects the launcher) and the
  * consumer-level `danger-full-access` bypass.
- *
- * It talks to `LocalSandboxProvider.confine()` directly: product paths refuse
- * `home-write` while it is disabled (DH-902), but the preserved Linux profile
- * implementation still needs this evidence for a future re-enable.
  *
  * Run (Linux, after `pnpm --dir native/system run build:ts && build:native`):
  *   node node_modules/vitest/vitest.mjs run --config vitest.e2e.config.ts \
@@ -20,7 +15,7 @@
  */
 
 import { spawnSync } from 'node:child_process'
-import { existsSync, mkdirSync, readFileSync, readlinkSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { existsSync, readFileSync, readlinkSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { mkdtemp } from 'node:fs/promises'
 import { homedir, tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -209,7 +204,7 @@ describe.skipIf(!onLinux || rungs.length === 0)('linux sandbox probe (bwrap + La
       const policy: SandboxPolicy = { mode: 'read-only', workspaceRoot: workdir }
 
       const workspaceWrite = await writeFileThrough(sandbox, join(workdir, 'denied.txt'), policy)
-      const homeWrite = await writeFileThrough(sandbox, join(home, 'denied.txt'), policy)
+      const homeDenied = await writeFileThrough(sandbox, join(home, 'denied.txt'), policy)
       const tmpTarget = join(tmpdir(), `dsh-linux-probe-ro-${rung}-${process.pid}.txt`)
       const tmpWrite = await writeFileThrough(sandbox, tmpTarget, policy)
       const shmTarget = `/dev/shm/dsh-linux-probe-ro-${rung}-${process.pid}.txt`
@@ -218,7 +213,7 @@ describe.skipIf(!onLinux || rungs.length === 0)('linux sandbox probe (bwrap + La
       const devStderr = await confineAndRun(sandbox, 'printf ok > /dev/stderr', policy)
 
       record(rung, 'read-only', 'workspace write', workspaceWrite, workspaceWrite.exists, workspaceWrite.stderr.trim())
-      record(rung, 'read-only', '$HOME write', homeWrite, homeWrite.exists, homeWrite.stderr.trim())
+      record(rung, 'read-only', '$HOME write', homeDenied, homeDenied.exists, homeDenied.stderr.trim())
       record(rung, 'read-only', '/tmp write', tmpWrite, tmpWrite.exists, tmpWrite.stderr.trim())
       record(rung, 'read-only', '/dev/shm write', shmWrite, shmWrite.exists, shmWrite.stderr.trim())
       record(rung, 'read-only', '/dev/null write', devNull, false, devNull.stderr.trim())
@@ -226,8 +221,8 @@ describe.skipIf(!onLinux || rungs.length === 0)('linux sandbox probe (bwrap + La
 
       expect(workspaceWrite.status, `${rung}: ${workspaceWrite.stderr}`).not.toBe(0)
       expect(workspaceWrite.exists).toBe(false)
-      expect(homeWrite.status, `${rung}: ${homeWrite.stderr}`).not.toBe(0)
-      expect(homeWrite.exists).toBe(false)
+      expect(homeDenied.status, `${rung}: ${homeDenied.stderr}`).not.toBe(0)
+      expect(homeDenied.exists).toBe(false)
       expect(tmpWrite.status, `${rung}: ${tmpWrite.stderr}`).not.toBe(0)
       expect(tmpWrite.exists).toBe(false)
       expect(shmWrite.exists).toBe(false)
@@ -243,21 +238,21 @@ describe.skipIf(!onLinux || rungs.length === 0)('linux sandbox probe (bwrap + La
       const policy: SandboxPolicy = { mode: 'workspace-write', workspaceRoot: workdir }
 
       const workspaceWrite = await writeFileThrough(sandbox, join(workdir, 'allowed.txt'), policy)
-      const homeWrite = await writeFileThrough(sandbox, join(home, 'denied.txt'), policy)
+      const homeDenied = await writeFileThrough(sandbox, join(home, 'denied.txt'), policy)
       const tmpTarget = join(tmpdir(), `dsh-linux-probe-ww-${rung}-${process.pid}.txt`)
       const tmpWrite = await writeFileThrough(sandbox, tmpTarget, policy)
       const shmTarget = `/dev/shm/dsh-linux-probe-${rung}-${process.pid}.txt`
       const shmWrite = await writeFileThrough(sandbox, shmTarget, policy)
 
       record(rung, 'workspace-write', 'workspace write', workspaceWrite, workspaceWrite.exists, workspaceWrite.stderr.trim())
-      record(rung, 'workspace-write', '$HOME write', homeWrite, homeWrite.exists, homeWrite.stderr.trim())
+      record(rung, 'workspace-write', '$HOME write', homeDenied, homeDenied.exists, homeDenied.stderr.trim())
       record(rung, 'workspace-write', '/tmp write', tmpWrite, tmpWrite.exists, 'bwrap=ephemeral; landlock=host')
       record(rung, 'workspace-write', '/dev/shm write', shmWrite, shmWrite.exists, shmWrite.stderr.trim())
 
       expect(workspaceWrite.status, `${rung}: ${workspaceWrite.stderr}`).toBe(0)
       expect(workspaceWrite.exists).toBe(true)
-      expect(homeWrite.status, `${rung}: ${homeWrite.stderr}`).not.toBe(0)
-      expect(homeWrite.exists).toBe(false)
+      expect(homeDenied.status, `${rung}: ${homeDenied.stderr}`).not.toBe(0)
+      expect(homeDenied.exists).toBe(false)
       expect(tmpWrite.status, `${rung}: ${tmpWrite.stderr}`).toBe(0)
       // bwrap swaps in a private tmpfs; Landlock grants the host /tmp. Both
       // write, but only Landlock leaves a host-visible file.
@@ -296,105 +291,6 @@ describe.skipIf(!onLinux || rungs.length === 0)('linux sandbox probe (bwrap + La
       expect(pidNamespace.stdout.trim()).not.toBe('')
       if (rung === 'bwrap') expect(pidNamespace.stdout.trim()).not.toBe(hostPidNamespace())
       else expect(pidNamespace.stdout.trim()).toBe(hostPidNamespace())
-    }
-  })
-
-  it('home-write: the whole home (including credential dirs) is writable and /etc is not', async () => {
-    for (const rung of rungs) {
-      const sandbox = await provider(rung)
-      const home = await tempDir(homedir())
-      const workdir = await tempDir(homedir())
-      const outside = await tempDir(homedir())
-      mkdirSync(join(home, '.ssh'))
-      mkdirSync(join(home, '.config'))
-      const policy: SandboxPolicy = { mode: 'home-write', workspaceRoot: workdir, homeWriteRoots: [home] }
-
-      const homeWrite = await writeFileThrough(sandbox, join(home, 'allowed.txt'), policy)
-      const sshWrite = await writeFileThrough(sandbox, join(home, '.ssh', 'id_probe'), policy)
-      const configWrite = await writeFileThrough(sandbox, join(home, '.config', 'dsh-probe'), policy)
-      const workspaceWrite = await writeFileThrough(sandbox, join(workdir, 'allowed.txt'), policy)
-      const outsideWrite = await writeFileThrough(sandbox, join(outside, 'denied.txt'), policy)
-      const etcWrite = await writeFileThrough(sandbox, join('/etc', `dsh-linux-probe-${rung}-${process.pid}`), policy)
-      const tmpTarget = join(tmpdir(), `dsh-linux-probe-hw-${rung}-${process.pid}.txt`)
-      const tmpWrite = await writeFileThrough(sandbox, tmpTarget, policy)
-
-      record(rung, 'home-write', '$HOME write', homeWrite, homeWrite.exists, homeWrite.stderr.trim())
-      record(rung, 'home-write', '$HOME/.ssh write', sshWrite, sshWrite.exists, sshWrite.stderr.trim())
-      record(rung, 'home-write', '$HOME/.config write', configWrite, configWrite.exists, configWrite.stderr.trim())
-      record(rung, 'home-write', 'workspace write', workspaceWrite, workspaceWrite.exists, workspaceWrite.stderr.trim())
-      record(rung, 'home-write', 'outside home write', outsideWrite, outsideWrite.exists, outsideWrite.stderr.trim())
-      record(rung, 'home-write', '/etc write', etcWrite, etcWrite.exists, etcWrite.stderr.trim())
-      record(rung, 'home-write', '/tmp write (default temp roots)', tmpWrite, tmpWrite.exists, tmpWrite.stderr.trim())
-
-      expect(homeWrite.status, `${rung}: ${homeWrite.stderr}`).toBe(0)
-      expect(sshWrite.status, `${rung}: ${sshWrite.stderr}`).toBe(0)
-      expect(configWrite.status, `${rung}: ${configWrite.stderr}`).toBe(0)
-      expect(workspaceWrite.status, `${rung}: ${workspaceWrite.stderr}`).toBe(0)
-      expect(outsideWrite.status, `${rung}: ${outsideWrite.stderr}`).not.toBe(0)
-      expect(outsideWrite.exists).toBe(false)
-      expect(etcWrite.status, `${rung}: ${etcWrite.stderr}`).not.toBe(0)
-      expect(etcWrite.exists).toBe(false)
-      // homeWriteTempRoots defaults to empty: unlike workspace-write, /tmp is
-      // NOT writable under home-write on either rung.
-      expect(tmpWrite.status, `${rung}: ${tmpWrite.stderr}`).not.toBe(0)
-      expect(tmpWrite.exists).toBe(false)
-    }
-  })
-
-  it('home-write: explicit temp roots and TMPDIR decide whether mktemp works', async () => {
-    for (const rung of rungs) {
-      const sandbox = await provider(rung)
-      const home = await tempDir(homedir())
-      const workdir = await tempDir(homedir())
-      const temp = await tempDir(tmpdir())
-      const noTempPolicy: SandboxPolicy = { mode: 'home-write', workspaceRoot: workdir, homeWriteRoots: [home] }
-      const tempPolicy: SandboxPolicy = { mode: 'home-write', workspaceRoot: workdir, homeWriteRoots: [home], homeWriteTempRoots: [temp] }
-
-      const tempWrite = await writeFileThrough(sandbox, join(temp, 'allowed.txt'), tempPolicy)
-      const defaultTmpdir = await confineAndRun(sandbox, 'TMPDIR=/tmp mktemp', noTempPolicy)
-      const explicitTmpdir = await confineAndRun(sandbox, `TMPDIR=${quote(temp)} mktemp`, tempPolicy)
-
-      record(rung, 'home-write', 'explicit homeWriteTempRoots write', tempWrite, tempWrite.exists, tempWrite.stderr.trim())
-      record(rung, 'home-write', 'TMPDIR=/tmp mktemp (default temp roots)', defaultTmpdir, false, `status=${String(defaultTmpdir.status)}`)
-      record(rung, 'home-write', 'TMPDIR=<temp root> mktemp', explicitTmpdir, false, `status=${String(explicitTmpdir.status)}`)
-
-      expect(tempWrite.status, `${rung}: ${tempWrite.stderr}`).toBe(0)
-      expect(tempWrite.exists).toBe(true)
-      expect(defaultTmpdir.status, `${rung}: mktemp under /tmp must fail`).not.toBe(0)
-      expect(explicitTmpdir.status, `${rung}: ${explicitTmpdir.stderr}`).toBe(0)
-    }
-  })
-
-  it('home-write: bwrap enforces excludePaths, Landlock refuses the whole policy', async () => {
-    for (const rung of rungs) {
-      const sandbox = await provider(rung)
-      const home = await tempDir(homedir())
-      const workdir = await tempDir(homedir())
-      const secret = join(home, '.ssh')
-      mkdirSync(secret)
-      const policy: SandboxPolicy = {
-        mode: 'home-write',
-        workspaceRoot: workdir,
-        homeWriteRoots: [home],
-        excludePaths: [secret],
-      }
-
-      const excluded = await writeFileThrough(sandbox, join(secret, 'id_probe'), policy)
-      const allowed = await writeFileThrough(sandbox, join(home, 'allowed.txt'), policy)
-
-      record(rung, 'home-write+exclude', 'excluded path write', excluded, excluded.exists, excluded.confined ? excluded.stderr.trim() : String(excluded.error))
-      record(rung, 'home-write+exclude', 'non-excluded home write', allowed, allowed.exists, allowed.confined ? allowed.stderr.trim() : String(allowed.error))
-
-      if (rung === 'bwrap') {
-        expect(excluded.status, `bwrap: ${excluded.stderr}`).not.toBe(0)
-        expect(excluded.exists).toBe(false)
-        expect(allowed.status, `bwrap: ${allowed.stderr}`).toBe(0)
-        expect(allowed.exists).toBe(true)
-      } else {
-        // Landlock's allow-list cannot express a deny hole inside a grant.
-        expect(excluded.confined).toBe(false)
-        expect(String(excluded.error)).toMatch(/cannot express excludePaths/u)
-      }
     }
   })
 

@@ -1,5 +1,6 @@
 import { describe, expect, it, onTestFinished } from 'vitest'
 import { Context } from '@deepseek-ai/cordis'
+import FeatureService from '@deepseek-ai/dsh-feature'
 import BasicCompactionEngine from '@deepseek-ai/dsh-compaction-basic'
 import { resolveConfig } from '@deepseek-ai/dsh-compaction-basic/src/config.ts'
 import { UNLOAD_POINTER_PREFIX, UNLOAD_SUMMARY_CHARS } from '@deepseek-ai/dsh-compaction-basic/src/unload.ts'
@@ -21,8 +22,9 @@ import PersistedSessionDataService from '@deepseek-ai/dsh-session-data-persisted
 
 const SIGNAL = new AbortController().signal
 
-async function harness(config: BasicCompactionConfig = {}): Promise<Context> {
+async function harness(config: BasicCompactionConfig = {}, feature = true): Promise<Context> {
   const ctx = new Context()
+  await ctx.plugin(FeatureService, { compactionUnload: feature })
   await ctx.plugin(LlmRuntime)
   await ctx.plugin(SessionStore)
   await ctx.plugin(PersistedSessionDataService)
@@ -156,6 +158,19 @@ describe('closed-turn tool-result unloading', () => {
 
   it('appends nothing when the master switch is explicitly false', async () => {
     const ctx = await harness({ unload: { toolResults: false } })
+    const session = resultSession('x'.repeat(60_000))
+    const messages = JSON.stringify(session.deriveMessages())
+    const seq = session.seq
+    await turnStopping(ctx, agent(session), 2)
+    await preStep(ctx, agent(session), 2)
+    expect(session.seq).toBe(seq)
+    expect(pruneEvents(session)).toBe(0)
+    expect(pointerTexts(session)).toHaveLength(0)
+    expect(JSON.stringify(session.deriveMessages())).toBe(messages)
+  })
+
+  it('leaves closed-turn results untouched when the feature switch is off', async () => {
+    const ctx = await harness({}, false)
     const session = resultSession('x'.repeat(60_000))
     const messages = JSON.stringify(session.deriveMessages())
     const seq = session.seq

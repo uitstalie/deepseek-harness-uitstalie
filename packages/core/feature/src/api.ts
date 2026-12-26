@@ -22,6 +22,10 @@ export interface Config {
   softToolPolicy?: boolean
   /** The registered agent-context sources. Defaults to `true`. */
   agentInstructions?: boolean
+  /** The request-local tool-pair repair before provider calls. Defaults to `true`. */
+  toolPairRepair?: boolean
+  /** The closed-turn tool-result unloading pass in basic compaction. Defaults to `true`. */
+  compactionUnload?: boolean
 }
 
 /** One feature's read API. */
@@ -51,6 +55,8 @@ export class FeatureService extends Service {
   static Config = z.object({
     softToolPolicy: z.boolean().default(FEATURES.softToolPolicy.runtimeDefault),
     agentInstructions: z.boolean().default(FEATURES.agentInstructions.runtimeDefault),
+    toolPairRepair: z.boolean().default(FEATURES.toolPairRepair.runtimeDefault),
+    compactionUnload: z.boolean().default(FEATURES.compactionUnload.runtimeDefault),
   })
 
   private readonly values: Readonly<Record<FeatureName, boolean>>
@@ -93,6 +99,10 @@ export class FeatureService extends Service {
   get softToolPolicy(): FeatureHandle { return this.handles.softToolPolicy }
   /** The registered agent-context sources. */
   get agentInstructions(): FeatureHandle { return this.handles.agentInstructions }
+  /** The request-local tool-pair repair before provider calls. */
+  get toolPairRepair(): FeatureHandle { return this.handles.toolPairRepair }
+  /** The closed-turn tool-result unloading pass in basic compaction. */
+  get compactionUnload(): FeatureHandle { return this.handles.compactionUnload }
 }
 
 declare module '@deepseek-ai/cordis' {

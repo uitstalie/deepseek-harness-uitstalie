@@ -63,27 +63,24 @@ The label also follows the executable into the process. A Medium-integrity proce
 
 ### Branch decision: the Windows ACL backend stays disabled
 
-This branch deliberately keeps the Windows ACL restricted-token backend out of the production chain, diverging from upstream, which still ships it. `sandbox-local` publishes an empty Windows runner list, a direct `AclSandbox` construction is refused before it grants or spawns anything, and `home-write` is refused at every effective-mode boundary, so every confining Windows call fails closed with `SandboxUnavailableError` instead of running unconfined.
+This branch deliberately keeps the Windows ACL restricted-token backend out of the production chain, diverging from upstream, which still ships it. `sandbox-local` publishes an empty Windows runner list and a direct `AclSandbox` construction is refused before it grants or spawns anything, so every confining Windows call fails closed with `SandboxUnavailableError` instead of running unconfined.
 
-The branch carries upstream's later sandbox work unchanged: `SandboxPreparationError` with `SANDBOX_PREPARATION_FAILED` and `SANDBOX_INVALID_TEMP_ROOT`, the temp-root-inside-workspace check, the per-directory write identities, and the rule that Windows extra directory grants reach only the harness `write` and `edit` tools. The `home-write` implementation and its `excludePaths` stay in the tree behind the single `HOME_WRITE_ENABLED` switch, and a configured isolated `runnerCommand` remains the supported way to run confined Windows subprocesses.
+The branch carries upstream's later sandbox work unchanged: `SandboxPreparationError` with `SANDBOX_PREPARATION_FAILED` and `SANDBOX_INVALID_TEMP_ROOT`, the temp-root-inside-workspace check, the per-directory write identities, and the rule that Windows extra directory grants reach only the harness `write` and `edit` tools. A configured isolated `runnerCommand` remains the supported way to run confined Windows subprocesses.
 
 Re-enabling the backend needs all three properties proven first: a cleanup path that removes its ACL state on session exit and after a crash, a grant that never relabels an existing subtree, and a test in which the confined child's escape write is denied. Until then this branch must not add a Windows entry back to the production runner chain.
 
 ## Modes and enforcement
 
-`SandboxMode` governs filesystem effects only. `read-only` asks the backend to deny writes — the POSIX runners additionally grant the `/dev/null` sink their shells require, while the Windows ACL runner grants no explicit writable root and reports partial enforcement for its ambient ACL gaps (this branch keeps that runner out of the production chain; see [the branch decision](#windows-acl-backend-disabled-in-production)); `workspace-write` permits writes under the workspace root, extra directories where supported, and the backend's promised temp area; `home-write` permits writes under the user's home and — on Windows — every fixed drive except the system drive, plus the session workspace and configured temp exceptions, with `excludePaths` carving read-only holes out of any granted root; `danger-full-access` bypasses confinement. Windows subprocesses ignore extra directory grants; the harness file tools enforce them independently. Network and process visibility are outside this vocabulary.
+`SandboxMode` governs filesystem effects only. `read-only` asks the backend to deny writes — the POSIX runners additionally grant the `/dev/null` sink their shells require, while the Windows ACL runner grants no explicit writable root and reports partial enforcement for its ambient ACL gaps (this branch keeps that runner out of the production chain; see [the branch decision](#windows-acl-backend-disabled-in-production)); `workspace-write` permits writes under the workspace root, extra directories where supported, and the backend's promised temp area; `danger-full-access` bypasses confinement. Windows subprocesses ignore extra directory grants; the harness file tools enforce them independently. Network and process visibility are outside this vocabulary.
 
 ```ts type-equiv
 /**
  * File-effect policy for confined processes. `read-only` permits only required
  * sinks such as `/dev/null`; `workspace-write` also permits the workspace,
- * explicit extra roots where supported, and backend-defined temp areas; `home-write` permits the canonical
- * home, every non-system fixed drive on Windows, the session workspace, and configured
- * temp exceptions, with `excludePaths` carving read-only holes out of all of them;
- * `danger-full-access` bypasses confinement. Network and process visibility are outside
- * this vocabulary.
+ * explicit extra roots where supported, and backend-defined temp areas; `danger-full-access` bypasses confinement. Network
+ * and process visibility are outside this vocabulary.
  */
-type SandboxMode = 'read-only' | 'workspace-write' | 'home-write' | 'danger-full-access'
+type SandboxMode = 'read-only' | 'workspace-write' | 'danger-full-access'
 ```
 
 Every confining mode can be sent to a provider. A `danger-full-access` consumer spawns its original argv and does not call `ctx.sandbox`.
@@ -104,9 +101,9 @@ Enforcement is a reported fact. `full` means the backend governs every file effe
 type SandboxEnforcement = 'full' | 'partial'
 ```
 
-### Decision: `home-write` is the single user-data mode
+### Decision: retired sandbox modes are refused
 
-`workspace-write` was too tight for work whose output lands outside the checkout, and `danger-full-access` removed every boundary. `home-write` is the one mode between them: it grants the signed-in user's home (hidden entries included) and, on Windows, every fixed drive except the system drive, plus the session workspace and configured temp exceptions. C: outside the user's home therefore stays read-only even when a task wants a file on a data drive; reads stay unconfined in every mode. `excludePaths` (default empty — `~/.ssh`, `~/.dsh` and `~/.gnupg` are writable unless configured otherwise) forces matching existing paths read-only even inside a granted root; the documented hardening recommendation is `~/.ssh`, `~/.gnupg`, `~/.aws`, `~/.config/gh`, `~/.kube`, `~/.docker` plus `C:\\Windows` where the deployment wants belt-and-braces. The mode composes with, and never replaces, `fsAdditionalWritableRoots`: the in-process fence adds both sets while process backends keep ignoring the fs-only field. Landlock cannot express a read-only hole inside a granted root, so a Landlock-only host fails closed when `excludePaths` is non-empty and recommends bubblewrap; Windows ACL expresses both the extra roots and the holes (an inheritable DENY ACE per exclusion). On Fedora, SELinux labels remain in force — the sandbox writes DACLs and never relabels — so an enforcing policy can still deny a write the DACL allows, and that denial surfaces as the operation's own error rather than a sandbox denial. Configurations and Session logs that still name the folded `non-critical-write` mode, or use `nonCriticalRoots`, are mapped to `home-write` when read. In this build `home-write` itself is disabled: `HOME_WRITE_ENABLED` is false, so `SANDBOX_MODES` omits it, `resolve()` and `setSandboxMode()` reject it, the Windows ACL grant branch refuses before writing any label, and `sandbox_home_readonly` is not registered. The implementation stays for a later lifecycle-safe restore.
+This branch implements only `read-only`, `workspace-write`, and `danger-full-access`. The earlier `home-write` mode and its `non-critical-write` alias are removed: a historical Session log or an old configuration that names either is normalized to `SandboxModeRetiredError` (`SANDBOX_MODE_RETIRED`) at the policy boundary, so a replay refuses the value instead of silently widening or narrowing the recorded policy.
 
 ## Per-call policy
 
@@ -121,23 +118,8 @@ The complete execution policy is resolved and carried per capability call. It in
 interface SandboxExecutionPolicy {
   /** The file-effect mode this execution runs under. */
   mode: SandboxMode
-  /** Absolute root directory the workspace-writable modes may write under. */
+  /** Absolute root directory `workspace-write` may write under. */
   workspaceRoot: string
-  /**
-   * Explicit `home-write` roots replacing the platform default (Windows: the
-   * user home plus every non-system fixed drive; Linux/macOS: `$HOME`).
-   * Absence means the enforcing host derives the default; `~` expands there.
-   * The session workspace is always added separately.
-   */
-  homeWriteRoots?: readonly string[]
-  /**
-   * Read-only holes carved out of `home-write`: a matching path stays
-   * read-only even inside a writable root. Entries are execution-world paths
-   * (`~` expands on the enforcing host) naming an existing directory; a
-   * trailing `/*` or `/**` means the same directory subtree, and any other glob
-   * syntax is rejected. Absence means no exclusions — the mode's default.
-   */
-  excludePaths?: readonly string[]
   /**
    * Extra physical absolute directories `workspace-write` may also write under.
    * Absence means none. The enforcing host rejects missing, non-directory, and
@@ -160,8 +142,6 @@ interface SandboxExecutionPolicy {
    * `danger-full-access`.
    */
   fsAdditionalWritableRoots?: readonly string[]
-  /** Extra directories writable under `home-write` (default: none). */
-  homeWriteTempRoots?: readonly string[]
   /**
    * Opaque identity of the calling session (the branded `dsh-session`
    * SessionId). Backends key per-session state off it (e.g. windows-acl gives

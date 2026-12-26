@@ -14,7 +14,7 @@
  * @module @deepseek-ai/dsh-sandbox-windows-acl/grant
  */
 
-import { denyWrite, grantWrite, revokeDeny, revokeWrite } from './acl.ts'
+import { grantWrite, revokeWrite } from './acl.ts'
 import { allocPtrSlot, decodePtr, isNullPtr, throwLastError, win32Sync } from './ffi.ts'
 import type { NativePtr, Win32Bindings } from './ffi.ts'
 
@@ -34,7 +34,6 @@ export class AclWriteGrant {
   private readonly sidPtr: NativePtr
   private readonly revocablePaths: string[] = []
   private readonly standingPaths: string[] = []
-  private readonly excludedPaths: string[] = []
 
   private constructor(api: Win32Bindings, sidPtr: NativePtr, writeSid: string) {
     this.api = api
@@ -74,21 +73,9 @@ export class AclWriteGrant {
     grantWrite(this.api, path, this.sidPtr)
   }
 
-  /**
-   * Force one path read-only for this capability: add the inheritable DENY
-   * write ACE {@link denyWrite} documents. Used by the disabled `home-write`
-   * implementation's `excludePaths`. Recorded before the edit so a post-apply
-   * throw still revokes it.
-   * @param path - the excluded directory.
-   */
-  exclude(path: string): void {
-    this.excludedPaths.push(path)
-    denyWrite(this.api, path, this.sidPtr)
-  }
-
   /** Every directory currently carrying the grant, in grant order. */
   get paths(): readonly string[] {
-    return [...this.standingPaths, ...this.revocablePaths, ...this.excludedPaths]
+    return [...this.standingPaths, ...this.revocablePaths]
   }
 
   /** Revoke every revocable grant (standing ACEs stay), free the SID, and report every cleanup failure. */
@@ -97,13 +84,6 @@ export class AclWriteGrant {
     for (const path of this.revocablePaths) {
       try {
         revokeWrite(this.api, path, this.sidPtr)
-      } catch (error) {
-        failures.push(error)
-      }
-    }
-    for (const path of this.excludedPaths) {
-      try {
-        revokeDeny(this.api, path, this.sidPtr)
       } catch (error) {
         failures.push(error)
       }

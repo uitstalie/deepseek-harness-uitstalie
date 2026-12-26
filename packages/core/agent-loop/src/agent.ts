@@ -38,6 +38,8 @@ import type { PromptAssembly } from '@deepseek-ai/dsh-system-prompt'
 import { ToolBatchExecutionError } from '@deepseek-ai/dsh-tools'
 import { ToolStep } from '@deepseek-ai/dsh-tools/pipeline'
 import type { Context } from '@deepseek-ai/cordis'
+// Type-only: pulls in the `ctx.feature` declaration so `ctx.get('feature')` is typed.
+import type {} from '@deepseek-ai/dsh-feature'
 import { ReactLoopInbox, type InboxProjectionState } from './inbox.ts'
 import { RuntimeContextProjection } from './runtime-context.ts'
 import { AssistantStreamAttempt } from './assistant-stream.ts'
@@ -747,40 +749,47 @@ export class ReactLoopAgent implements Agent {
     // canonicalHeader is shallow; append logs a detached snapshot, not these local values.
     deepFreeze(header)
     const boundaryMessages = session.deriveMessages()
+    // BEGIN uitstalie-deepseek-flash, 2026/11/16, DH-311, request-local tool-pair repair before provider calls
     // Never send a dangling or doubly-answered assistant tool call: a projection, surface replace,
     // compaction boundary or interleaved notice can remove a result or leave the real one outside
     // its window, and strict providers reject the whole request with an error the Session cannot
-    // BEGIN uitstalie-deepseek-flash, 2026/11/16, DH-311, request-local tool-pair repair before provider calls
     // recover from. The repair is request-local — the log and derived history keep the truth.
-    const paired = this.toolPairing.pair(boundaryMessages, surfaceGeneration)
-    if (paired.repairs.length > 0) {
-      session.append('agent/tool-pair-repair', {
-        turn: position.turn,
-        step: position.step,
-        repaired: paired.repairs.map(repair => ({
-          callId: repair.callId,
-          name: repair.name,
-        })),
-      })
+    // The feature switch restores upstream behavior: the derived messages reach the provider unfiltered.
+    const paired = this.loopCtx.get('feature')?.isEnabled('toolPairRepair') === true
+      ? this.toolPairing.pair(boundaryMessages, surfaceGeneration)
+      : undefined
+    if (paired !== undefined) {
+      if (paired.repairs.length > 0) {
+        session.append('agent/tool-pair-repair', {
+          turn: position.turn,
+          step: position.step,
+          repaired: paired.repairs.map(repair => ({
+            callId: repair.callId,
+            name: repair.name,
+          })),
+        })
+      }
+      if (paired.dropped.length > 0) {
+        // A dropped result never reaches the model, so the request is reconstructable from the log
+        // only when the log names it: the durable event is the record, the warning is a debug echo.
+        session.append('agent/tool-pair-drop', {
+          turn: position.turn,
+          step: position.step,
+          dropped: paired.dropped.map(drop => ({
+            callId: drop.callId,
+            reason: drop.reason,
+          })),
+        })
+        this.loopCtx.logger.warn(
+          'agent-loop: dropped %d orphan or duplicate tool result(s) from the request: %s',
+          paired.dropped.length,
+          paired.dropped.map(drop => `${String(drop.callId)} (${drop.reason})`).join(', '),
+        )
+      }
     }
-    if (paired.dropped.length > 0) {
-      // A dropped result never reaches the model, so the request is reconstructable from the log
-      // only when the log names it: the durable event is the record, the warning is a debug echo.
-      session.append('agent/tool-pair-drop', {
-        turn: position.turn,
-        step: position.step,
-        dropped: paired.dropped.map(drop => ({
-          callId: drop.callId,
-          reason: drop.reason,
-        })),
-      })
-      this.loopCtx.logger.warn(
-        'agent-loop: dropped %d orphan or duplicate tool result(s) from the request: %s',
-        paired.dropped.length,
-        paired.dropped.map(drop => `${String(drop.callId)} (${drop.reason})`).join(', '),
-      )
-    }
-    const requestMessages = paired.repairs.length === 0 && paired.dropped.length === 0 ? boundaryMessages : paired.messages
+    const requestMessages = paired === undefined || (paired.repairs.length === 0 && paired.dropped.length === 0)
+      ? boundaryMessages
+      : paired.messages
     // END uitstalie-deepseek-flash
     for (const message of requestMessages) {
       if (this.frozenMessages.has(message)) continue

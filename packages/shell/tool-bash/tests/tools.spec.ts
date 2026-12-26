@@ -998,10 +998,9 @@ describe('sandbox escalation through the generic task producer', () => {
     expect(bash.modes).toEqual(['workspace-write', 'danger-full-access'])
   })
 
-  it('refuses home-write outside the escalation vocabulary before approval', async () => {
-    // uitstalie-deepseek-flash, 2026/11/06, DH-902, home-write disabled (Low-integrity whole-tree relabel; no auto-rollback).
-    // `home-write` sits outside ESCALATION_TARGETS, so the parameter schema refuses it before any approval is
-    // asked — the vocabulary-first refusal documented in packages/sandbox/sandbox/tests/escalation.spec.ts:183.
+  it('refuses an unsupported sandbox escalation before approval', async () => {
+    // An unsupported mode sits outside ESCALATION_TARGETS, so the parameter schema
+    // refuses it before any approval is asked.
     const { ctx, bash } = await setupSandboxed(true)
     const approvals: unknown[] = []
     ctx.on('approval/request', (request) => {
@@ -1009,7 +1008,7 @@ describe('sandbox escalation through the generic task producer', () => {
       return Promise.resolve<ApprovalOutcome>('allowed-once')
     })
     const result = await call(ctx, 'bash', {
-      command: 'true', description: 'write into the user home', sandbox_permissions: 'home-write', justification: 'write into the user home',
+      command: 'true', description: 'try an unsupported mode', sandbox_permissions: 'unexpected-mode', justification: 'try an unsupported mode',
     }, await sandboxAgent())
     expect(result.isError, text(result)).toBe(true)
     expect(text(result)).toContain('"sandbox_permissions" must be one of ["workspace-write","danger-full-access"]')

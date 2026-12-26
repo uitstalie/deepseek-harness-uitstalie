@@ -766,21 +766,19 @@ describe('sandbox escalation through ctx.approval', () => {
     expect(bash.modes).toEqual([mode])
   })
 
-  it('refuses a home-write escalation with the disabled-mode error', async () => {
-    // uitstalie-deepseek-flash, 2026/11/06, DH-902, home-write disabled (Low-integrity whole-tree relabel; no auto-rollback)
+  it('refuses an unsupported sandbox escalation before approval', async () => {
     const { ctx, bash } = await setupSandboxed(true)
     ctx.on('approval/request', () => Promise.resolve<ApprovalOutcome>('allowed-once'))
     const result = await call(ctx, 'pwsh', {
       command: 'Write-Output ok',
-      description: 'write into the user home',
-      sandbox_permissions: 'home-write',
-      justification: 'write into the user home',
+      description: 'try an unsupported mode',
+      sandbox_permissions: 'unexpected-mode',
+      justification: 'try an unsupported mode',
     }, await sandboxAgent())
     expect(result.isError, text(result)).toBe(true)
-    // The disabled mode is not in the advertised enum, so the call is refused
+    // The mode is not in the advertised enum, so the call is refused
     // at argument validation before any approval or execution.
     expect(text(result)).toContain('"sandbox_permissions" must be one of')
-    expect(text(result)).not.toContain('home-write')
     expect(bash.modes).toEqual([])
   })
 

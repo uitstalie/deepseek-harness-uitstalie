@@ -23,15 +23,9 @@ import { createUnpublishedSession, MemorySessionDataService, provideWorkingDirec
 import type { Session } from '@deepseek-ai/dsh-session-store'
 import PersistedSessionDataService from '@deepseek-ai/dsh-session-data-persisted'
 import SessionProjectionRegistry from '@deepseek-ai/dsh-session-projection'
-import { HOME_WRITE_ENABLED, type SandboxMode } from '@deepseek-ai/dsh-sandbox'
+import { type SandboxMode } from '@deepseek-ai/dsh-sandbox'
 import { SandboxedFileSystem } from '@deepseek-ai/dsh-fs-sandbox'
 import { assertWorkspaceOutsideTemp, outsideTempWorkspaceParent } from '../../../../scripts/snapshot-workspace-parent.ts'
-
-/**
- * Whether `home-write` can be exercised here: this build keeps the mode in the vocabulary but refuses it
- * everywhere (`HOME_WRITE_ENABLED` is false because the Windows ACL grant relabels the home subtree).
- */
-const homeWriteUnavailable = !HOME_WRITE_ENABLED
 
 let base: string
 let workspace: string
@@ -261,52 +255,6 @@ describe('workspace-write containment', () => {
   })
 })
 
-describe('home-write containment', () => {
-  beforeEach(() => boot('home-write'))
-
-  it.skipIf(homeWriteUnavailable)('allows a write outside the workspace but inside a home-write root', async () => {
-    const policy = { mode: 'home-write' as const, workspaceRoot: workspace, homeWriteRoots: [outside] }
-    const path = join(outside, 'home-write.txt')
-    await fs.writeText(await target(path), 'allowed', undefined, undefined, policy)
-    expect(await readFile(path, 'utf8')).toBe('allowed')
-  })
-
-  it.skipIf(homeWriteUnavailable)('keeps the workspace writable even when it is outside the home roots', async () => {
-    const policy = { mode: 'home-write' as const, workspaceRoot: workspace, homeWriteRoots: [outside] }
-    const path = join(workspace, 'workspace.txt')
-    await fs.writeText(await target(path), 'workspace', undefined, undefined, policy)
-    expect(await readFile(path, 'utf8')).toBe('workspace')
-  })
-
-  it.skipIf(homeWriteUnavailable)('denies a write outside the workspace and outside every home-write root', async () => {
-    const policy = { mode: 'home-write' as const, workspaceRoot: workspace, homeWriteRoots: [outside] }
-    const other = join(base, 'other')
-    await mkdir(other)
-    const path = join(other, 'denied.txt')
-    await expect(fs.writeText(await target(path), 'x', undefined, undefined, policy))
-      .rejects.toMatchObject({ code: 'FS_SANDBOX_DENIED' })
-    expect(existsSync(path)).toBe(false)
-  })
-
-  it.skipIf(homeWriteUnavailable)('forces an excluded path read-only, and the default (no exclusions) stays writable', async () => {
-    const protectedDir = join(outside, 'protected')
-    await mkdir(protectedDir, { recursive: true })
-    const policy = {
-      mode: 'home-write' as const,
-      workspaceRoot: workspace,
-      homeWriteRoots: [outside],
-      excludePaths: [protectedDir],
-    }
-    const denied = join(protectedDir, 'secret.txt')
-    await expect(fs.writeText(await target(denied), 'x', undefined, undefined, policy))
-      .rejects.toThrow(/excluded path/u)
-    expect(existsSync(denied)).toBe(false)
-    const loose = { ...policy, excludePaths: [] }
-    await fs.writeText(await target(denied), 'x', undefined, undefined, loose)
-    expect(await readFile(denied, 'utf8')).toBe('x')
-  })
-})
-
 describe('fs-only extra roots', () => {
   it('lets the fence write under a granted directory and still denies a third one', async () => {
     await boot('workspace-write')
@@ -477,32 +425,3 @@ describe('mkdir and remove fence', () => {
   })
 })
 // END uitstalie-k3
-
-describe('home-write', () => {
-  it.skipIf(homeWriteUnavailable)('writes home, denies force-read-only and everywhere else, and does not inherit workspace extras', async () => {
-    const home = join(base, 'home')
-    const secret = join(home, '.ssh')
-    await mkdir(secret, { recursive: true })
-    const homeCtx = new Context()
-    await homeCtx.plugin(SessionProjectionRegistry)
-    await homeCtx.plugin(SandboxPolicyService, {
-      mode: 'home-write',
-      workspaceRoot: '/not-home',
-      homeWriteRoots: [home],
-      excludePaths: [secret],
-    })
-    const homeFiber = await homeCtx.plugin(SandboxedFileSystem, { cwd: workspace })
-    try {
-      const homeFs = homeCtx.fs as SandboxedFileSystem
-      await homeFs.writeText(await homeFs.resolve(join(home, 'notes.txt')), 'ok')
-      await expect(homeFs.writeText(await homeFs.resolve(join(secret, 'key')), 'no'))
-        .rejects.toMatchObject({ code: 'FS_SANDBOX_DENIED' })
-      await expect(homeFs.writeText(await homeFs.resolve(join(outside, 'outside.txt')), 'no'))
-        .rejects.toMatchObject({ code: 'FS_SANDBOX_DENIED' })
-      expect(existsSync(join(home, 'notes.txt'))).toBe(true)
-      expect(existsSync(join(secret, 'key'))).toBe(false)
-    } finally {
-      await homeFiber.dispose()
-    }
-  })
-})

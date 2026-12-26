@@ -38,7 +38,6 @@ function thrown(run: () => void): unknown {
 
 describe('the strictly-wider ladder', () => {
   it('read-only escalates to either wider mode; workspace-write only to full access', () => {
-    // uitstalie-deepseek-flash, 2026/11/06, DH-902, home-write disabled
     expect(WIDER_MODES['read-only']).toEqual(['workspace-write', 'danger-full-access'])
     expect(WIDER_MODES['workspace-write']).toEqual(['danger-full-access'])
     expect(WIDER_MODES['danger-full-access']).toBeUndefined()
@@ -46,7 +45,6 @@ describe('the strictly-wider ladder', () => {
 
   it('the target enum is the closed set every session could escalate TO (read-only is the floor)', () => {
     expect(ESCALATION_TARGETS).toEqual(['workspace-write', 'danger-full-access'])
-    expect(ESCALATION_TARGETS).not.toContain('home-write')
   })
 })
 
@@ -76,8 +74,6 @@ describe('the model-facing markers', () => {
 
   it('the sandbox_permissions description names the family subject', () => {
     expect(sandboxPermissionsDescription('command')).toContain('The narrowest wider sandbox mode for a one-shot retry of the exact command the sandbox just denied; the retry asks the user for approval.')
-    // uitstalie-deepseek-flash, 2026/11/06, DH-902, home-write disabled: the disabled target is not advertised
-    expect(sandboxPermissionsDescription('command')).not.toContain('home-write')
     expect(sandboxPermissionsDescription('operation')).toContain('The narrowest wider sandbox mode for a one-shot retry of the exact operation the sandbox just denied; the retry asks the user for approval.')
   })
 
@@ -173,24 +169,6 @@ describe('approveEscalation', () => {
       .rejects.toEqual(escalationError('SANDBOX_ESCALATION_INVALID_ARGUMENT'))
     await expect(approveEscalation(req({ requestedMode: 'read-only', effectiveMode: 'unknown-mode' as never }), spy))
       .rejects.toThrow('unsupported sandbox escalation from "unknown-mode" to "read-only"')
-    expect(seen).toEqual([])
-  })
-
-  it('refuses the disabled home-write target before asking for approval', async () => {
-    // uitstalie-deepseek-flash, 2026/11/06, DH-902, home-write disabled (Low-integrity whole-tree relabel; no auto-rollback)
-    const seen: unknown[] = []
-    const spy = ingredients({ approver: approver('allowed-once', r => seen.push(r)) })
-    // `home-write` is outside the closed escalation-target vocabulary (ESCALATION_TARGETS), so the request
-    // is refused as unsupported before any approval is asked — the outcome DH-902 requires, from the
-    // vocabulary check rather than the disabled-mode one.
-    await expect(approveEscalation(req({
-      requestedMode: 'home-write',
-      effectiveMode: 'workspace-write',
-    }), spy)).rejects.toThrow(/unsupported sandbox escalation from "workspace-write" to "home-write"/)
-    await expect(approveEscalation(req({
-      requestedMode: 'home-write',
-      effectiveMode: 'read-only',
-    }), spy)).rejects.toThrow(/unsupported sandbox escalation from "read-only" to "home-write"/)
     expect(seen).toEqual([])
   })
 

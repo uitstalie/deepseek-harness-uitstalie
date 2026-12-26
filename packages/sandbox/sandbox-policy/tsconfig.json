@@ -36,9 +36,6 @@
       "path": "../../session/session-projection"
     },
     {
-      "path": "../../core/tools"
-    },
-    {
       "path": "../../session/working-directory"
     },
     {

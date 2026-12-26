@@ -4395,7 +4395,7 @@ export const CLIENT_SLOT_API: readonly ClientSlotEntry[] = [
     ],
     replaceRisk: 'shadows-shipped-ui',
     example: 'return {\n  inject: [\'slots\'],\n  apply(ctx) {\n    ctx.slots.inject(\'fwkCore.dsh\', () => ctx.slots.register(\n      { name: \'fwkCore.dsh\' },\n      () => React.createElement(\'div\', null, \'hello\'),\n    ))\n  },\n}',
-    source: 'packages/uitstalie/ui-dafeiyu/src/client/index.ts:22',
+    source: 'packages/uitstalie/ui-dafeiyu/src/client/index.ts:30',
   },
   {
     key: 'main',
@@ -5132,8 +5132,8 @@ export const CLIENT_SLOT_API: readonly ClientSlotEntry[] = [
     slotInject: '',
     declaredBy: 'an entry in \'main\' (client-ui-plugin-manager), so it exists while that entry is mounted',
     occupants: [
-      'client-ui-plugin-manager BundledPluginCatalogDetail',
       'client-ui-connectors ConnectorDetail',
+      'client-ui-dafeiyu BundledPluginCatalogDetail',
     ],
     replaceRisk: 'none',
     example: 'return {\n  inject: [\'slots\'],\n  apply(ctx) {\n    ctx.slots.inject(\'plugins.section.detail\', () => ctx.slots.register(\n      { name: \'plugins.section.detail\', key: \'<one key the owner dispatches>\' },\n      () => React.createElement(\'div\', null, \'hello\'),\n    ))\n  },\n}',

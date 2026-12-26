@@ -4791,26 +4791,6 @@ export const SERVICE_API: readonly ServiceApiEntry[] = [
         parameters: [],
       },
       {
-        signature: 'readonly homeWriteRoots: readonly string[]',
-        description: 'Canonical home-write roots (home and, on Windows, every non-system drive).',
-        parameters: [],
-      },
-      {
-        signature: 'readonly homeWriteTempRoots: readonly string[]',
-        description: 'Canonical temporary exceptions under home-write (default: none).',
-        parameters: [],
-      },
-      {
-        signature: 'readonly excludePaths: readonly string[] | undefined',
-        description: 'Canonical read-only holes under home-write (`excludePaths`; default: none).',
-        parameters: [],
-      },
-      {
-        signature: 'readonly homeWriteAllowSymlinkedRoots: boolean',
-        description: 'Whether configured roots may use a symlink spelling.',
-        parameters: [],
-      },
-      {
         signature: 'registerExecutionMode(token: symbol, mode: SandboxMode): () => void',
         description: 'Scope an approved sandbox escalation to one enclosing execution token so nested tool calls inherit it without re-prompting.',
         parameters: [{ name: 'token', description: 'enclosing execution identity.' }, { name: 'mode', description: 'approved sandbox mode for the duration of that execution.' }],
@@ -13336,11 +13316,11 @@ export const TYPE_API: readonly TypeApiEntry[] = [
   },
   {
     name: 'SandboxExecutionPolicy',
-    declaration: 'export interface SandboxExecutionPolicy {\n    mode: SandboxMode;\n    workspaceRoot: string;\n    homeWriteRoots?: readonly string[];\n    excludePaths?: readonly string[];\n    additionalWritableRoots?: readonly string[];\n    fsAdditionalWritableRoots?: readonly string[];\n    homeWriteTempRoots?: readonly string[];\n    sessionId?: SessionId;\n}',
+    declaration: 'export interface SandboxExecutionPolicy {\n    mode: SandboxMode;\n    workspaceRoot: string;\n    additionalWritableRoots?: readonly string[];\n    fsAdditionalWritableRoots?: readonly string[];\n    sessionId?: SessionId;\n}',
   },
   {
     name: 'SandboxMode',
-    declaration: 'export type SandboxMode = \'read-only\' | \'workspace-write\' | \'home-write\' | \'danger-full-access\';',
+    declaration: 'export type SandboxMode = \'read-only\' | \'workspace-write\' | \'danger-full-access\';',
   },
   {
     name: 'SandboxPolicy',
@@ -15280,7 +15260,7 @@ export const TYPE_API: readonly TypeApiEntry[] = [
   },
   {
     name: 'TerminalSandboxMode',
-    declaration: 'export type TerminalSandboxMode = \'read-only\' | \'workspace-write\' | \'home-write\' | \'danger-full-access\';',
+    declaration: 'export type TerminalSandboxMode = \'read-only\' | \'workspace-write\' | \'danger-full-access\';',
   },
   {
     name: 'TerminalScreenMark',

@@ -15,9 +15,6 @@ import type {} from '@deepseek-ai/dsh-workspace'
 import { resolveWorkspaceStorageMode } from './workspace-storage-dual.ts'
 import { LEGACY_RECORDS_ROOT, WORKSPACE_RECORDS_ROOT, homePath } from './workspace-storage.ts'
 
-/** Package name of the removable bundle whose removal these guards protect. */
-export const WORKSPACE_BUNDLE_PACKAGE = '@deepseek-ai/dsh-uitstalie-workspace'
-
 const TASK_STATUSES = new Set(['pending', 'in_progress', 'waiting_review', 'done', 'blocked', 'cancelled'])
 const ACTIVE_TASK_STATUSES = new Set(['pending', 'in_progress', 'waiting_review', 'blocked'])
 

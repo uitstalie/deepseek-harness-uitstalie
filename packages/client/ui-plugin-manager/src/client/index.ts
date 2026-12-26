@@ -11,7 +11,7 @@ import type {} from '@deepseek-ai/dsh-client-locale/client'
 import type {} from '@deepseek-ai/dsh-client-ui-theme/client'
 // Type-only: the ctx.modules Context merge.
 import type {} from '@deepseek-ai/dsh-client-modules/client'
-import { createSnapshotStore } from '@deepseek-ai/dsh-client-store'
+import { createSnapshotStore, type SnapshotStore } from '@deepseek-ai/dsh-client-store'
 import type { Context as ClientContext } from '@deepseek-ai/cordis'
 // Type-only: the root `main` keyed slot the page registers into, declared by
 // ui-layout with the panel id brand, and the `sidebar.panellist` list the
@@ -37,11 +37,7 @@ import { PluginsSettingsLink, type PluginsSettingsLinkInjected } from './Plugins
 import { configLedgerSource } from './config-ledger.ts'
 import { tabLedgerSource } from './tab-ledger.ts'
 import { createSectionLedger, type PluginSectionRegistry } from './section-ledger.ts'
-import {
-  BUNDLED_PLUGIN_SECTION, DAFEIYU_BUNDLED_PLUGIN_SECTION, DAFEIYU_BUNDLED_PLUGIN_CATALOG,
-  BundledPluginCatalogDetail, createBundledPluginSectionSource, type BundledPluginDetailFace,
-} from './bundled-plugin-catalog.tsx'
-import { PluginManagerController } from './manager-store.ts'
+import { PluginManagerController, type PluginManagerState } from './manager-store.ts'
 import { en, ja, es, fr, de, ru, pt, zh, type PluginManagerLocaleKey } from './locales.ts'
 import { createNavigationStore, MINE_SIDEBAR_WIDTH_STORAGE_KEY } from './navigation-store.ts'
 import { followCompletedUpgrades, followRemovedPackages } from './removed-package-selection.ts'
@@ -83,12 +79,23 @@ declare module '@deepseek-ai/cordis' {
 
     /** Registry for workspace sections shown in the Installed Plugins sidebar before Experimental plugins. */
     pluginSections: PluginSectionRegistry
+
+    /** Read-only view of the Plugins page's bundle snapshot for contributed catalog sections. */
+    pluginPackages: PluginPackagesFace
   }
+}
+
+/** Snapshot and loader a contributed Plugins-page section reads from the page. */
+export interface PluginPackagesFace {
+  /** Shared bundle snapshot the page renders. */
+  readonly hooks: { readonly pluginManager: SnapshotStore<PluginManagerState> }
+  /** Load the bundle snapshot when the page has not loaded it yet. */
+  ensure(): void
 }
 
 export type { PluginManagerPageProps } from './PluginManagerPage.tsx'
 export type { ConfigLedger, OfficialItem, SettingsSectionItem } from './config-ledger.ts'
-export type { PluginManagerFace } from './manager-store.ts'
+export type { PackageView, PluginManagerFace, PluginManagerState } from './manager-store.ts'
 export type { PluginManagerLocaleKey } from './locales.ts'
 export type { ContributedSection, PluginSectionRegistry, PluginSectionsFace } from './section-ledger.ts'
 export type {
@@ -148,24 +155,10 @@ export function apply(ctx: ClientContext): void {
   // page declares here, so the page never names a configurable plugin.
   const configLedger = configLedgerSource(ctx)
   const face = controller.inject(configLedger, tabLedgerSource(ctx), text => ctx.locale.resolveText(text))
-  const bundledSection = createBundledPluginSectionSource({
-    t, hook: face.hooks.pluginManager, resolveText: text => ctx.locale.resolveText(text),
-  })
-  const dafeiyuBundledSection = createBundledPluginSectionSource({
-    t, hook: face.hooks.pluginManager, resolveText: text => ctx.locale.resolveText(text),
-    catalog: DAFEIYU_BUNDLED_PLUGIN_CATALOG, labelKey: 'dafeiyuPluginsSection',
-  })
-  ctx.effect(() => sectionLedger.registry.register({
-    id: BUNDLED_PLUGIN_SECTION, order: -10, source: bundledSection,
-  }), 'ui-plugin-manager: FWK plugin catalog section')
-  ctx.effect(() => sectionLedger.registry.register({
-    id: DAFEIYU_BUNDLED_PLUGIN_SECTION, order: -9, source: dafeiyuBundledSection,
-  }), 'ui-plugin-manager: Dafeiyu plugin catalog section')
-  const bundledFace: BundledPluginDetailFace = {
+  ctx.provide('pluginPackages', {
     hooks: { pluginManager: face.hooks.pluginManager },
     ensure: () => { void controller.load() },
-    resolveText: text => ctx.locale.resolveText(text),
-  }
+  })
   ctx.remoteAccess.whenAccess('pluginManager/listBundles', function* () {
     // The Host says when what is installed, enabled, or composed changed — from
     // this page, the CLI, or another browser — and streams install output.
@@ -230,12 +223,6 @@ export function apply(ctx: ClientContext): void {
           'plugins.detail.section': { kind: 'list', scope: 'root' },
         },
       }, PluginManagerPage)
-      for (const sectionId of [BUNDLED_PLUGIN_SECTION, DAFEIYU_BUNDLED_PLUGIN_SECTION]) {
-        yield ctx.slots.inject('plugins.section.detail', () => ctx.slots.register({
-          name: 'plugins.section.detail', key: sectionId, locale: NS,
-          inject: () => bundledFace,
-        }, BundledPluginCatalogDetail))
-      }
       yield ctx.layout.panelInfo.subscribe(() => {
         if (ctx.layout.panelInfo.getSnapshot().activePanelId !== PANEL_ID && instance.getSnapshot().view.kind === 'tabPage') {
           instance.actions.setView({ kind: 'list' })

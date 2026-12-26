@@ -14,6 +14,8 @@
 export const FEATURE_NAMES = [
   'softToolPolicy',
   'agentInstructions',
+  'toolPairRepair',
+  'compactionUnload',
 ] as const
 
 /** One defined feature name. */
@@ -58,6 +60,18 @@ export const FEATURES: Readonly<Record<FeatureName, FeatureDefinition>> = Object
     runtimeDefault: true,
     settingsKey: 'feature.agentInstructions',
     summary: 'The registered agent-context sources appended to the native baseline.',
+  }),
+  toolPairRepair: Object.freeze({
+    built: true,
+    runtimeDefault: true,
+    settingsKey: 'feature.toolPairRepair',
+    summary: 'The request-local tool-pair repair before provider calls in the agent loop.',
+  }),
+  compactionUnload: Object.freeze({
+    built: true,
+    runtimeDefault: true,
+    settingsKey: 'feature.compactionUnload',
+    summary: 'The closed-turn tool-result unloading pass in basic compaction.',
   }),
 })
 

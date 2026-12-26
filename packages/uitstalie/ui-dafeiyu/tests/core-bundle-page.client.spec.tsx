@@ -17,6 +17,11 @@ async function mountPlugin(): Promise<{ slots: SlotRegistry }> {
   const ctx = new Context()
   onTestFinished(async () => { await ctx.fiber.dispose() })
   await ctx.plugin(SlotRegistry).await()
+  ctx.provide('locale', {
+    register: () => () => {},
+    bind: () => (key: string) => key,
+    resolveText: (text: unknown) => typeof text === 'string' ? text : (text as { en: string }).en,
+  } as never)
   const slots = ctx.get('slots') as SlotRegistry
   slots.register({ name: 'root', children: { 'plugins.bundle.config': { kind: 'keyed', scope: 'root' } } } as never, () => null)
   await ctx.plugin({ inject: [...inject], apply }).await()
@@ -27,6 +32,11 @@ it('registers only the FWK core shell with its .dsh child slot and withdraws it 
   const ctx = new Context()
   onTestFinished(async () => { await ctx.fiber.dispose() })
   await ctx.plugin(SlotRegistry).await()
+  ctx.provide('locale', {
+    register: () => () => {},
+    bind: () => (key: string) => key,
+    resolveText: (text: unknown) => typeof text === 'string' ? text : (text as { en: string }).en,
+  } as never)
   const slots = ctx.get('slots') as SlotRegistry
   slots.register({ name: 'root', children: { 'plugins.bundle.config': { kind: 'keyed', scope: 'root' } } } as never, () => null)
 

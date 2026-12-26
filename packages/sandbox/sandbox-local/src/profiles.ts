@@ -6,11 +6,10 @@
  */
 
 import { grantArgs as landlockGrantArgs } from '@deepseek-ai/node-addon-system/landlock-run'
-import { SandboxPreparationError, homeWriteReadOnlyRoots, homeWriteWritableRoots, workspaceWritableRoots, writableRoots } from '@deepseek-ai/dsh-sandbox'
+import { workspaceWritableRoots, writableRoots } from '@deepseek-ai/dsh-sandbox'
 import type { SandboxPolicy } from '@deepseek-ai/dsh-sandbox'
 
 /**
-
  * Build the Landlock launcher grants for one file-effect policy.
  * @param policy - file-effect policy to express as Landlock allow-list grants.
  * @returns launcher grant arguments before the trailing separator and command argv.
@@ -19,15 +18,6 @@ export function landlockProfileArgs(policy: SandboxPolicy): string[] {
   const readWrite = ['/dev/null']
   if (policy.mode === 'workspace-write') {
     readWrite.push('/tmp', ...workspaceWritableRoots(policy))
-  }
-  if (policy.mode === 'home-write') {
-    if (homeWriteReadOnlyRoots(policy).length > 0) {
-      throw new SandboxPreparationError(
-        'Landlock cannot express excludePaths inside a writable root: its allow-list has no deny rules. Use bubblewrap or remove the exclusions.',
-        'SANDBOX_PREPARATION_FAILED',
-      )
-    }
-    readWrite.push(...homeWriteWritableRoots(policy))
   }
   return landlockGrantArgs({ readOnly: ['/'], readWrite })
 }
@@ -49,15 +39,9 @@ function sbplString(path: string): string {
  */
 export function seatbeltProfileArgs(policy: SandboxPolicy): string[] {
   const forms = ['(version 1)', '(allow default)', '(deny file-write*)', `(allow file-write* (literal ${sbplString('/dev/null')}))`]
-  const roots = policy.mode === 'home-write' ? homeWriteWritableRoots(policy) : writableRoots(policy)
+  const roots = writableRoots(policy)
   if (roots.length > 0) {
     forms.push(`(allow file-write* ${roots.map(root => `(subpath ${sbplString(root)})`).join(' ')})`)
-  }
-  if (policy.mode === 'home-write') {
-    const excluded = homeWriteReadOnlyRoots(policy)
-    if (excluded.length > 0) {
-      forms.push(`(deny file-write* ${excluded.map(root => `(subpath ${sbplString(root)})`).join(' ')})`)
-    }
   }
   return ['-p', forms.join(' ')]
 }

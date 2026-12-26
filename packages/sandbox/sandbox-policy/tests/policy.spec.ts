@@ -20,7 +20,7 @@ import type { WorkingDirectoryService } from '@deepseek-ai/dsh-working-directory
 import { brandString } from '@deepseek-ai/dsh-brand'
 import { checkpointRowsOf, createDetachedSession } from '@deepseek-ai/dsh-agent-loop-testkit'
 
-async function mounted(config: { mode?: 'read-only' | 'workspace-write' | 'home-write' | 'danger-full-access'; workspaceRoot?: string; additionalWritableRoots?: string[]; homeWriteRoot?: string; homeWriteRoots?: string[]; excludePaths?: string[]; nonCriticalRoots?: string[]; homeWriteReadOnlyRoots?: string[]; homeWriteTempRoots?: string[]; homeWriteAllowSymlinkedRoots?: boolean } = {}) {
+async function mounted(config: { mode?: 'read-only' | 'workspace-write' | 'danger-full-access'; workspaceRoot?: string; additionalWritableRoots?: string[] } = {}) {
   const ctx = new Context()
   await ctx.plugin(PersistedSessionDataService)
   await ctx.plugin(SessionProjectionRegistry)
@@ -213,37 +213,21 @@ describe('SandboxPolicyService', () => {
     }
   })
 
-  it('refuses the disabled home-write mode at load, including the folded alias and its root keys', async () => {
-    // uitstalie-deepseek-flash, 2026/11/06, DH-902, home-write disabled (Low-integrity whole-tree relabel; no auto-rollback)
-    const root = mkdtempSync(join(tmpdir(), 'dsh-home-write-'))
-    try {
-      const home = join(root, 'home')
-      mkdirSync(join(home, '.ssh'), { recursive: true })
-      await expect(mounted({ mode: 'home-write', homeWriteRoots: [home] }))
-        .rejects.toThrow(/home-write is disabled/)
-      await expect(mounted({ mode: 'non-critical-write' as never, homeWriteRoots: [home] }))
-        .rejects.toThrow(/home-write is disabled/)
-      await expect(mounted({ mode: 'home-write', nonCriticalRoots: [home] }))
-        .rejects.toThrow(/home-write is disabled/)
-      await expect(mounted({ mode: 'home-write', homeWriteRoot: home }))
-        .rejects.toThrow(/home-write is disabled/)
-    } finally {
-      rmSync(root, { recursive: true, force: true })
-    }
+  it('refuses retired mode names at load', async () => {
+    await expect(mounted({ mode: 'home-write' as never })).rejects.toThrow()
+    await expect(mounted({ mode: 'non-critical-write' as never })).rejects.toThrow()
   })
 
-  it('refuses an explicit home-write override at resolve', async () => {
-    // uitstalie-deepseek-flash, 2026/11/06, DH-902, home-write disabled (Low-integrity whole-tree relabel; no auto-rollback)
+  it('refuses a retired mode override at resolve', async () => {
     const ctx = await mounted({ mode: 'workspace-write', workspaceRoot: '/fallback' })
-    expect(() => ctx.sandboxPolicy.resolve({ mode: 'home-write' })).toThrow(/home-write is disabled/)
+    expect(() => ctx.sandboxPolicy.resolve({ mode: 'home-write' as never })).toThrow(/no longer supported/)
   })
 
-  it('refuses a persisted home-write session override at resolve', async () => {
-    // uitstalie-deepseek-flash, 2026/11/06, DH-902, home-write disabled
+  it('refuses a persisted retired-mode session override at resolve', async () => {
     const ctx = await mounted({ mode: 'workspace-write', workspaceRoot: '/fallback' })
-    const active = session('sess-persisted-home', '/projects/home')
-    active.append('sandbox/mode', { mode: 'home-write' })
-    expect(() => ctx.sandboxPolicy.resolve({ session: active })).toThrow(/home-write is disabled/)
+    const active = session('sess-persisted-retired', '/projects/home')
+    active.append('sandbox/mode', { mode: 'home-write' as never })
+    expect(() => ctx.sandboxPolicy.resolve({ session: active })).toThrow(/no longer supported/)
   })
 
   it('rejects a mode outside the closed vocabulary at load', async () => {
@@ -349,7 +333,7 @@ describe('session writable-root registrations', () => {
 })
 
 describe('sandbox:policy request context', () => {
-  async function promptMounted(config: { mode?: 'read-only' | 'workspace-write' | 'home-write' | 'danger-full-access'; workspaceRoot?: string; additionalWritableRoots?: string[]; homeWriteRoots?: string[]; excludePaths?: string[] } = {}): Promise<Context> {
+  async function promptMounted(config: { mode?: 'read-only' | 'workspace-write' | 'danger-full-access'; workspaceRoot?: string; additionalWritableRoots?: string[] } = {}): Promise<Context> {
     const ctx = new Context()
     await ctx.plugin(PersistedSessionDataService)
     await ctx.plugin(SessionProjectionRegistry)
@@ -370,14 +354,11 @@ describe('sandbox:policy request context', () => {
     expect(await policyContext(ctx, session(`sess-${mode}`, '/projects/../projects/current'))).toBe(expected[mode])
   })
 
-  it('refuses the disabled home-write mode when assembling the policy context', async () => {
-    // uitstalie-deepseek-flash, 2026/11/06, DH-902, home-write disabled (Low-integrity whole-tree relabel; no auto-rollback)
-    await expect(promptMounted({
-      mode: 'home-write',
-      workspaceRoot: '/fallback',
-      homeWriteRoots: ['/home/dev'],
-      excludePaths: ['~/.ssh', '/home/dev/.dsh'],
-    })).rejects.toThrow(/home-write is disabled/)
+  it('refuses a persisted retired mode when assembling the policy context', async () => {
+    const ctx = await promptMounted({ mode: 'read-only', workspaceRoot: '/fallback' })
+    const active = session('sess-retired-context', '/projects/current')
+    active.append('sandbox/mode', { mode: 'home-write' as never })
+    await expect(policyContext(ctx, active)).rejects.toThrow(/no longer supported/)
   })
 
   it('renders explicit extra writable directories under workspace-write', async () => {
@@ -465,15 +446,7 @@ describe('sandbox:policy request context', () => {
 
 describe('the sandbox/mode session kit', () => {
   it('SANDBOX_MODES lists every selectable mode for advertisement and validation', () => {
-    // uitstalie-deepseek-flash, 2026/11/06, DH-902, home-write disabled (Low-integrity whole-tree relabel; no auto-rollback)
     expect(SANDBOX_MODES).toEqual(['read-only', 'workspace-write', 'danger-full-access'])
-  })
-
-  it('setSandboxMode refuses the disabled home-write mode without logging a switch', () => {
-    // uitstalie-deepseek-flash, 2026/11/06, DH-902, home-write disabled
-    const disabled = createDetachedSession(brandString<SessionId>('sess-disabled-home-write'))
-    expect(() => { setSandboxMode(disabled, 'home-write') }).toThrow(/home-write is disabled/)
-    expect(disabled.snapshotEvents()).toHaveLength(0)
   })
 
   it('the sandboxMode projection folds to the last switch, or null without one', async () => {
@@ -498,7 +471,7 @@ describe('execution-scoped sandbox mode inheritance', () => {
   it('inherits execution-scoped mode via parent token, yields to explicit mode, and cleans up on release', async ({ onTestFinished }) => {
     const ctx = await mounted({ mode: 'read-only' })
     onTestFinished(() => ctx.fiber.dispose())
-    const active = await session('exec-inherit')
+    const active = session('exec-inherit', '/projects/current')
     const parentToken = Symbol('run_code')
 
     expect(ctx.sandboxPolicy.resolve({ session: active, parent: parentToken }).mode).toBe('read-only')
@@ -514,7 +487,7 @@ describe('execution-scoped sandbox mode inheritance', () => {
   it('prefers parent execution mode over a non-default session override and restores session mode on release', async ({ onTestFinished }) => {
     const ctx = await mounted({ mode: 'read-only' })
     onTestFinished(() => ctx.fiber.dispose())
-    const active = await session('exec-session-override')
+    const active = session('exec-session-override', '/projects/current')
     setSandboxMode(active, 'workspace-write')
     const parentToken = Symbol('run_code')
 

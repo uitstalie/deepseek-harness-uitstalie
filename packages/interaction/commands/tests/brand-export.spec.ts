@@ -1,13 +1,22 @@
 import { spawnSync } from 'node:child_process'
-import { readFileSync } from 'node:fs'
+import { globSync, readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 
-/** Why these consumers: they import `@deepseek-ai/dsh-commands/brand` at runtime, so the
+const ROOT = fileURLToPath(new URL('../../../../', import.meta.url))
+const BRAND_IMPORT = "from '@deepseek-ai/dsh-commands/brand'"
+
+/**
+ * Why these consumers: they import `@deepseek-ai/dsh-commands/brand` at runtime, so the
  * subpath must resolve through Node's own package exports from an external plugin — not
  * through the repository's tsconfig paths, which resolve `src/brand.ts` and hide a
- * missing `exports` entry until a built or packaged host loads the plugin. */
-const CONSUMERS = ['memory', 'persona-card', 'token-calculator'] as const
+ * missing `exports` entry until a built or packaged host loads the plugin.
+ * Discovered from the workspace source so no package list is duplicated here.
+ */
+const CONSUMERS = [...new Set(globSync(['packages/*/*/src/**/*.ts', 'packages/*/*/src/**/*.tsx'], { cwd: ROOT })
+  .filter(file => readFileSync(join(ROOT, file), 'utf8').includes(BRAND_IMPORT))
+  .map(file => file.split('/').slice(0, 3).join('/')))]
 
 interface Resolution {
   readonly status: number | null
@@ -18,11 +27,11 @@ interface Resolution {
 /**
  * Resolve the subpath in a plain Node ESM process whose working directory is one
  * consumer plugin, exactly as a built plugin resolves its own imports.
- * @param consumer - directory name under `packages/uitstalie`.
+ * @param consumer - workspace-relative package directory.
  * @returns the child process outcome; `stdout` is the resolved file URL.
  */
 function resolveFromConsumer(consumer: string): Resolution {
-  const directory = fileURLToPath(new URL(`../../../../packages/uitstalie/${consumer}`, import.meta.url))
+  const directory = join(ROOT, consumer)
   const result = spawnSync(process.execPath, ['--input-type=module', '-e',
     "process.stdout.write(import.meta.resolve('@deepseek-ai/dsh-commands/brand'))"], {
     cwd: directory,
@@ -32,6 +41,10 @@ function resolveFromConsumer(consumer: string): Resolution {
 }
 
 describe('the @deepseek-ai/dsh-commands ./brand export', () => {
+  it('discovers at least one consumer importing the brand subpath', () => {
+    expect(CONSUMERS.length).toBeGreaterThan(0)
+  })
+
   it.each(CONSUMERS)('resolves from the %s plugin through Node package exports', (consumer) => {
     const resolution = resolveFromConsumer(consumer)
     // A missing export fails with ERR_PACKAGE_PATH_NOT_EXPORTED here, before any host loads the plugin.

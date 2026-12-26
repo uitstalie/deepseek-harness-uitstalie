@@ -7,8 +7,9 @@
 
 import type { Context } from '@deepseek-ai/cordis'
 import { resolveDshHome } from '@deepseek-ai/dsh-home-paths'
+import z from '@deepseek-ai/schemastery'
 import type {} from '@deepseek-ai/dsh-plugin-manager'
-import { WORKSPACE_BUNDLE_PACKAGE, workspaceRemovalBlockers } from './removal-guard.ts'
+import { workspaceRemovalBlockers } from './removal-guard.ts'
 import { resolveWorkspaceStorageMode } from './workspace-storage-dual.ts'
 import { mountWorkspaceStorageMirror } from './workspace-storage-mirror.ts'
 import { mountWorkspaceStorageRoute } from './workspace-storage-route.ts'
@@ -67,7 +68,6 @@ export {
 export type { WorkspaceStorageMirrorOptions } from './workspace-storage-mirror.ts'
 export { WorkspaceStorageError } from './error.ts'
 export type { WorkspaceStorageCode } from './error.ts'
-export { WORKSPACE_BUNDLE_PACKAGE, workspaceRemovalBlockers } from './removal-guard.ts'
 
 /** Plugin name in the base composition. */
 export const name = 'workspace-storage'
@@ -75,11 +75,27 @@ export const name = 'workspace-storage'
 /** The route registers on the storage hub and does not inject the workspace registry. */
 export const inject = ['storage']
 
+/** Plugin configuration. */
+export interface Config {
+  /**
+   * Package name of the removable bundle whose removal the active-work guard
+   * protects. Absent disables registering the removal guard, so a composition
+   * without a removable workspace bundle does not claim one.
+   */
+  removableBundlePackage?: string
+}
+
+/** Runtime configuration schema for the workspace storage plugin. */
+export const Config: z<Config> = z.object({
+  removableBundlePackage: z.string(),
+})
+
 /**
  * Register the workspace storage route, mirror, and removal guard.
  * @param ctx - plugin context carrying the storage hub.
+ * @param config - optional removable bundle package to guard.
  */
-export function apply(ctx: Context): void {
+export function apply(ctx: Context, config: Config = {}): void {
   const home = resolveDshHome()
   const mode = resolveWorkspaceStorageMode(process.env)
   mountWorkspaceStorageRoute(ctx, home)
@@ -88,8 +104,11 @@ export function apply(ctx: Context): void {
       mountWorkspaceStorageMirror(scope, { home, mode })
     })
   }
-  ctx.inject(['pluginManager'], (scope) => {
-    scope.effect(() => scope.pluginManager.registerRemovalGuard(WORKSPACE_BUNDLE_PACKAGE,
-      () => workspaceRemovalBlockers(scope, home)), 'workspace-storage.removalGuard')
-  })
+  const removableBundlePackage = config.removableBundlePackage
+  if (removableBundlePackage !== undefined) {
+    ctx.inject(['pluginManager'], (scope) => {
+      scope.effect(() => scope.pluginManager.registerRemovalGuard(removableBundlePackage,
+        () => workspaceRemovalBlockers(scope, home)), 'workspace-storage.removalGuard')
+    })
+  }
 }

@@ -656,16 +656,9 @@ export function apply(ctx: Context, config: Config = {}): void {
         const approvedMode = args.sandbox_permissions !== undefined && args.justification !== undefined
           ? await approveBashEscalation(args.sandbox_permissions, args.justification, exec, standingPolicy)
           : undefined
-        // Resolve the approved mode through the service, never by spreading the
-        // standing (narrower) policy: home-write roots ride on the resolved
-        // policy, and a spread would leave mode "home-write" with no roots.
-        let policy = standingPolicy
-        if (approvedMode !== undefined) {
-          policy = (sandboxPolicy as SandboxPolicyService).resolve({
-            ...exec.agent === undefined ? {} : { session: exec.agent.session },
-            mode: approvedMode,
-          })
-        }
+        const policy = approvedMode === undefined
+          ? standingPolicy
+          : { ...(standingPolicy as SandboxExecutionPolicy), mode: approvedMode }
         const cwd = exec.agent === undefined ? undefined : await ctx.workingDirectory.ensure(exec.agent, exec.signal)
         const workdir = resolveWorkdir(args.workdir, cwd)
         const token = sessionTokenOf(exec, args.run_in_background === true)

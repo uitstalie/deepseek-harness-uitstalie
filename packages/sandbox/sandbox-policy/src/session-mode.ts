@@ -6,8 +6,6 @@
  */
 
 import type { Session } from '@deepseek-ai/dsh-session'
-// uitstalie-deepseek-flash, 2026/11/06, DH-902, home-write disabled (Low-integrity whole-tree relabel; no auto-rollback)
-import { HOME_WRITE_ENABLED, assertSandboxModeEnabled } from '@deepseek-ai/dsh-sandbox'
 import type { SandboxMode } from '@deepseek-ai/dsh-sandbox'
 
 declare module '@deepseek-ai/dsh-session/types' {
@@ -30,16 +28,7 @@ declare module '@deepseek-ai/dsh-session/types' {
 }
 
 /** Every {@link SandboxMode}, for option advertisement and runtime validation of untrusted mode strings. */
-// BEGIN uitstalie-deepseek-flash, 2026/11/06, DH-902, home-write disabled (Low-integrity whole-tree relabel; no auto-rollback)
-export const SANDBOX_MODES: readonly SandboxMode[] = [
-  'read-only',
-  'workspace-write',
-  // The mode stays in the type vocabulary (implementation preserved) but is not
-  // advertised or selectable while the switch is off.
-  ...(HOME_WRITE_ENABLED ? ['home-write' as const] : []),
-  'danger-full-access',
-]
-// END uitstalie-deepseek-flash
+export const SANDBOX_MODES: readonly SandboxMode[] = ['read-only', 'workspace-write', 'danger-full-access']
 
 /**
  * THE write path for a session's sandbox-mode override: appends exactly one
@@ -58,7 +47,5 @@ export function setSandboxMode(
   mode: SandboxMode,
   source?: 'delegation' | 'default',
 ): void {
-  // uitstalie-deepseek-flash, 2026/11/06, DH-902, home-write disabled: refuse the write path, not just the read path
-  assertSandboxModeEnabled(mode)
   session.append('sandbox/mode', { mode, ...source === undefined ? {} : { source } })
 }

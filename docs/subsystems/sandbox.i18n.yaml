@@ -4,31 +4,31 @@
 #   pnpm run verify-translation-pairing --write docs/subsystems/sandbox.md
 /sandbox-and-soft-tool-policy:
   en: febbf26ab8c5114a
-  zh: 92e73d92583e791c
+  zh: b8b4c4f99af54210
 /sandbox-and-soft-tool-policy/soft-tool-policy:
   en: 34c457b2236d6fdb
-  zh: 420ad1fe5825cd89
+  zh: 2cee1eaa5fa83996
 /sandbox-and-soft-tool-policy/process-sandbox:
   en: c6ce1ffd1363ed01
   zh: 6cd491dc61821fa1
 /sandbox-and-soft-tool-policy/windows-acl-backend-limitation-disk-scoped-not-process-scoped:
   en: 2053aa30b488d30a
-  zh: ba49a33e034d80a3
+  zh: 48dd469e3c61b2f1
 /sandbox-and-soft-tool-policy/windows-acl-backend-limitation-disk-scoped-not-process-scoped/branch-decision-the-windows-acl-backend-stays-disabled:
-  en: 985c13a4994e91c7
-  zh: d104da826fbe0a9b
+  en: 98ed1dbae66da308
+  zh: 406e616bf10ead4a
 /sandbox-and-soft-tool-policy/modes-and-enforcement:
-  en: 92090579a9a3972b
-  zh: 638f27ff82909faf
-/sandbox-and-soft-tool-policy/modes-and-enforcement/decision-home-write-is-the-single-user-data-mode:
-  en: 8fa3b1bd80d7cbdb
-  zh: 8c0432d2eac6c0ed
+  en: 8b1c8d83b9478ada
+  zh: 9b4c5aebff66e672
+/sandbox-and-soft-tool-policy/modes-and-enforcement/decision-retired-sandbox-modes-are-refused:
+  en: 768f02535cd24349
+  zh: 5195199d58d91aa6
 /sandbox-and-soft-tool-policy/per-call-policy:
   en: 2d0ae401221ed167
   zh: 0a20fe2a740dee3c
 /sandbox-and-soft-tool-policy/wrapped-argv-and-classification-dialects:
   en: 9d395452d0d1bf2f
-  zh: e300bb29e8fdf508
+  zh: a4cbe5a410858480
 /sandbox-and-soft-tool-policy/provider-and-fail-closed-errors:
   en: a1f9649b3cde0aca
   zh: 6708348a70eb2451

@@ -21,7 +21,7 @@ import { PtcImage, PtcInspectableValue } from '@deepseek-ai/dsh-ptc-runtime'
 import type { PtcJsonValue, PtcOutput } from '@deepseek-ai/dsh-ptc-runtime'
 import type { PtcBindingFunction, PtcRunResult, PtcRunSandbox, PtcRuntime } from '@deepseek-ai/dsh-ptc-runtime'
 import type {} from '@deepseek-ai/dsh-exec-host'
-import { approveEscalation, ENABLED_SANDBOX_MODES, ESCALATION_SCHEMA_FIELDS, validateEscalationArgs, WIDER_MODES } from '@deepseek-ai/dsh-sandbox'
+import { approveEscalation, ESCALATION_SCHEMA_FIELDS, validateEscalationArgs, WIDER_MODES } from '@deepseek-ai/dsh-sandbox'
 import type { EscalationHost, EscalationRequest, SandboxExecutionPolicy } from '@deepseek-ai/dsh-sandbox'
 import type {} from '@deepseek-ai/dsh-user-approval'
 import type {} from '@deepseek-ai/dsh-working-directory'
@@ -400,8 +400,7 @@ export function createRunCodeTransport(
             type: 'object',
             additionalProperties: false,
             properties: {
-              // uitstalie-deepseek-flash, 2026/11/06, DH-902: the enum follows the sandbox package's enabled-mode set
-              mode: { type: 'string', required: true, enum: [...ENABLED_SANDBOX_MODES] },
+              mode: { type: 'string', required: true, enum: ['read-only', 'workspace-write', 'danger-full-access'] },
               denied: { type: 'boolean', required: true },
               enforcement: { type: 'string', enum: ['full', 'partial'] },
             },

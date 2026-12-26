@@ -74,19 +74,7 @@ export class FsSandboxController {
     if (exec.parent !== undefined) request.parent = exec.parent.token
     const standingPolicy = this.policy?.resolve(request)
     const mode = await this.approvedMode(toolName, args, exec, standingPolicy)
-    // Resolve THROUGH the service with the approved mode, not by spreading the
-    // standing (narrower) policy: resolve() attaches the mode's own roots
-    // (homeWriteRoots/excludePaths for home-write), and a spread of a
-    // workspace-write policy would carry mode "home-write" with no roots — the
-    // fence then denies everything outside the workspace while the mode claims
-    // more, and the Windows backend provisions a workspace-only grant.
-    let policy = standingPolicy
-    if (mode !== undefined) {
-      policy = (this.policy as SandboxPolicyService).resolve({
-        ...exec.agent === undefined ? {} : { session: exec.agent.session },
-        mode,
-      })
-    }
+    const policy = mode === undefined ? standingPolicy : { ...standingPolicy as SandboxExecutionPolicy, mode }
     return target === undefined ? policy : await this.selection.sandbox(exec, target, policy)
   }
 
@@ -125,7 +113,6 @@ export class FsSandboxController {
         signal: exec.signal,
       },
     )
-
   }
 
   /**

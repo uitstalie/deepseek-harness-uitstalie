@@ -353,10 +353,9 @@ describe('PermissionPresetService', () => {
     expect(() => ctx.permissionPresets.optionOf('plan')).toThrow(/unknown preset/)
   })
 
-  it('rejects a configured home-write preset while the mode is disabled', async () => {
-    // uitstalie-deepseek-flash, 2026/11/06, DH-902, home-write disabled (Low-integrity whole-tree relabel; no auto-rollback)
+  it('rejects a configured preset whose sandbox mode is outside the vocabulary', async () => {
     await expect(mounted({
-      config: { presets: { 'home-write': { sandbox: 'home-write', approval: 'ask' } } },
+      config: { presets: { plain: { sandbox: 'yolo' as never, approval: 'ask' } } },
     })).rejects.toThrow()
   })
 

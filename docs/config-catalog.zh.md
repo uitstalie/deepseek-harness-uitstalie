@@ -2467,6 +2467,10 @@ export interface Config {
   softToolPolicy?: boolean
   /** The registered agent-context sources. Defaults to `true`. */
   agentInstructions?: boolean
+  /** The request-local tool-pair repair before provider calls. Defaults to `true`. */
+  toolPairRepair?: boolean
+  /** The closed-turn tool-result unloading pass in basic compaction. Defaults to `true`. */
+  compactionUnload?: boolean
 }
 ```
 <!-- END GENERATED config-catalog:@deepseek-ai/dsh-feature -->
@@ -4718,7 +4722,7 @@ export interface Config {
  */
 export interface Config {
   /** File-sandbox mode a session starts from (default: `read-only`). */
-  mode?: SandboxMode | 'non-critical-write'
+  mode?: SandboxMode
   /**
    * Absolute root for agentless calls (default: `process.cwd()`). Every Session call
    * uses its own working directory; a Session without one fails with
@@ -4733,38 +4737,6 @@ export interface Config {
    * `read-only`. Windows process confinement ignores them; harness file tools honor them.
    */
   additionalWritableRoots?: string[]
-  /**
-   * Explicit roots for `home-write`; default: the user home plus every
-   * non-system fixed drive on Windows, the user home elsewhere. Replace the
-   * default, not appended to it. Entries are execution-world paths and may
-   * start with `~`; the session workspace is always added separately. On
-   * Windows a C: root outside the user home is dropped (C: stays read-only).
-   *
-   * Compatibility: `nonCriticalRoots` (the folded mode's old key) and
-   * `homeWriteRoot` (a single root) are accepted aliases.
-   */
-  homeWriteRoots?: string[]
-  /** Compatibility alias for `homeWriteRoots` (the folded `non-critical-write` key). */
-  nonCriticalRoots?: string[]
-  /** Compatibility alias for a single-root `homeWriteRoots` configuration. */
-  homeWriteRoot?: string
-  /**
-   * Directories forced read-only inside `home-write`, even when they sit under
-   * a writable root (default: none — the home is fully writable, credential
-   * stores included). Entries are execution-world absolute paths; a leading
-   * `~` expands on the enforcing host. A trailing `/*` or `/**` means the same
-   * directory subtree; any other glob syntax is rejected. The path must exist
-   * when a confined call resolves the policy.
-   *
-   * Compatibility: `homeWriteReadOnlyRoots` is accepted as an alias.
-   */
-  excludePaths?: string[]
-  /** Compatibility alias for `excludePaths`. */
-  homeWriteReadOnlyRoots?: string[]
-  /** Temporary directories also writable under `home-write` (default: none). */
-  homeWriteTempRoots?: string[]
-  /** Allow symlink spellings for configured home-write roots (default false). */
-  homeWriteAllowSymlinkedRoots?: boolean
 }
 ```
 <!-- END GENERATED config-catalog:@deepseek-ai/dsh-sandbox-policy -->
@@ -7334,6 +7306,27 @@ export interface Config {
 ```
 <!-- END GENERATED config-catalog:@deepseek-ai/dsh-workspace-changes -->
 
+<!-- BEGIN GENERATED config-catalog:@deepseek-ai/dsh-workspace-storage -->
+<a id="deepseek-aidsh-workspace-storage"></a>
+
+## `@deepseek-ai/dsh-workspace-storage`
+
+- `inject`: `storage`
+- `source`: [`packages/workspace/workspace-storage/src/index.ts`](../packages/workspace/workspace-storage/src/index.ts)
+
+```ts config-catalog
+/** Plugin configuration. */
+export interface Config {
+  /**
+   * Package name of the removable bundle whose removal the active-work guard
+   * protects. Absent disables registering the removal guard, so a composition
+   * without a removable workspace bundle does not claim one.
+   */
+  removableBundlePackage?: string
+}
+```
+<!-- END GENERATED config-catalog:@deepseek-ai/dsh-workspace-storage -->
+
 <!-- BEGIN GENERATED config-catalog:@deepseek-ai/dsh-workspace-tools -->
 <a id="deepseek-aidsh-workspace-tools"></a>
 
@@ -7545,7 +7538,6 @@ export type CompletionNoticeMode = 'off' | 'task-bound'
 | `@deepseek-ai/dsh-typert-registry` | — | [`packages/typert/registry/src/index.ts`](../packages/typert/registry/src/index.ts) |
 | `@deepseek-ai/dsh-user-questions` | — | [`packages/interaction/user-questions/src/index.ts`](../packages/interaction/user-questions/src/index.ts) |
 | `@deepseek-ai/dsh-webhook` | `agents` · `agentDefaultModel` · `agentPresets` · `permissionPresets` · `sessionTitle` · `workspaceRegistry` | [`packages/experimental/webhook/src/index.ts`](../packages/experimental/webhook/src/index.ts) |
-| `@deepseek-ai/dsh-workspace-storage` | `storage` | [`packages/workspace/workspace-storage/src/index.ts`](../packages/workspace/workspace-storage/src/index.ts) |
 <!-- END GENERATED config-catalog:no-config -->
 
 ## Seam 包（不可直接加载）

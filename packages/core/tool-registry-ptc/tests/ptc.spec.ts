@@ -6,7 +6,7 @@ import { createRunCodeTransport } from '../src/ptc.ts'
 import { PtcCalls } from '../src/ptc-calls.ts'
 import { NativeToolRegistry } from '@deepseek-ai/dsh-tool-registry-native'
 import SandboxPolicy, { setSandboxMode } from '@deepseek-ai/dsh-sandbox-policy'
-import { ENABLED_SANDBOX_MODES, ESCALATION_SCHEMA_FIELDS, HOME_WRITE_ENABLED } from '@deepseek-ai/dsh-sandbox'
+import { ESCALATION_SCHEMA_FIELDS } from '@deepseek-ai/dsh-sandbox'
 import { describe, expect, it, onTestFinished, vi } from 'vitest'
 import { MemorySessionDataService, createLiveSession, createUnpublishedSession, provideWorkingDirectoryFixture } from '@deepseek-ai/dsh-agent-loop-testkit'
 import { Context } from '@deepseek-ai/cordis'
@@ -842,17 +842,13 @@ describe('mode-aware wire contribution', () => {
     expect(codeParam.description).toBe('The program: the body of an async TypeScript function.')
   })
 
-  it('reports exactly the sandbox package enabled modes in the run_code output schema', async () => {
+  it('reports the sandbox modes in the run_code output schema', async () => {
     const { ctx } = await setup({ mode: 'ptc' })
     try {
       const definition = new PtcToolRegistry(ctx, { name: RUN_CODE_NAME }).get(RUN_CODE_NAME)!
       const sandbox = definition.output.schema.properties?.sandbox
       const mode = sandbox?.properties?.mode
-      expect(mode?.enum).toEqual([...ENABLED_SANDBOX_MODES])
-      // The authority keeps the disabled mode out of the set it reports.
-      expect([...ENABLED_SANDBOX_MODES]).toEqual(HOME_WRITE_ENABLED
-        ? ['read-only', 'workspace-write', 'home-write', 'danger-full-access']
-        : ['read-only', 'workspace-write', 'danger-full-access'])
+      expect(mode?.enum).toEqual(['read-only', 'workspace-write', 'danger-full-access'])
     } finally {
       await ctx.fiber.dispose()
     }
@@ -2204,14 +2200,15 @@ describe('the run_code dispatch bridge', () => {
     }
 
     const sdk = (await assembleStep(ctx)).sections.find(section => section.name === 'tools:sdk')!.text
-    const outputs = sdk.slice(sdk.indexOf('interface ToolOutputMap'), sdk.indexOf('type ToolName'))
+    const shotsLine = sdk.split('\n').find(line => line.startsWith('tools.shots:'))
+    const notesLine = sdk.split('\n').find(line => line.startsWith('tools.notes:'))
     const result = await runCode(ctx, 'program')
 
     expect(result.isError).toBe(false)
     expect(program?.shots).toBeInstanceOf(PtcImage)
     expect(program?.notes).not.toBeInstanceOf(PtcImage)
-    expect(outputs).toContain('shots: Image;')
-    expect(outputs).not.toContain('notes: Image')
+    expect(shotsLine).toContain('Promise<Image>')
+    expect(notesLine).not.toContain('Promise<Image>')
   })
 
   it('keeps inspected images after the failure text of a failed program', async () => {
@@ -4278,7 +4275,6 @@ describe('per-program execution controls', () => {
       }, testToolSignal, { id: hostId })
       expect(run.isError).toBe(true)
       expect(run.isError ? run.error?.info : undefined).toEqual({
-        lease: 'read',
         name: 'SandboxEscalationError',
         code: 'SANDBOX_ESCALATION_UNAVAILABLE',
       })

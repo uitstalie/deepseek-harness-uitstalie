@@ -1,6 +1,6 @@
 # `home-write` 已禁用（入口与使用入口）
 
-Status: **implemented / disabled by default（2026/11/06）**
+Status: **superseded by wave 2（2026/12/27）** — the home-write mode, its non-critical-write alias, and their implementation were deleted from the codebase; nothing remains behind a switch. Only the retired-mode rejection normalizer in `packages/sandbox/sandbox/src/modes.ts` stays so historical logs and old configurations are refused instead of misread. The sections below are the 2026-11-06 disable record.
 Jira: **DH-902** — 关联 **DH-901**（风险评估）
 Related: [home-write-sandbox.md](home-write-sandbox.md)（原始设计；其中“可选”的部分已被本文取代）
 

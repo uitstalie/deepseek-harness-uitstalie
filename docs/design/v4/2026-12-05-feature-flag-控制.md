@@ -1,6 +1,6 @@
 # 特性开关（feature flag）控制：评估与设计草案（2026-12-05）
 
-> 状态：现行｜2026-12-27｜开关机制仍在使用；运行时默认值按 2026-12-09 拍板全开；定义点迁至 `packages/core/feature`，`FEATURE_NAMES` 收敛为 2 项（`softToolPolicy` / `agentInstructions`），四个零读取空壳开关已删除
+> 状态：现行｜2026-12-27｜开关机制仍在使用；运行时默认值按 2026-12-09 拍板全开；定义点迁至 `packages/core/feature`，`FEATURE_NAMES` 当前为 4 项（`softToolPolicy` / `agentInstructions` / `toolPairRepair` / `compactionUnload`），四个零读取空壳开关已删除；其余原生分支行为的开关化仍在逐项收口
 
 结论：TypeScript 侧可用「`feature.ts` 定义点 + 两层取值 + `feature.<name>.isEnabled()` / `isDisabled()` 读取 + `apply` 首句 gate」实现，不需要编译期宏；开关只切换*附加*行为，关闭时行为与 upstream 一致，而**默认值是发行方的事**——口径为上游兼容层默认关、uitstalie 发行版默认全开（2026-12-09 用户拍板，见 02 §四）：这是本分支自己的分发，不必为兼容保守而阉割功能，改回等价 upstream 只需改 `runtimeDefault` 与 `built` 两个值。这套机制与 [2026-12-08-alpha4-接口适配.md](2026-12-08-alpha4-接口适配.md) §六 的硬性要求是同一套，`feature.ts` 是它的定义点而不是另一套机制。分类：21 个已标注文件里 13 个可干净收敛为开关，8 个结构性强绑（desktop 打包、preset 文件、生成物、门禁聚合清单），强绑项以「记录差异 + 合并时保留」代替开关。
 
@@ -81,6 +81,8 @@
 |---|---|---|---|---|---|
 | `feature.softToolPolicy` | `true` | `true` | `feature.softToolPolicy` | `tool-fs` 的软策略桥接 | 与 upstream 完全一致 |
 | `feature.agentInstructions` | `true` | `true` | `feature.agentInstructions` | `agent-instructions-plus` 的 `apply` 首句 | 不追加常驻上下文来源 |
+| `feature.toolPairRepair` | `true` | `true` | `feature.toolPairRepair` | agent-loop 请求前工具配对修复 | 请求直接携带派生历史（upstream 行为） |
+| `feature.compactionUnload` | `true` | `true` | `feature.compactionUnload` | compaction-basic 关闭轮次的工具结果卸载 | 不注册卸载边界 |
 
 「只读层」列写的是本分支构建；upstream 构建里同一项为 `false`，对应代码整段不存在。上表的运行时默认在 2026-12-09 由 `false` 全部改为 `true`（本发行版全开）；当前树里两个有运行时层的开关都有真实消费点，`writableRoots`、`sandboxSoftPolicy`、`bashGuards`、`workspaceSlots` 四个零读取空壳已在 2026-12-27 删除——偏差对账见 [02-设计判断.md](02-设计判断.md) 与 [2026-12-18-差距复查.md](2026-12-18-差距复查.md) 的已关闭项。
 

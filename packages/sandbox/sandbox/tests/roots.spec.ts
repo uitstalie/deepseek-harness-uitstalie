@@ -9,7 +9,7 @@ import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSyn
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { canonicalPath, fsWritableRoots, homeWriteReadOnlyRoots, homeWriteWritableRoots, isHomeWriteAllowed, workspaceWritableRoots, writableRoots } from '@deepseek-ai/dsh-sandbox'
+import { canonicalPath, fsWritableRoots, workspaceWritableRoots, writableRoots } from '@deepseek-ai/dsh-sandbox'
 
 /** Every temp root created by this file, removed after each test. */
 const roots: string[] = []
@@ -144,50 +144,5 @@ describe('writableRoots', () => {
       workspaceRoot: ws,
       additionalWritableRoots: [extra],
     })).toContain(realpathSync.native(extra))
-  })
-})
-
-describe('homeWrite', () => {
-  it('allows the home, temp exceptions and the workspace; exclusions win over all of them', () => {
-    const home = realpathSync.native(mkdtempSync(join(tmpdir(), 'dsh-home-')))
-    const temp = realpathSync.native(mkdtempSync(join(tmpdir(), 'dsh-temp-')))
-    const workspace = realpathSync.native(mkdtempSync(join(tmpdir(), 'dsh-ws-')))
-    const secret = join(home, '.ssh')
-    const nested = join(secret, 'keys')
-    mkdirSync(nested, { recursive: true })
-    roots.push(home, temp, workspace)
-    const policy = {
-      mode: 'home-write' as const,
-      workspaceRoot: workspace,
-      homeWriteRoots: [home],
-      homeWriteTempRoots: [temp],
-      excludePaths: [realpathSync.native(secret)],
-    }
-    expect(homeWriteWritableRoots(policy)).toEqual([home, workspace, temp])
-    expect(homeWriteReadOnlyRoots(policy)).toEqual([realpathSync.native(secret)])
-    expect(isHomeWriteAllowed(policy, join(home, 'notes.txt'))).toBe(true)
-    expect(isHomeWriteAllowed(policy, join(temp, 'build'))).toBe(true)
-    expect(isHomeWriteAllowed(policy, join(workspace, 'file'))).toBe(true)
-    expect(isHomeWriteAllowed(policy, '/etc/passwd')).toBe(false)
-    expect(isHomeWriteAllowed(policy, join(secret, 'config'))).toBe(false)
-    expect(isHomeWriteAllowed(policy, join(nested, 'id'))).toBe(false)
-  })
-
-  it('ignores workspace-write extras: home-write is a different authorization model', () => {
-    const home = realpathSync.native(mkdtempSync(join(tmpdir(), 'dsh-home-')))
-    const workspace = realpathSync.native(mkdtempSync(join(tmpdir(), 'dsh-ws-')))
-    const extra = realpathSync.native(mkdtempSync(join(tmpdir(), 'dsh-extra-')))
-    roots.push(home, workspace, extra)
-    const policy = {
-      mode: 'home-write' as const,
-      workspaceRoot: workspace,
-      homeWriteRoots: [home],
-      homeWriteTempRoots: [],
-      additionalWritableRoots: [extra],
-      fsAdditionalWritableRoots: [workspace],
-    }
-    expect(homeWriteWritableRoots(policy)).toEqual([home, workspace])
-    expect(isHomeWriteAllowed(policy, join(workspace, 'file'))).toBe(true)
-    expect(isHomeWriteAllowed(policy, join(extra, 'file'))).toBe(false)
   })
 })

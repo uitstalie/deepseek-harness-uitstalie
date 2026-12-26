@@ -1,5 +1,6 @@
 import { describe, expect, it, onTestFinished } from 'vitest'
 import { Context } from '@deepseek-ai/cordis'
+import FeatureService from '@deepseek-ai/dsh-feature'
 import BasicCompactionEngine from '@deepseek-ai/dsh-compaction-basic'
 import type { BasicCompactionConfig } from '@deepseek-ai/dsh-compaction-basic'
 import { UNLOAD_POINTER_PREFIX, UNLOAD_TURN_PREFIX } from '@deepseek-ai/dsh-compaction-basic/src/unload.ts'
@@ -35,6 +36,7 @@ async function harness(
   answer?: DecisionAnswer | ((query: DecisionQuery) => DecisionAnswer) | 'throws',
 ): Promise<Context> {
   const ctx = new Context()
+  await ctx.plugin(FeatureService, { compactionUnload: true })
   await ctx.plugin(LlmRuntime)
   await ctx.plugin(SessionStore)
   await ctx.plugin(PersistedSessionDataService)

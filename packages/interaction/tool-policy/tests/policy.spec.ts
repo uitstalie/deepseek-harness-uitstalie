@@ -84,7 +84,7 @@ describe('legacy DSH_PERMISSION_MODE alias', () => {
     expect(warn.mock.calls.flat().join(' ')).toContain('DSH_PERMISSION_MODE is deprecated')
   })
 
-  it.each(['read-only', 'workspace-write', 'home-write', 'unexpected'])('maps %s to guarded', async (value) => {
+  it.each(['read-only', 'workspace-write', 'unexpected'])('maps %s to guarded', async (value) => {
     vi.stubEnv('DSH_PERMISSION_MODE', value)
     const ctx = await mounted()
     expect(ctx.toolPolicy.defaultProfile).toBe('guarded')

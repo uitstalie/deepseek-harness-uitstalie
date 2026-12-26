@@ -45,8 +45,7 @@ const streamSchema = z.object({ text: z.string(), truncated: z.boolean() })
  * denied a file effect. Absent when the run carried no policy, because then nothing enforced anything.
  */
 const sandboxSchema = z.object({
-  // `home-write` is this fork's mode; a target Host running upstream never reports it.
-  mode: z.enum(['read-only', 'workspace-write', 'home-write', 'danger-full-access']),
+  mode: z.enum(['read-only', 'workspace-write', 'danger-full-access']),
   enforcement: z.enum(['full', 'none']).optional(),
   denied: z.boolean(),
 })

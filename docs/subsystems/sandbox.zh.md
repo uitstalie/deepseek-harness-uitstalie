@@ -2,7 +2,7 @@
 
 [English](sandbox.md) | 中文
 
-部署会在两种文件效果层之间选一种。base 组合用进程沙箱 seam隔离进程；[soft-policy overlay](../../apps/cli/config/overlays/soft-policy.yml) 用 [dsh-tool-policy](../../packages/interaction/tool-policy/README.zh.md) 取代该隔离——那是一层作用在模型工具调用上的 best-effort 黑名单。**软策略是安全性降级，不是另一种沙箱。** 进程保留登录用户的完整权限；shell 命令、PTC `run_code`、MCP 服务器、第三方插件、git hook，以及任何直接打开文件的代码都不受它的路径检查。只有当风险是“文件工具误碰凭据目录”、且确实不需要 OS 级隔离时才选择它。
+部署会在两种文件效果层之间选一种。base 组合用进程沙箱 seam隔离进程；[soft-policy overlay](../../apps/cli/config/overlays/soft-policy.yml) 用 [dsh-tool-policy](../../packages/interaction/tool-policy/README.zh.md) 取代该隔离，那是一层作用在模型工具调用上的 best-effort 黑名单。**软策略是安全性降级，不是另一种沙箱。** 进程保留登录用户的完整权限；shell 命令、PTC `run_code`、MCP 服务器、第三方插件、git hook，以及任何直接打开文件的代码都不受它的路径检查。只有当风险是“文件工具误碰凭据目录”、且确实不需要 OS 级隔离时才选择它。
 
 <!-- uitstalie-deepseek-flash, 2026/11/06, DH-905, the page now leads with the soft tool policy; the sandbox remains as the rollback composition -->
 
@@ -27,7 +27,7 @@ dsh --profile headless --patch apps/cli/config/overlays/soft-policy.yml \
   --patch apps/cli/config/overlays/os-sandbox.yml "task"
 ```
 
-软策略组合没有 `ctx.sandboxPolicy`。注入它的行——Web 的 workspace-files 与 terminal 控制器、`workflow-ptc`、PTC runtime——会保持未挂载，直到后续阶段为它们提供策略来源；因此这些能力是缺失，而不是不受限。配置、精确的提示词与拒绝文案、完整绕过清单由[包 README](../../packages/interaction/tool-policy/README.zh.md) 负责。
+软策略组合没有 `ctx.sandboxPolicy`。注入它的行，Web 的 workspace-files 与 terminal 控制器、`workflow-ptc`、PTC runtime，会保持未挂载，直到后续阶段为它们提供策略来源；因此这些能力是缺失，而不是不受限。配置、精确的提示词与拒绝文案、完整绕过清单由[包 README](../../packages/interaction/tool-policy/README.zh.md) 负责。
 
 ## 进程沙箱
 
@@ -39,9 +39,9 @@ dsh --profile headless --patch apps/cli/config/overlays/soft-policy.yml \
 
 <!-- uitstalie-deepseek-flash, 2026/11/06, DH-906, record the disk-scoped Windows ACL limitation and its constraint -->
 
-## Windows ACL 后端的限制：磁盘级，而非进程级
+## Windows ACL 后端的限制：磁盘级，而不是进程级
 
-Windows 后端写的是**磁盘状态**，不是进程状态。它调用 `SetNamedSecurityInfoW(..., LABEL_SECURITY_INFORMATION, ...)`，给被授权的根写入一个可继承的 `SYSTEM_MANDATORY_LABEL_ACE`（Low，`S-1-16-4096`），另外还有 DACL 的 grant 与 deny ACE。该标签 ACE 带 `(OI)(CI)`，调用会把**已经存在的整棵子树**一并重标，而不只是之后新建的文件；在本机做一次 home 根授权后，`%TEMP%` 变成 `Mandatory Label\Low Mandatory Level:(I)(OI)(CI)(NW)`。
+Windows 后端写的是**磁盘状态**，不是进程状态。它调用 `SetNamedSecurityInfoW(..., LABEL_SECURITY_INFORMATION, ...)`，给被授权的根写入一个可继承的 `SYSTEM_MANDATORY_LABEL_ACE`（Low，`S-1-16-4096`），另外还有 DACL 的 grant 与 deny ACE。该标签 ACE 带 `(OI)(CI)`，调用会把**已经存在的整棵子树**一并重标，而不只是之后新建的文件；在开发机做一次 home 根授权后，`%TEMP%` 变成 `Mandatory Label\Low Mandatory Level:(I)(OI)(CI)(NW)`。
 
 这些状态会活过会话。结束会话、切回 `workspace-write`、进程崩溃，都不会撤掉标签与 DACL；后端没有自动回滚。恢复只能手动做，且需要提升权限：
 
@@ -53,9 +53,9 @@ icacls "<root>" /setintegritylevel "(OI)(CI)M"
 
 第一条命令查看强制标签与 DACL；`/T` 恢复根及所有已存在的子项，不带 `/T` 只改根与未来的子项。授权写入的 DACL deny ACE 需要另行移除；恢复标签不会移除它。之后注销或重启受影响的程序，才能清掉缓存状态。完整事故记录见 [goal/windows-sandbox-limitation.md](../../goal/windows-sandbox-limitation.md)。
 
-标签还会跟着可执行文件“传染”到进程。Medium 完整性的进程启动一个带 Low 标签的可执行文件后，**子进程就是 Low**：在那样的子进程里执行 `whoami` 报 `S-1-16-4096`，尽管父进程是 Medium。因此安装在被重标盘上的任何程序都会失去对仅限 Medium 位置的访问——本机 SP Flash Tool 在 `C:\ProgramData` 下创建目录时报 `boost::filesystem::create_directories: Permission denied`，`adb` 也写不了 `%TEMP%\adb.log`。影响范围不是工作区，而是该卷上的所有程序。把 home 根或盘根选作工作区会让整机或整盘降级；本机恢复 `D:` 全盘重标花了约五分钟的 `icacls /T`。
+标签还会跟着可执行文件“传染”到进程。Medium 完整性的进程启动一个带 Low 标签的可执行文件后，**子进程就是 Low**：在那样的子进程里执行 `whoami` 报 `S-1-16-4096`，尽管父进程是 Medium。因此安装在被重标盘上的任何程序都会失去对仅限 Medium 位置的访问，开发机 SP Flash Tool 在 `C:\ProgramData` 下创建目录时报 `boost::filesystem::create_directories: Permission denied`，`adb` 也写不了 `%TEMP%\adb.log`。影响范围覆盖该卷上的所有程序，不限于工作区。把 home 根或盘根选作工作区会让整机或整盘降级；开发机恢复 `D:` 全盘重标花了约五分钟的 `icacls /T`。
 
-**对之后每一项沙箱改动的约束。** 沙箱改动**不得**对 home 根、盘根或任何其他宽目录写完整性标签或 DACL 项。隔离**必须**跟着进程走——受限令牌、Job 对象、AppContainer、独立用户或远程执行——并且**必须**可撤销、作用域最小：离开会话、切换模式或崩溃都不能留下磁盘状态。若将来恢复基于 ACL 的后端，必须先用测试证明这两个性质（退出与崩溃都能清理、不做整棵子树重标），才能再次提供该后端。
+**对之后每一项沙箱改动的约束。** 沙箱改动**不得**对 home 根、盘根或任何其他宽目录写完整性标签或 DACL 项。隔离**必须**跟着进程走，受限令牌、Job 对象、AppContainer、独立用户或远程执行，并且**必须**可撤销、作用域最小：离开会话、切换模式或崩溃都不能留下磁盘状态。若将来恢复基于 ACL 的后端，必须先用测试证明这两个性质（退出与崩溃都能清理、不做整棵子树重标），才能再次提供该后端。
 
 <a id="windows-acl-backend-disabled-in-production"></a>
 
@@ -63,27 +63,24 @@ icacls "<root>" /setintegritylevel "(OI)(CI)M"
 
 ### 分支决策：Windows ACL 后端保持禁用
 
-本分支有意让 Windows ACL 受限令牌后端留在生产链之外，这一点与仍随上游发布该后端的情况不同。`sandbox-local` 的 Windows runner 列表为空，直接构造 `AclSandbox` 会在任何授权或派生进程之前被拒绝，`home-write` 在每个有效模式边界都被拒绝，因此 Windows 上每一次受限调用都以 `SandboxUnavailableError` fail-closed，而不是无隔离地运行。
+本分支有意让 Windows ACL 受限令牌后端留在生产链之外，这一点与仍随上游发布该后端的情况不同。`sandbox-local` 的 Windows runner 列表为空，直接构造 `AclSandbox` 会在任何授权或派生进程之前被拒绝，因此 Windows 上每一次受限调用都以 `SandboxUnavailableError` fail-closed，而不是无隔离地运行。
 
-本分支原样保留上游后续的沙箱改造：`SandboxPreparationError` 及其 `SANDBOX_PREPARATION_FAILED`、`SANDBOX_INVALID_TEMP_ROOT`，临时根位于工作区内的检查，按目录的写身份组合，以及「Windows 额外目录授权只作用于 Harness 的 `write` 与 `edit` 工具」这条规则。`home-write` 实现与其 `excludePaths` 仍留在代码中，由唯一的 `HOME_WRITE_ENABLED` 开关控制；受隔离的 Windows 子进程仍可通过配置的独立 `runnerCommand` 运行。
+本分支原样保留上游后续的沙箱改造：`SandboxPreparationError` 及其 `SANDBOX_PREPARATION_FAILED`、`SANDBOX_INVALID_TEMP_ROOT`，临时根位于工作区内的检查，按目录的写身份组合，以及「Windows 额外目录授权只作用于 Harness 的 `write` 与 `edit` 工具」这条规则。受隔离的 Windows 子进程仍可通过配置的独立 `runnerCommand` 运行。
 
 重新启用该后端之前必须先证明三件事：会话退出与崩溃后都能清除它写入的 ACL 状态；授权过程绝不重标已存在的子树；以及受限子进程的逃逸写入被拒绝的测试。在这些条件满足之前，本分支不得把 Windows 条目加回生产 runner 链。
 
 ## 模式与强制执行
 
-`SandboxMode` 仅管控文件系统效果。`read-only` 要求后端拒绝写入——POSIX runner 还会授予其 shell 所需的 `/dev/null` 接收器，而 Windows ACL runner 不授予任何显式可写根目录，并因环境 ACL 缺口报告部分强制执行（本分支不让该 runner 进入生产链，见[分支决策](#windows-acl-backend-disabled-in-production)）；`workspace-write` 允许在工作区根目录、受支持的额外目录及后端承诺的临时区域下写入；`home-write` 允许在用户主目录、Windows 上除系统盘之外的每个固定盘、会话工作区及配置的临时例外下写入，`excludePaths` 在任意被授权根目录内挖出只读洞；`danger-full-access` 绕过隔离。Windows 子进程忽略额外目录授权；Harness 文件工具独立执行这些授权。网络与进程可见性不在此处的定义范围内。
+`SandboxMode` 仅管控文件系统效果。`read-only` 要求后端拒绝写入，POSIX runner 还会授予其 shell 所需的 `/dev/null` 接收器，而 Windows ACL runner 不授予任何显式可写根目录，并因环境 ACL 缺口报告部分强制执行（本分支不让该 runner 进入生产链，见[分支决策](#windows-acl-backend-disabled-in-production)）；`workspace-write` 允许在工作区根目录、受支持的额外目录及后端承诺的临时区域下写入；`danger-full-access` 绕过隔离。Windows 子进程忽略额外目录授权；Harness 文件工具独立执行这些授权。网络与进程可见性不在此处的定义范围内。
 
 ```ts type-equiv
 /**
  * File-effect policy for confined processes. `read-only` permits only required
  * sinks such as `/dev/null`; `workspace-write` also permits the workspace,
- * explicit extra roots where supported, and backend-defined temp areas; `home-write` permits the canonical
- * home, every non-system fixed drive on Windows, the session workspace, and configured
- * temp exceptions, with `excludePaths` carving read-only holes out of all of them;
- * `danger-full-access` bypasses confinement. Network and process visibility are outside
- * this vocabulary.
+ * explicit extra roots where supported, and backend-defined temp areas; `danger-full-access` bypasses confinement. Network
+ * and process visibility are outside this vocabulary.
  */
-type SandboxMode = 'read-only' | 'workspace-write' | 'home-write' | 'danger-full-access'
+type SandboxMode = 'read-only' | 'workspace-write' | 'danger-full-access'
 ```
 
 每种受限模式都可以发送给 provider。`danger-full-access` 消费方直接 spawn 原始 argv，不调用 `ctx.sandbox`。
@@ -104,9 +101,9 @@ type ConfinedSandboxMode = Exclude<SandboxMode, 'danger-full-access'>
 type SandboxEnforcement = 'full' | 'partial'
 ```
 
-### 决策：`home-write` 是唯一的用户数据模式
+### 决策：已退役的沙箱模式被拒绝
 
-`workspace-write` 对产出落在工作区之外的任务太紧，`danger-full-access` 又拆掉所有边界。`home-write` 是两者之间唯一的模式：它允许用户主目录（含隐藏目录）、Windows 上除系统盘之外的每个固定盘、会话工作区及配置的临时例外。因此即使任务要写数据盘，C: 上用户主目录之外的路径仍然只读；所有档位的读取都不受限制。`excludePaths`（默认为空——`~/.ssh`、`~/.dsh`、`~/.gnupg` 不配置就可写）把命中的已存在路径强制为只读，即使位于被授权根目录内；文档建议的加固清单是 `~/.ssh`、`~/.gnupg`、`~/.aws`、`~/.config/gh`、`~/.kube`、`~/.docker`，Windows 部署可再加 `C:\\Windows`。该模式不会替换 `fsAdditionalWritableRoots`：进程内围栏同时叠加两组根目录，进程后端仍忽略仅文件系统的字段。Landlock 无法在被授权根目录内表达只读洞，因此只装 Landlock 的宿主机在 `excludePaths` 非空时失败关闭并建议安装 bubblewrap；Windows ACL 既能授权额外根目录，也能用可继承的 DENY ACE 表达排除。在 Fedora 上 SELinux 标签依然生效——沙箱只写 DACL，从不重新打标签——因此强制策略仍可能拒绝 DACL 允许的写入，这种拒绝会作为操作自身的错误报告，而不是沙箱拒绝。仍写着已折叠 `non-critical-write` 模式或使用 `nonCriticalRoots` 的配置与会话日志，在读取时会映射为 `home-write`。本构建里 `home-write` 本身已禁用：`HOME_WRITE_ENABLED` 为 false，因此 `SANDBOX_MODES` 不含它，`resolve()` 与 `setSandboxMode()` 拒绝它，Windows ACL 授权分支在写入任何标签之前就拒绝，且 `sandbox_home_readonly` 不再注册。实现保留，留待具备生命周期安全恢复能力后再启用。
+本分支只实现 `read-only`、`workspace-write` 与 `danger-full-access`。先前的 `home-write` 模式及其 `non-critical-write` 别名已删除：仍写着这两个名字的历史会话日志或旧配置会在策略边界归一化为 `SandboxModeRetiredError`（`SANDBOX_MODE_RETIRED`），重放时直接拒绝，而不是静默放宽或收窄记录的策略。
 
 ## 逐调用策略
 
@@ -121,23 +118,8 @@ type SandboxEnforcement = 'full' | 'partial'
 interface SandboxExecutionPolicy {
   /** The file-effect mode this execution runs under. */
   mode: SandboxMode
-  /** Absolute root directory the workspace-writable modes may write under. */
+  /** Absolute root directory `workspace-write` may write under. */
   workspaceRoot: string
-  /**
-   * Explicit `home-write` roots replacing the platform default (Windows: the
-   * user home plus every non-system fixed drive; Linux/macOS: `$HOME`).
-   * Absence means the enforcing host derives the default; `~` expands there.
-   * The session workspace is always added separately.
-   */
-  homeWriteRoots?: readonly string[]
-  /**
-   * Read-only holes carved out of `home-write`: a matching path stays
-   * read-only even inside a writable root. Entries are execution-world paths
-   * (`~` expands on the enforcing host) naming an existing directory; a
-   * trailing `/*` or `/**` means the same directory subtree, and any other glob
-   * syntax is rejected. Absence means no exclusions — the mode's default.
-   */
-  excludePaths?: readonly string[]
   /**
    * Extra physical absolute directories `workspace-write` may also write under.
    * Absence means none. The enforcing host rejects missing, non-directory, and
@@ -160,8 +142,6 @@ interface SandboxExecutionPolicy {
    * `danger-full-access`.
    */
   fsAdditionalWritableRoots?: readonly string[]
-  /** Extra directories writable under `home-write` (default: none). */
-  homeWriteTempRoots?: readonly string[]
   /**
    * Opaque identity of the calling session (the branded `dsh-session`
    * SessionId). Backends key per-session state off it (e.g. windows-acl gives
@@ -228,7 +208,7 @@ interface RunnerFailureRule {
 }
 ```
 
-`ConfinedArgv` 是消费方实际 spawn 的内容。除了替换后的 argv，它还携带后端的强制执行事实和两种正交的 stderr 分类器。`denialSignatures` 用于识别沙箱正常工作时受限命令被阻止的情况。`runnerFailureRules` 用于识别沙箱 runner 在执行命令之前拒绝或失败的情况；消费方应先检查后者，将其作为沙箱基础设施故障上报，而非普通任务失败。
+`ConfinedArgv` 是消费方实际 spawn 的内容。除了替换后的 argv，它还携带后端的强制执行事实和两种正交的 stderr 分类器。`denialSignatures` 用于识别沙箱正常工作时受限命令被阻止的情况。`runnerFailureRules` 用于识别沙箱 runner 在执行命令之前拒绝或失败的情况；消费方应先检查后者，将其作为沙箱基础设施故障上报，而不是普通任务失败。
 
 <!-- BEGIN uitstalie-k3, 2026/10/12, task26, 追溯补标记：task12 增补“短语之外还需路径证据”的判定语义 -->
 仅命中短语并不能证明被拒绝。`dsh-sandbox` 中的共享分类器还要求该行指出一个不被本次调用可写根目录覆盖的绝对路径，因为无关工具也会打印这些普通文件系统消息（SSH 密钥被拒、包管理器自身的访问错误），而任何受限模式都不会拒绝它自己已授予的路径。缺少这项证据时，失败会以沙箱拒绝加升权提示的形式送达模型，为一个沙箱从未管辖的调用索取更宽模式。`read-only` 下没有任何路径与短语相矛盾，因此由短语单独判定。

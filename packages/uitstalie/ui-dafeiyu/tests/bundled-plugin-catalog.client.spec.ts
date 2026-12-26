@@ -9,7 +9,7 @@ import { createSnapshotStore, type SnapshotStore } from '@deepseek-ai/dsh-client
 import {
   BUNDLED_PLUGIN_CATALOG, DAFEIYU_BUNDLED_PLUGIN_CATALOG, createBundledPluginSectionSource,
 } from '../src/client/bundled-plugin-catalog.tsx'
-import type { PluginManagerState, PackageView } from '../src/client/manager-store.ts'
+import type { PluginManagerState, PackageView } from '@deepseek-ai/dsh-client-ui-plugin-manager/client'
 
 function pkg(name: string, title: string, overrides: Partial<PackageView> = {}): PackageView {
   return {
@@ -35,8 +35,9 @@ describe('bundled plugin FWK section', () => {
       '@deepseek-ai/dsh-uitstalie-workspace',
     ])
     const source = createBundledPluginSectionSource({
-      t: key => key === 'fwkPluginsSection' ? 'FWK plugins' : key,
+      label: 'FWK plugins',
       resolveText: text => typeof text === 'string' ? text : text.en,
+      catalog: BUNDLED_PLUGIN_CATALOG,
       hook: storeOf([
         pkg('@deepseek-ai/dsh-uitstalie-models', 'FWK models'),
         pkg('@deepseek-ai/dsh-uitstalie-fwk-core', 'FWK core', { installed: true, enabled: true, availability: 'profile' }),
@@ -69,8 +70,9 @@ describe('bundled plugin FWK section', () => {
 
   it('falls back to the package name before metadata arrives', () => {
     const source = createBundledPluginSectionSource({
-      t: key => key,
+      label: 'FWK plugins',
       resolveText: text => typeof text === 'string' ? text : text.en,
+      catalog: BUNDLED_PLUGIN_CATALOG,
       hook: storeOf([]),
     })
     expect(source.getSnapshot().entries.map(entry => entry.label)).toEqual([
@@ -96,14 +98,13 @@ describe('bundled plugin FWK section', () => {
     expect(dafeiyu).not.toContain('@deepseek-ai/dsh-uitstalie-writing-lint')
     expect(new Set([...fwk, ...dafeiyu]).size).toBe(fwk.length + dafeiyu.length)
     const source = createBundledPluginSectionSource({
-      t: key => key === 'dafeiyuPluginsSection' ? 'Dafeiyu plugins' : key,
+      label: 'Dafeiyu plugins',
       resolveText: text => typeof text === 'string' ? text : text.en,
       hook: storeOf([
         pkg('@deepseek-ai/dsh-uitstalie-memory', 'Memory'),
         pkg('@deepseek-ai/dsh-uitstalie-personality', 'Personality', { enabled: true }),
       ]),
       catalog: DAFEIYU_BUNDLED_PLUGIN_CATALOG,
-      labelKey: 'dafeiyuPluginsSection',
     })
     expect(source.getSnapshot()).toMatchObject({
       label: 'Dafeiyu plugins',

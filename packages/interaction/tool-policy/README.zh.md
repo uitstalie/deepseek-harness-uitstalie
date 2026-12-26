@@ -48,7 +48,7 @@ kind: "package-reference"
 
 ### Profile
 
-一个 profile 由名字、一句由 `/policy` 和提示词展示的 `description`、可选的路径规则和可选的工具规则组成。配置项合并到内置 profile 之上：写出某个内置 profile 的名字会整体替换它，而不是向它的列表追加。未知的 `defaultProfile`、相对路径规则、未知操作或重复工具名都会在加载时失败。
+一个 profile 由名字、一句由 `/policy` 和提示词展示的 `description`、可选的路径规则和可选的工具规则组成。配置项合并到内置 profile 之上：写出某个内置 profile 的名字会整体替换它，而不是向它的列表追加。未知的 `defaultProfile`、相对地址规则、未知操作或重复工具名都会在加载时失败。
 
 | Profile | 含义 |
 |---|---|
@@ -63,7 +63,7 @@ kind: "package-reference"
 |---|---|---|
 | `defaultProfile` | `guarded` | 会话起始 profile。`/policy` 与复用的 `permission/preset` 事件按会话覆盖它。 |
 | `profiles` | `{}` | profile 定义；每个键替换同名内置项。 |
-| `profiles.<name>.description` | 名字本身 | 由 `/policy` 与模型提示词展示的一句话。 |
+| `profiles.<name>.description` | 名字本身 | 由 `/policy` 与模型提示词展示的一句。 |
 | `profiles.<name>.paths` | `[]` | 路径规则；目标的词法或物理拼写位于规则根或其下即拒绝。 |
 | `profiles.<name>.paths[].path` | 必填 | 绝对路径或以 `~` 开头；准备 profile 时规范化。 |
 | `profiles.<name>.paths[].operations` | 全部 | `read`、`write`、`list` 中任意若干项。 |
@@ -102,11 +102,11 @@ dsh --profile headless \
 ## 理解实现
 
 <details>
-<summary>实现内部细节——点击展开</summary>
+<summary>实现内部细节，点击展开</summary>
 
 策略分四层。**可见性**按 profile 应用 per-agent 的 `ctx.tools.restrict({ deny })`，被禁工具因此不出现在模型 schema 与 PTC SDK 中；`run_code` 刻意不传给 `restrict`，因为注册表为 PTC 传输保留了它，该拒绝由守卫负责。**执行门**是单调的 `ctx.tools.guard()`，在可扩展的 pre-execute 策略之后运行，因此监听器顺序或过期的可见性掩码都无法把拒绝变回允许。**文件目标**由 `dsh-tool-fs` 通过 `assertFileAccess` 检查：工具先解析目标、在任何变更之前调用；`read`、`read_image`、`write`、`edit` 以及 `apply_patch` 的每个文件目标都会调用它。**提示词与命令**注册 `tool-policy` system-prompt 上下文和 `/policy`。
 
-路径规则按两种拼写匹配。配置的规则会展开 `~`、转为绝对路径并规范化；请求目标按会话 cwd 规范化，最近的存在祖先经 `realpath` 解析；两者用相对路径判断而非字符串前缀比较，因此 `~/.ssh2` 不匹配 `~/.ssh`。Windows 盘符、UNC 共享、`\\?\` 前缀、备用数据流以及末尾点/空格都会被归一化；盘符相对与设备命名空间路径按失败关闭处理。无法规范化的目标按拒绝处理，而不是放行。
+路径规则按两种拼写匹配。配置的规则会展开 `~`、转为绝对路径并规范化；请求目标按会话 cwd 规范化，最近的存在祖先经 `realpath` 解析；两者用相对地址判断而不是字符串前缀比较，因此 `~/.ssh2` 不匹配 `~/.ssh`。Windows 盘符、UNC 共享、`\\?\` 前缀、备用数据流以及末尾点/空格都会被归一化；盘符相对与设备命名空间路径按失败关闭处理。无法规范化的目标按拒绝处理，而不是放行。
 
 | 文件 | 作用 |
 |---|---|
@@ -127,9 +127,9 @@ dsh --profile headless \
 <a id="further-exploration"></a>
 ## 进一步阅读
 
-- [沙箱与软工具策略](../../../docs/subsystems/sandbox.zh.md)——子系统页，含本策略可替代的 OS 沙箱。
-- [tool-fs](../../fs/tool-fs/README.zh.md)——调用文件目标检查的模型可见工具。
-- [sandbox-local](../../sandbox/sandbox-local/README.zh.md) 与 [sandbox-policy](../../sandbox/sandbox-policy/README.zh.md)——base 组合改用它们的隔离。
+- [沙箱与软工具策略](../../../docs/subsystems/sandbox.zh.md)，子系统页，含本策略可替代的 OS 沙箱。
+- [tool-fs](../../fs/tool-fs/README.zh.md)，调用文件目标检查的模型可见工具。
+- [sandbox-local](../../sandbox/sandbox-local/README.zh.md) 与 [sandbox-policy](../../sandbox/sandbox-policy/README.zh.md)，base 组合改用它们的隔离。
 
 -----
 
@@ -177,8 +177,8 @@ A denied tool call returns `tool "<name>" is denied by DSH tool policy "<profile
 ### 开发备注
 
 <details>
-<summary>维护者工作上下文——点击展开</summary>
+<summary>维护者工作上下文，点击展开</summary>
 
-会话 profile 存放在既有的 `permission/preset` 事件里，使旧构建能重放新会话而不遇到未知事件类型；这里的载荷是 profile 名，之前是 permission preset 名。`SESSION_FORMAT_VERSION` 不变。已下线的四个沙箱预设（`read-only`、`workspace-write`、`home-write`、`danger-full-access`）刻意不作为 profile 名，因此过期的选择会回退到部署默认。
+会话 profile 存放在既有的 `permission/preset` 事件里，使旧构建能重放新会话而不遇到未知事件类型；这里的载荷是 profile 名，之前是 permission preset 名。`SESSION_FORMAT_VERSION` 不变。已下线的沙箱预设（`read-only`、`workspace-write`、`danger-full-access`）刻意不作为 profile 名，因此过期的选择会回退到部署默认。
 
 </details>

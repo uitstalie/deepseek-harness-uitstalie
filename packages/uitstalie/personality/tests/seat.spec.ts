@@ -1,4 +1,6 @@
 /** Seat-profile tests: rendering switches, the brief text, and the fallback. */
+import { readdirSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
 import { expect, test } from 'vitest'
 import {
   GENERAL_PURPOSE_SEAT,
@@ -19,6 +21,15 @@ test('task seats render the brief identity and no output style', () => {
     expect(seatProfileFor(preset)).toEqual({ mode: 'task', persona: 'brief', style: 'off' })
   }
   expect(Object.keys(SEAT_PROFILES)).toEqual(expect.arrayContaining(['actor', 'reviewer', 'subagent-slim']))
+})
+
+test('every shipped web-app preset has a seat profile', () => {
+  const directory = fileURLToPath(new URL('../../../bundle/web-app/presets', import.meta.url))
+  const shipped = readdirSync(directory)
+    .filter(file => file.endsWith('.patch.yml'))
+    .map(file => file.replace(/\.patch\.yml$/, ''))
+  expect(shipped.length).toBeGreaterThan(0)
+  for (const preset of shipped) expect(SEAT_PROFILES[preset]).toBeDefined()
 })
 
 test('an absent or unregistered preset falls back to the general-purpose dialogue seat', () => {

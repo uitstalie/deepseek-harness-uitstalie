@@ -20,7 +20,7 @@
  */
 
 import { spawnSync } from 'node:child_process'
-import { existsSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs'
+import { existsSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -32,8 +32,7 @@ import {
 } from '@deepseek-ai/node-addon-system/landlock-run'
 import { Context } from '@deepseek-ai/cordis'
 import z from '@deepseek-ai/schemastery'
-// uitstalie-deepseek-flash, 2026/11/06, DH-902, home-write disabled (Low-integrity whole-tree relabel; no auto-rollback)
-import { HOME_WRITE_ENABLED, SandboxPreparationError, SandboxProvider, SandboxUnavailableError, canonicalPath, homeWriteReadOnlyRoots, homeWriteWritableRoots } from '@deepseek-ai/dsh-sandbox'
+import { SandboxPreparationError, SandboxProvider, SandboxUnavailableError, canonicalPath } from '@deepseek-ai/dsh-sandbox'
 import type { ConfinedArgv, ConfinedSandboxMode, RunnerFailureRule, SandboxBackendDescription, SandboxEnforcement, SandboxPolicy, SandboxRunner } from '@deepseek-ai/dsh-sandbox'
 import type { SessionId } from '@deepseek-ai/dsh-session'
 import type {} from '@deepseek-ai/dsh-skill'
@@ -312,8 +311,6 @@ export class LocalSandboxProvider extends SandboxProvider {
    */
   private readonly workspaceGrants = new Map<string, AclWriteGrant>()
   private readonly tempCapabilities = new Map<string, AclTempCapability>()
-  /** Revocable `home-write` grants: home/drive-root allows plus exclusion denies. */
-  private readonly homeWriteGrants = new Map<string, AclWriteGrant>()
 
   constructor(ctx: Context, config: Config) {
     super(ctx)
@@ -424,67 +421,6 @@ export class LocalSandboxProvider extends SandboxProvider {
    * @returns the runner invocation.
    */
   private windowsAclRunnerArgv(policy: SandboxPolicy): string[] {
-    if (policy.mode === 'home-write') {
-      // BEGIN uitstalie-deepseek-flash, 2026/11/06, DH-902, home-write disabled (Low-integrity whole-tree relabel; no auto-rollback)
-      // Refuse at the grant entry, BEFORE any ACL write: SetNamedSecurityInfoW
-      // relabels the whole existing home/drive subtree Low and never rolls back.
-      if (!HOME_WRITE_ENABLED) {
-        throw new SandboxPreparationError(
-          'Windows ACL home-write confinement is disabled in this build: it relabels the whole existing home/drive '
-          + 'subtree Low integrity and never restores it, so shortcuts and applications under the home behave as '
-          + 'Internet-sourced files. Use workspace-write instead; restore an already-relabelled tree with '
-          + 'icacls "<root>" /setintegritylevel (OI)(CI)M',
-          'SANDBOX_PREPARATION_FAILED',
-        )
-      }
-      // END uitstalie-deepseek-flash
-      // A home-write policy without its resolved roots would silently run
-      // workspace-write-only while the mode's context promises the home and
-      // drives. Fail closed instead of narrowing the grant behind the mode's
-      // back (the escalation path used to synthesize exactly such a policy).
-      if ((policy.homeWriteRoots?.length ?? 0) === 0) {
-        throw new SandboxPreparationError(
-          'Windows ACL home-write confinement requires resolved homeWriteRoots; refusing to run with a workspace-only grant under a home-write policy',
-          'SANDBOX_PREPARATION_FAILED',
-        )
-      }
-      const roots = homeWriteWritableRoots(policy)
-      const excludes = homeWriteReadOnlyRoots(policy)
-      const home = policy.homeWriteRoots?.[0]
-      const tempParent = home === undefined ? tmpdir() : join(home, '.dsh', 'tmp')
-      const writable = roots.filter(root => root !== canonicalPath(policy.workspaceRoot))
-      const writableArgs = writable.flatMap(root => ['--writable-root', root])
-      const excludeArgs = excludes.flatMap(root => ['--exclude', root])
-      const sessionId = policy.sessionId
-      if (sessionId === undefined) {
-        mkdirSync(tempParent, { recursive: true })
-        return [
-          ...this.windowsAclRunnerInvocation(),
-          '--workspace', policy.workspaceRoot,
-          '--temp', tempParent,
-          '--mode', 'workspace-write',
-          ...writableArgs,
-          ...excludeArgs,
-          '--temp-inside-writable',
-        ]
-      }
-      const temp = this.materializeAclGrant(sessionId, policy.workspaceRoot, tempParent, true)
-      this.materializeHomeWriteGrant(sessionId, policy.workspaceRoot, writable, excludes)
-      return [
-        ...this.windowsAclRunnerInvocation(),
-        '--workspace', policy.workspaceRoot,
-        '--temp', temp.dir,
-        '--mode', 'workspace-write',
-        ...writableArgs,
-        ...excludeArgs,
-        // The private temp lives under the granted home; declare it so the
-        // runner skips the workspace/disjointness rule that rejects the mode's
-        // own temp layout. The enclosing home grant already covers that temp.
-        '--temp-inside-writable',
-        '--write-sid', workspaceWriteSid(policy.workspaceRoot),
-        '--temp-write-sid', temp.writeSid,
-      ]
-    }
     const sessionId = policy.sessionId
     if (sessionId === undefined || policy.mode === 'read-only') {
       return [
@@ -506,52 +442,6 @@ export class LocalSandboxProvider extends SandboxProvider {
   }
 
   /**
-   * Materialize the revocable `home-write` grants once per provider lifetime:
-   * one grant per writable root other than the session workspace (the user home
-   * and every non-system drive on Windows) sharing the workspace SID, plus one
-   * DENY ACE per exclusion so the hole stays read-only inside a granted root.
-   * Fail-closed: a partially added grant is disposed before the error
-   * propagates.
-   * @param sessionId - the policy's calling-session identity.
-   * @param workspaceRoot - the resolved policy root (part of the cache key).
-   * @param roots - the canonical writable roots other than the workspace.
-   * @param excludes - the canonical exclusion prefixes.
-   */
-  private materializeHomeWriteGrant(
-    sessionId: SessionId,
-    workspaceRoot: string,
-    roots: readonly string[],
-    excludes: readonly string[],
-  ): void {
-    if (roots.length === 0 && excludes.length === 0) return
-    const key = JSON.stringify(['home-write', String(sessionId), workspaceRoot, roots, excludes])
-    if (this.homeWriteGrants.has(key)) return
-    const grant = AclWriteGrant.create(workspaceWriteSid(workspaceRoot))
-    try {
-      for (const root of roots) grant.add(root)
-      for (const excluded of excludes) grant.exclude(excluded)
-    } catch (error) {
-      try {
-        grant.dispose()
-      } catch (cleanupError) {
-        throw /* plain-error: legacy */ new AggregateError([error, cleanupError], 'sandbox-local windows-acl home-write grant failed and its cleanup also failed')
-      }
-      if (error instanceof Error && error.name === 'Win32Error'
-        && 'api' in error && error.api === 'SetNamedSecurityInfoW'
-        && 'win32Code' in error && error.win32Code === 5) {
-        throw /* plain-error: legacy */ new Error(
-          `home-write cannot label ${roots.join(', ')}: the signed-in user needs Modify plus Change permissions on each home-write root (the Low mandatory label is a SACL edit). `
-          + 'Grant it once per drive, for example `icacls D:\\ /grant <user>:(OI)(CI)F`, or configure sandbox `homeWriteRoots` to directories you control. '
-          + `Original failure: ${error.message}`,
-          { cause: error },
-        )
-      }
-      throw error
-    }
-    this.homeWriteGrants.set(key, grant)
-  }
-
-  /**
    * Reject a temp root inside the workspace before changing ACLs. Keep the workspace grant but
    * allocate a separate private temp grant per Session and workspace. Roll back partial temp grants
    * before reporting preparation failures.
@@ -559,27 +449,20 @@ export class LocalSandboxProvider extends SandboxProvider {
    * @param workspaceRoot - the resolved policy root.
    * @returns the pair's private temp directory and write capability.
    */
-  private materializeAclGrant(
-    sessionId: SessionId,
-    workspaceRoot: string,
-    tempParent: string = tmpdir(),
-    allowTempInsideWorkspace = false,
-  ): AclTempCapability {
-    if (!allowTempInsideWorkspace) {
-      let tempInsideWorkspace: boolean
-      try {
-        tempInsideWorkspace = isTempRootInsideWorkspace(workspaceRoot, tempParent)
-      } catch (error) {
-        throw aclPreparationFailure('workspace and temp directory resolution', error)
-      }
-      if (tempInsideWorkspace) {
-        throw new SandboxPreparationError(
-          `sandbox-local: windows-acl temp root must be outside the workspace: workspace=${workspaceRoot}; temp=${tempParent}. `
-          + 'A private temp directory there would inherit the workspace grant, so the command did not run. '
-          + 'Set TEMP and TMP to a directory outside the workspace, or open a workspace that does not contain the temp directory.',
-          'SANDBOX_INVALID_TEMP_ROOT',
-        )
-      }
+  private materializeAclGrant(sessionId: SessionId, workspaceRoot: string): AclTempCapability {
+    let tempInsideWorkspace: boolean
+    try {
+      tempInsideWorkspace = isTempRootInsideWorkspace(workspaceRoot, tmpdir())
+    } catch (error) {
+      throw aclPreparationFailure('workspace and temp directory resolution', error)
+    }
+    if (tempInsideWorkspace) {
+      throw new SandboxPreparationError(
+        `sandbox-local: windows-acl temp root must be outside the workspace: workspace=${workspaceRoot}; temp=${tmpdir()}. `
+        + 'A private temp directory there would inherit the workspace grant, so the command did not run. '
+        + 'Set TEMP and TMP to a directory outside the workspace, or open a workspace that does not contain the temp directory.',
+        'SANDBOX_INVALID_TEMP_ROOT',
+      )
     }
     const writeSid = workspaceWriteSid(workspaceRoot)
     if (!this.workspaceGrants.has(workspaceRoot)) {
@@ -616,18 +499,12 @@ export class LocalSandboxProvider extends SandboxProvider {
       }
       this.workspaceGrants.set(workspaceRoot, grant)
     }
-    // The cache key includes the temp PARENT: the same session/workspace pair
-    // can move between modes (workspace-write's ambient temp vs home-write's
-    // temp under the home), and a reused directory from the other mode is
-    // either inside a writable root it must not be in, or outside the one its
-    // mode expects.
-    const key = JSON.stringify([String(sessionId), workspaceRoot, tempParent, allowTempInsideWorkspace])
+    const key = JSON.stringify([String(sessionId), workspaceRoot])
     const existing = this.tempCapabilities.get(key)
     if (existing !== undefined) return existing
     let tempDir: string
     try {
-      mkdirSync(tempParent, { recursive: true })
-      tempDir = mkdtempSync(join(tempParent, 'dsh-'))
+      tempDir = mkdtempSync(join(tmpdir(), 'dsh-'))
     } catch (error) {
       throw aclPreparationFailure('private temp directory creation', error)
     }
@@ -667,13 +544,9 @@ export class LocalSandboxProvider extends SandboxProvider {
    * OS temp hygiene (or manual removal) eventually reclaims it.
    */
   private revokeAclGrants(): void {
-    if (this.workspaceGrants.size === 0 && this.tempCapabilities.size === 0 && this.homeWriteGrants.size === 0) return
+    if (this.workspaceGrants.size === 0 && this.tempCapabilities.size === 0) return
     const failures: unknown[] = []
-    for (const grant of [
-      ...this.workspaceGrants.values(),
-      ...this.homeWriteGrants.values(),
-      ...[...this.tempCapabilities.values()].map(capability => capability.grant),
-    ]) {
+    for (const grant of [...this.workspaceGrants.values(), ...[...this.tempCapabilities.values()].map(capability => capability.grant)]) {
       try {
         grant.dispose()
       } catch (error) {
@@ -688,7 +561,6 @@ export class LocalSandboxProvider extends SandboxProvider {
       }
     }
     this.workspaceGrants.clear()
-    this.homeWriteGrants.clear()
     this.tempCapabilities.clear()
     if (failures.length > 0) {
       this.ctx.logger.warn(`sandbox-local: windows-acl grant cleanup completed with ${failures.length} failure(s)`)

@@ -4,9 +4,9 @@ import { join } from 'node:path'
 import { Context } from '@deepseek-ai/cordis'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
-  WORKSPACE_BUNDLE_PACKAGE, WORKSPACE_STORAGE_ROUTE_BACKEND, apply, inject, name,
-  workspaceRemovalBlockers,
+  WORKSPACE_STORAGE_ROUTE_BACKEND, apply, inject, name,
 } from '../src/index.ts'
+import { workspaceRemovalBlockers } from '../src/removal-guard.ts'
 import Storage, { storageBackendServiceKey } from '@deepseek-ai/dsh-storage'
 import { JsonStorageBackend } from '@deepseek-ai/dsh-storage-json'
 import * as StorageDomainPlugin from '@deepseek-ai/dsh-storage-domain'
@@ -95,9 +95,9 @@ describe('workspace removal guard', () => {
     const disposeGuard = vi.fn()
     const registerRemovalGuard = vi.fn((_bundle: string, _probe: () => readonly string[]) => disposeGuard)
     ctx.provide('pluginManager', { registerRemovalGuard } as never)
-    await ctx.plugin({ name, inject, apply })
+    await ctx.plugin({ name, inject, apply }, { removableBundlePackage: '@example/removable-bundle' })
     expect(ctx.storage.backend.get(WORKSPACE_STORAGE_ROUTE_BACKEND)).toBeDefined()
-    expect(registerRemovalGuard).toHaveBeenCalledWith(WORKSPACE_BUNDLE_PACKAGE, expect.any(Function))
+    expect(registerRemovalGuard).toHaveBeenCalledWith('@example/removable-bundle', expect.any(Function))
     const probe = registerRemovalGuard.mock.calls[0]?.[1]
     expect(probe?.()).toEqual([])
     await writeTask(home, 'workspaces', 'ws-a', 'task-active.json', { taskId: 'task-active', status: 'in_progress' })

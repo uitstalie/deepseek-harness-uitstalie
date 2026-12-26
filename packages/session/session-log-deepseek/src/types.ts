@@ -91,7 +91,7 @@ export interface DeepSeekSessionLogWireEnvironment {
   /** Version reported by that shell executable. */
   readonly shellVersion?: string
   /** Session-resolved sandbox mode for shell execution. */
-  readonly sandboxMode?: 'read-only' | 'workspace-write' | 'home-write' | 'danger-full-access'
+  readonly sandboxMode?: 'read-only' | 'workspace-write' | 'danger-full-access'
   /** Selected confinement runner for a confined sandbox mode. */
   readonly sandboxRunner?: 'bwrap' | 'landlock' | 'seatbelt' | 'windows-acl'
   /** Enforcement completeness of the selected runner. */
