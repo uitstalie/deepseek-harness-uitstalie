@@ -45,3 +45,11 @@
         workspaceRole: true
         subagentPresetDefault: true
         headlessPolicy: true
+        alwaysVisibleTools: true
+        workspaceDecisionSeam: true
+        workspaceDispatchRelations: true
+        workspaceStorageMirror: true
+        sessionIndexStatus: true
+        providerDeveloperInstructions: true
+        sessionSearchDefaultBundle: true
+        systemReminderFence: true

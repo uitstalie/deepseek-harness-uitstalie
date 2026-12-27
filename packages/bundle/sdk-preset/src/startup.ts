@@ -7,7 +7,8 @@
  */
 
 import type { Context } from '@deepseek-ai/cordis'
-import { DEFAULT_AGENT_NAME } from '@deepseek-ai/dsh-system-prompt'
+import type {} from '@deepseek-ai/dsh-system-prompt'
+import { DEFAULT_AGENT_NAME } from '@deepseek-ai/dsh-feature/constant'
 
 /** Stable Cordis plugin name. */
 export const name = 'sdk-preset-startup'

@@ -6,6 +6,7 @@
  */
 
 import type {} from '@deepseek-ai/dsh-working-directory'
+import type {} from '@deepseek-ai/dsh-feature'
 import type { Context } from '@deepseek-ai/cordis'
 import * as nodePath from 'node:path'
 import { isDeepStrictEqual } from 'node:util'
@@ -202,12 +203,17 @@ function filePathFromExecution(exec: ToolExecution): string | undefined {
 }
 
 export function apply(ctx: Context, config: Config): void {
-  ctx.provide('agentInstructionsApi', Object.freeze({
-    baselineInstructionState,
-    findProjectRoot,
-    resolveConfig,
-    workspaceBaselineIdentity,
-  }))
+  // BEGIN uitstalie-deepseek-flash, 2026/12/27, feature gate: the plus-loader API is branch code
+  const featureEnabled = ctx.get('feature')?.isEnabled('agentInstructions') === true
+  if (featureEnabled) {
+    ctx.provide('agentInstructionsApi', Object.freeze({
+      baselineInstructionState,
+      findProjectRoot,
+      resolveConfig,
+      workspaceBaselineIdentity,
+    }))
+  }
+  // END uitstalie-deepseek-flash
   const resolved: ResolvedConfig = resolveConfig(config)
   const instructionVersions: InstructionVersionCache = new WeakMap()
   const baselinePreparations = new WeakMap<Session, BaselinePreparation>()

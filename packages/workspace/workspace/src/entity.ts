@@ -12,7 +12,8 @@ import { HarnessError } from '@deepseek-ai/dsh-error'
 import type { SessionHeader, SessionId } from '@deepseek-ai/dsh-session'
 import type { KvTable } from '@deepseek-ai/dsh-storage-domain'
 import type { StoredWorkspaceRecord, WorkspaceRecord } from './spec.ts'
-import type { EnvironmentId, Workspace, WorkspaceId } from './types.ts'
+import { WORKSPACE_ROLE_AGENT } from '@deepseek-ai/dsh-feature/constant'
+import type { EnvironmentId, Workspace, WorkspaceId, WorkspaceRole } from './types.ts'
 
 /** An insertSessionBefore request named a session or anchor not on the account (storage failures stay plain errors). */
 export class WorkspaceMoveInvalidError extends Error {
@@ -68,6 +69,12 @@ export interface WorkspaceEntityHost {
   readSessionHeader(id: SessionId): Promise<SessionHeader>
 
   /**
+   * Whether the durable Workspace role takes part in reads and writes.
+   * @returns whether the `workspaceRole` feature is active.
+   */
+  roleEnabled(): boolean
+
+  /**
    * Read the indexed header of a session that {@link sessionIndexed} accepted.
    * @param id - Session currently returned by `sessionIds`.
    * @returns the immutable indexed header.
@@ -117,9 +124,9 @@ export class WorkspaceEntity implements Workspace {
     return this.record.title
   }
 
-  // BEGIN uitstalie-deepseek-flash, 2026/11/16, DH-311, Agent 角色按持久 Workspace 归属解析
-  get role(): 'agent' | 'super' {
-    return this.record.role ?? 'agent'
+  // BEGIN uitstalie-deepseek-flash, 2026/12/27, feature gate: the durable role is branch behavior
+  get role(): WorkspaceRole {
+    return this.host.roleEnabled() ? this.record.role ?? WORKSPACE_ROLE_AGENT : WORKSPACE_ROLE_AGENT
   }
   // END uitstalie-deepseek-flash
 
@@ -153,7 +160,10 @@ export class WorkspaceEntity implements Workspace {
     await this.mutate(record => ({ ...record, title }))
   }
 
-  async setRole(role: 'agent' | 'super'): Promise<void> {
+  async setRole(role: WorkspaceRole): Promise<void> {
+    // BEGIN uitstalie-deepseek-flash, 2026/12/27, feature gate: the durable role is branch behavior
+    if (!this.host.roleEnabled()) return
+    // END uitstalie-deepseek-flash
     await this.mutate(record => record.role === role ? record : ({ ...record, role }))
   }
 

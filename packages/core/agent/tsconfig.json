@@ -21,6 +21,9 @@
       "path": "../../core/scope"
     },
     {
+      "path": "../../core/feature"
+    },
+    {
       "path": "../../llm/llm"
     },
     {

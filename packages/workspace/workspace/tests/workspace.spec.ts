@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os'
 import { basename, join, relative, sep } from 'node:path'
 import { scheduler } from 'node:timers/promises'
 import { Context } from '@deepseek-ai/cordis'
+import FeatureService from '@deepseek-ai/dsh-feature'
 import Storage from '@deepseek-ai/dsh-storage'
 import type { StorageBackend } from '@deepseek-ai/dsh-storage'
 import { DomainFacility } from '@deepseek-ai/dsh-storage-domain'
@@ -52,6 +53,7 @@ interface HarnessOptions {
   sessionStore?: boolean
   backend?: StorageBackend
   config?: Config
+  feature?: Record<string, boolean>
   /** Collects the warnings the registry emits while it boots. */
   warn?: (message: string) => void
 }
@@ -64,6 +66,7 @@ async function harness(options: HarnessOptions = {}) {
     const collect = options.warn
     vi.spyOn(ctx.logger, 'warn').mockImplementation((message: string) => { collect(message) })
   }
+  await ctx.plugin(FeatureService, options.feature ?? {})
   await ctx.plugin(Storage)
   ctx.storage.backend.register('memory', options.backend ?? new MemoryStorageBackend(pool))
   const facility = new DomainFacility(ctx, { backend: 'memory', routes: {} })
@@ -460,6 +463,17 @@ describe('WorkspaceRegistry create and lookup', () => {
         workspaceIds: [invalidId],
       }),
     })).rejects.toThrow(/stored record .* does not match its schema/)
+  })
+
+  it('drops the durable role on create and read while feature.workspaceRole is disabled', async () => {
+    const dir = await makeDir('role-disabled')
+    const { registry, pool } = await harness({ feature: { workspaceRole: false } })
+    const workspace = await registry.create(dir, 'Disabled', 'super')
+    expect(workspace.role).toBe('agent')
+    expect(storedRecord(pool, workspace.id).role).toBeUndefined()
+    await workspace.setRole('super')
+    expect(workspace.role).toBe('agent')
+    expect(storedRecord(pool, workspace.id).role).toBeUndefined()
   })
 
   it('serializes concurrent same-path creates into one entity', async () => {

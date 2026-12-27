@@ -12,6 +12,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { Context } from '@deepseek-ai/cordis'
+import FeatureService from '@deepseek-ai/dsh-feature'
 import Storage, { storageBackendServiceKey } from '@deepseek-ai/dsh-storage'
 import type { KvUnitDescriptor } from '@deepseek-ai/dsh-storage'
 import { JsonStorageBackend } from '@deepseek-ai/dsh-storage-json'
@@ -101,6 +102,7 @@ interface RoutedComposition {
 async function openRouted(home: string, mode: WorkspaceStorageMode): Promise<RoutedComposition> {
   const ctx = new Context()
   contexts.push(ctx)
+  await ctx.plugin(FeatureService, {})
   await ctx.plugin(Storage)
   const legacy = new JsonStorageBackend(join(home, 'storages'))
   ctx.storage.backend.register('json', legacy)

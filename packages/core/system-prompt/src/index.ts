@@ -8,6 +8,11 @@ import { Context, Service } from '@deepseek-ai/cordis'
 import type { Volatile } from '@deepseek-ai/cordis'
 import z from '@deepseek-ai/schemastery'
 import type {} from '@deepseek-ai/dsh-feature'
+import {
+  BRANCH_SECTION_ORDERS,
+  HARD_BOUNDARY_SECTION,
+  SIGNAL_DISCIPLINE_SECTION,
+} from '@deepseek-ai/dsh-feature/constant'
 import { AnonymousEntries, NamedEntries, ScopedLayers, scopeTarget } from '@deepseek-ai/dsh-scope'
 import type { ScopeKey, ScopeLayer, Scoped } from '@deepseek-ai/dsh-scope'
 import { createMessage } from '@deepseek-ai/dsh-llm'
@@ -193,22 +198,16 @@ export interface PromptAssembly extends PromptPresentation {
 const SECTION_ORDERS = {
   HARNESS_IDENTITY: -1000,
   DEPLOYMENT_PERSONA_PREFIX: 0,
-  HARD_BOUNDARY: 10,
-  // BEGIN uitstalie-deepseek-flash, 2026/12/10, signal-discipline core section
-  SIGNAL_DISCIPLINE: 50,
-  // END uitstalie-deepseek-flash
+  HARD_BOUNDARY: BRANCH_SECTION_ORDERS.HARD_BOUNDARY,
+  SIGNAL_DISCIPLINE: BRANCH_SECTION_ORDERS.SIGNAL_DISCIPLINE,
   BEHAVIOR_PROGRESS_UPDATES: 120,
   PERSONALITY: 100,
   WORKING_DISCIPLINE: 300,
-  // BEGIN uitstalie-deepseek-flash, 2026/12/10, intent-contract asks-before-acting guidance
-  INTENT_CONTRACT: 350,
-  // END uitstalie-deepseek-flash
+  INTENT_CONTRACT: BRANCH_SECTION_ORDERS.INTENT_CONTRACT,
   PLAN_POLICY: 500,
   TEAM_POLICY: 600,
-  // BEGIN uitstalie-deepseek-flash, 2026/11/16, DH-311, personality output/style prompt section orders
-  PERSONALITY_OUTPUT_STYLE: 690,
-  PERSONALITY_WRITING_RULES: 695,
-  // END uitstalie-deepseek-flash
+  PERSONALITY_OUTPUT_STYLE: BRANCH_SECTION_ORDERS.PERSONALITY_OUTPUT_STYLE,
+  PERSONALITY_WRITING_RULES: BRANCH_SECTION_ORDERS.PERSONALITY_WRITING_RULES,
   PTC_ONLY: 800,
   FILE_REFERENCE: 900,
   TOOL_BASH: 1000,
@@ -266,11 +265,7 @@ export const PERSONA_PREFIX_SECTION = 'deployment:persona-prefix'
 /** Persona suffix name for deployment defaults and independent scoped section overrides. */
 export const PERSONA_SUFFIX_SECTION = 'deployment:persona-suffix'
 
-/** Section name of the harness-owned safety boundary. */
-const HARD_BOUNDARY_SECTION = 'harness:hard-boundary'
-
-/** Section name of the harness-owned signal discipline. */
-export const SIGNAL_DISCIPLINE_SECTION = 'harness:signal-discipline'
+export { SIGNAL_DISCIPLINE_SECTION } from '@deepseek-ai/dsh-feature/constant'
 
 /**
  * The safety boundary text. It is not configurable: no style, persona, seat, or
@@ -292,14 +287,6 @@ export const SIGNAL_DISCIPLINE_TEXT = [
   "- Selecting an option authorizes; it never proves comprehension. For irreversible or production work, require a restatement in the user's own words or independent evidence consistent with the plan.",
   '- Do not report a non-response as approval, and do not count a click as verification in a completion claim.',
 ].join('\n')
-
-/**
- * Default subject the branch's agent preset templates interpolate as
- * `{{name}}` when no provider overrides it. The personality capability and the
- * SDK preset's local provider read this one value; a composition that mounts
- * neither has no `name` variable.
- */
-export const DEFAULT_AGENT_NAME = '大肥鱼'
 
 /** Valid variable names: how they are written between the braces. */
 const VARIABLE_NAME = /^[a-z][a-z0-9_]*$/
@@ -425,10 +412,11 @@ export function renderPrompt(assembly: PromptAssembly): string {
 /**
  * Render the complete dynamic context snapshot, preserving literal contributions.
  * @param assembly - the assembly whose contexts and variables to render.
+ * @param neutralizeReminders - whether contributed reminder delimiters are escaped.
  * @returns the current full snapshot, or `''` when no context is active.
  */
-export function renderContextSnapshot(assembly: PromptAssembly): string {
-  return joinContextSections(renderContextSections(assembly))
+export function renderContextSnapshot(assembly: PromptAssembly, neutralizeReminders = true): string {
+  return joinContextSections(renderContextSections(assembly, neutralizeReminders))
 }
 
 /**
@@ -468,16 +456,18 @@ export function joinContextSections(sections: readonly ContextSnapshotSection[])
  * contributed it, without re-splitting the joined prose. Contributions with
  * `interpolate: false` preserve literal text instead of resolving prompt variables.
  * @param assembly - the assembly whose contexts and variables to render.
+ * @param neutralizeReminders - whether contributed reminder delimiters are escaped.
  * @returns one entry per contributing context that rendered to non-empty text.
  */
-export function renderContextSections(assembly: PromptAssembly): ContextSnapshotSection[] {
+export function renderContextSections(assembly: PromptAssembly, neutralizeReminders = true): ContextSnapshotSection[] {
   return assembly.contexts
-    .map(context => ({
-      name: context.name,
-      text: neutralizeSystemReminder(
-        context.interpolate === false ? context.text : interpolate(context, assembly.variables, 'context'),
-      ),
-    }))
+    .map((context) => {
+      const rendered = context.interpolate === false ? context.text : interpolate(context, assembly.variables, 'context')
+      return {
+        name: context.name,
+        text: neutralizeReminders ? neutralizeSystemReminder(rendered) : rendered,
+      }
+    })
     .filter(section => section.text.length > 0)
 }
 
@@ -576,6 +566,7 @@ export class SystemPrompt extends Service {
    * @returns the text with both delimiters escaped.
    */
   neutralizeSystemReminder(text: string): string {
+    if (this.ctx.get('feature')?.isEnabled('systemReminderFence') !== true) return text
     return neutralizeSystemReminder(text)
   }
 

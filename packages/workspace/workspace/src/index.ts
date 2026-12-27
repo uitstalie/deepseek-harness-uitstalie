@@ -9,6 +9,7 @@ import { randomUUID } from 'node:crypto'
 import { brandString } from '@deepseek-ai/dsh-brand'
 import { mkdir, stat } from 'node:fs/promises'
 import { Context, Service } from '@deepseek-ai/cordis'
+import type {} from '@deepseek-ai/dsh-feature'
 import z from '@deepseek-ai/schemastery'
 import pLimit, { type LimitFunction } from 'p-limit'
 import type { SessionHeader, SessionId } from '@deepseek-ai/dsh-session'
@@ -25,7 +26,7 @@ import { defaultWorkspaceTitle, fullyQualifiedWorkspacePath, realpathNormalize }
 import { workspaceDomainSpec } from './spec.ts'
 import type { EnvironmentRecord, StoredWorkspaceRecord, WorkspaceDomainState, WorkspaceRecord } from './spec.ts'
 import type {
-  Environment, EnvironmentId, EnvironmentStore, SessionActivity, Workspace, WorkspaceId as WorkspaceIdBrand,
+  Environment, EnvironmentId, EnvironmentStore, SessionActivity, Workspace, WorkspaceId as WorkspaceIdBrand, WorkspaceRole,
 } from './types.ts'
 
 export type {
@@ -33,7 +34,8 @@ export type {
   SessionActivity, SessionActivityItem, SessionActivityKind, SessionActivityKindMap, Workspace,
 } from './types.ts'
 export { workspaceDomainState, workspaceRecord, workspaceDomainSpec } from './spec.ts'
-export type { WorkspaceDomainState, WorkspaceRecord, WorkspaceRole } from './spec.ts'
+export type { WorkspaceDomainState, WorkspaceRecord } from './spec.ts'
+export type { WorkspaceRole } from './types.ts'
 export { realpathNormalize } from './paths.ts'
 
 /** Identifies one workspace record (see `src/types.ts` for the brand rationale). */
@@ -387,6 +389,12 @@ export class WorkspaceRegistry extends Service {
       }
       return header
     },
+    roleEnabled: () => this.roleEnabled(),
+  }
+
+  /** Whether the durable Workspace role takes part in reads and writes. */
+  private roleEnabled(): boolean {
+    return this.ctx.get('feature')?.isEnabled('workspaceRole') === true
   }
 
   /**
@@ -456,13 +464,14 @@ export class WorkspaceRegistry extends Service {
   // (.agents/notes/archived/simplification/2026-07-31-one-route-to-add-a-workspace.md);
   // drop the parameter with its @param clause and the `create(path, title?)`
   // lines in this package's README pair.
-  // BEGIN uitstalie-deepseek-flash, 2026/11/16, DH-311, durable workspace role on create
-  async create(path: string, title?: string, role?: 'agent' | 'super'): Promise<Workspace> {
+  // BEGIN uitstalie-deepseek-flash, 2026/12/27, feature gate: the durable role is branch behavior
+  async create(path: string, title?: string, role?: WorkspaceRole): Promise<Workspace> {
     const canonical = await realpathNormalize(path)
     if (!(await stat(canonical)).isDirectory()) {
       throw new Error(`cannot create a workspace at '${canonical}': path is not a directory`)
     }
-    return await this.enqueueOperation(() => this.createCanonical(canonical, title, false, role))
+    const effectiveRole = this.roleEnabled() ? role : undefined
+    return await this.enqueueOperation(() => this.createCanonical(canonical, title, false, effectiveRole))
   }
   // END uitstalie-deepseek-flash
 
@@ -1006,7 +1015,7 @@ export class WorkspaceRegistry extends Service {
     return starting
   }
 
-  private async createCanonical(canonical: string, title?: string, firstUse = false, role?: 'agent' | 'super'): Promise<WorkspaceEntity> {
+  private async createCanonical(canonical: string, title?: string, firstUse = false, role?: WorkspaceRole): Promise<WorkspaceEntity> {
     const existing = this.startingIn(canonical).at(0)
     if (existing !== undefined) return existing
 

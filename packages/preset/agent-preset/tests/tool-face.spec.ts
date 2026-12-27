@@ -1,4 +1,5 @@
 import { Context } from '@deepseek-ai/cordis'
+import FeatureService from '@deepseek-ai/dsh-feature'
 import type { Agent } from '@deepseek-ai/dsh-agent'
 import { bindScopeParent, createScope } from '@deepseek-ai/dsh-scope'
 import type { Scope, ScopeKey } from '@deepseek-ai/dsh-scope'
@@ -18,9 +19,10 @@ afterEach(async () => {
 })
 
 /** Mount the minimum services a scoped tool face needs. */
-async function mount(): Promise<Context> {
+async function mount(options: { alwaysVisibleTools?: boolean } = {}): Promise<Context> {
   const ctx = new Context()
   contexts.push(ctx)
+  await ctx.plugin(FeatureService, { alwaysVisibleTools: options.alwaysVisibleTools ?? true })
   await ctx.plugin(PersistedSessionDataService)
   await ctx.plugin(SessionProjectionRegistry)
   await ctx.plugin(SystemPrompt, {})
@@ -191,6 +193,15 @@ describe('agent-preset tool-face', () => {
       .toEqual([
         'read', 'workspace_message_edit', 'workspace_message_retract', 'workspace_message_send', 'writing_lint',
       ].sort())
+  })
+
+  it('restores the allow-only face when feature.alwaysVisibleTools is disabled', async () => {
+    const ctx = await mount({ alwaysVisibleTools: false })
+    for (const name of ['read', 'writing_lint', 'workspace_message_send']) ctx.tools.register(tool(name))
+    const preset = await mintPresetScope(ctx)
+    const { agent } = await mintAgent(ctx, preset.key, 'reviewer')
+    await preset.scope.ctx.plugin(toolFace, { allow: ['read', 'writing_lint'] })
+    expect(ctx.tools.getAll(agent).map(entry => entry.name).sort()).toEqual(['read', 'writing_lint'])
   })
 
   it('rejects an allow list that restates an always-visible tool', async () => {

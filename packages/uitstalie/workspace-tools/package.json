@@ -29,6 +29,7 @@
     "@deepseek-ai/cordis": "workspace:~"
   },
   "dependencies": {
+    "@deepseek-ai/dsh-feature": "workspace:*",
     "@deepseek-ai/dsh-agent": "workspace:*",
     "@deepseek-ai/dsh-ask-user-schema": "workspace:*",
     "@deepseek-ai/dsh-dafeiyu": "workspace:*",

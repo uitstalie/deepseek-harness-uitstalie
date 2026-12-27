@@ -18,6 +18,8 @@ import type { Session, SessionHeaderMeta, SessionId } from '@deepseek-ai/dsh-ses
 import type { SessionData, SessionDataCreateOptions } from '@deepseek-ai/dsh-session-data'
 import type { ProjectionHandle } from '@deepseek-ai/dsh-session-projection'
 import { installTurnArchiveAdmission } from './archive-admission.ts'
+import type {} from '@deepseek-ai/dsh-feature'
+import { WORKSPACE_ROLE_AGENT, WORKSPACE_ROLE_SUPER } from '@deepseek-ai/dsh-feature/constant'
 import type { Agent, TurnBoundaryProjection } from './types.ts'
 import type { AgentOptions, AgentRole, SessionStartSource } from './runtime-types.ts'
 import { agentRoleOf, resolveAgentRole, type AgentLineage } from './role.ts'
@@ -279,9 +281,11 @@ export class AgentRegistry extends Service {
    * @returns the role sealed at creation; the explicit child, super, or ordinary Agent role.
    * @throws when the Agent carries no resolved role, or a value outside `AgentRole`.
    */
-  // BEGIN uitstalie-deepseek-flash, 2026/11/16, DH-311, registry-resolved Agent role
+  // BEGIN uitstalie-deepseek-flash, 2026/12/27, feature gate: the super role is branch behavior
   roleOf(agent: Agent): AgentRole {
-    return agentRoleOf(agent)
+    const role = agentRoleOf(agent)
+    if (role !== WORKSPACE_ROLE_SUPER) return role
+    return this.ctx.get('feature')?.isEnabled('workspaceRole') === true ? role : WORKSPACE_ROLE_AGENT
   }
   // END uitstalie-deepseek-flash
 

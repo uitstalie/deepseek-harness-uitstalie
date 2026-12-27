@@ -319,7 +319,10 @@ export class ReactLoopAgent implements Agent {
     const decision = await this.dispatch.waterfall(
       'agent/pre-step', { messages: claimed, ...position, signal, modelSelection: selection },
       (): Promise<PreStepDecision> => {
-        const sections = renderContextSections(assembly)
+        const sections = renderContextSections(
+          assembly,
+          this.loopCtx.get('feature')?.isEnabled('systemReminderFence') === true,
+        )
         const context = this.runtimeContext.project(sections)
         return Promise.resolve<PreStepDecision>({
           kind: 'enter',
@@ -454,7 +457,10 @@ export class ReactLoopAgent implements Agent {
       const currentContext = this.loopCtx.systemPrompt.refreshContext(assembly, {
         ...assembleContextFor(this, signal), modelSelection: decision.selection,
       })
-      const sections = renderContextSections(currentContext)
+      const sections = renderContextSections(
+        currentContext,
+        this.loopCtx.get('feature')?.isEnabled('systemReminderFence') === true,
+      )
       const context = this.runtimeContext.project(sections)
       signal.throwIfAborted()
       const startsRequestSeries = firstAttempt && decision.startsRequestSeries === true

@@ -11,11 +11,10 @@ import type {} from '@deepseek-ai/dsh-workspace/types'
 import type { OptionalSessionSeq, SessionId, SessionSeq } from '@deepseek-ai/dsh-session/types'
 import type { TypertContext, TypertLookup } from '@deepseek-ai/dsh-typert-protocol'
 import type { JsonValue } from '@deepseek-ai/dsh-util-values'
+import { AGENT_ROLES } from '@deepseek-ai/dsh-feature/constant'
 
-// BEGIN uitstalie-deepseek-flash, 2026/11/16, DH-311, Agent 角色按持久 Workspace 归属解析
 /** Agent roles, ordered from least to most privileged for tool and prompt gating. */
-export type AgentRole = 'subagent' | 'agent' | 'super'
-// END uitstalie-deepseek-flash
+export type AgentRole = (typeof AGENT_ROLES)[number]
 
 /** Public live-agent handle; the runtime face augments its live capabilities. */
 export interface Agent {

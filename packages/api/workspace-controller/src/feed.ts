@@ -1,5 +1,6 @@
 /** Reconnect-safe Workspace baseline and increment producer. */
 
+import { WORKSPACE_ROLE_AGENT } from '@deepseek-ai/dsh-feature/constant'
 import type { Context } from '@deepseek-ai/cordis'
 import { brandString } from '@deepseek-ai/dsh-brand'
 import type {} from '@deepseek-ai/dsh-feature'
@@ -50,7 +51,7 @@ export function workspaceView(workspace: Workspace, environments: EnvironmentSto
     defaultEnvironmentId: workspace.defaultEnvironmentId,
     path: environments.mainDirectory(workspace.defaultEnvironmentId),
     title: workspace.title,
-    role: roleEnabled ? workspace.role : 'agent',
+    role: roleEnabled ? workspace.role : WORKSPACE_ROLE_AGENT,
     sessionIds: [...workspace.sessionIds],
     createdAt: workspace.createdAt,
     updatedAt: viewUpdatedAt(workspace.updatedAt, environments, workspace.defaultEnvironmentId),
@@ -92,7 +93,7 @@ function changedWorkspaceView(
     defaultEnvironmentId: record.defaultEnvironmentId,
     path: environments.mainDirectory(record.defaultEnvironmentId),
     title: record.title,
-    role: roleEnabled ? record.role ?? 'agent' : 'agent',
+    role: roleEnabled ? record.role ?? WORKSPACE_ROLE_AGENT : WORKSPACE_ROLE_AGENT,
     sessionIds: [...record.sessionIds],
     createdAt: record.createdAt,
     updatedAt: viewUpdatedAt(record.updatedAt, environments, record.defaultEnvironmentId),

@@ -7,6 +7,7 @@ import SessionStore from '@deepseek-ai/dsh-session-store'
 import { RuntimeContextProjection } from '../src/runtime-context.ts'
 import { brandString } from '@deepseek-ai/dsh-brand'
 import { MemorySessionDataService, createLiveSession } from '@deepseek-ai/dsh-agent-loop-testkit'
+import FeatureService from '@deepseek-ai/dsh-feature'
 import SystemPrompt from '@deepseek-ai/dsh-system-prompt'
 import SessionProjectionRegistry from '@deepseek-ai/dsh-session-projection'
 
@@ -28,6 +29,7 @@ function sections(text: string) {
 async function harness() {
   const ctx = new Context()
   onTestFinished(() => ctx.fiber.dispose())
+  await ctx.plugin(FeatureService, {})
   await ctx.plugin(MemorySessionDataService)
   await ctx.plugin(SessionStore)
   await ctx.plugin(SessionProjectionRegistry)

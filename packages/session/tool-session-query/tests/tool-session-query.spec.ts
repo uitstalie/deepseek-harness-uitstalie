@@ -3,6 +3,7 @@ import { executeToolFixture } from '@deepseek-ai/dsh-tool-testkit'
 import * as NativeToolRegistry from '@deepseek-ai/dsh-tool-registry-native'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { Context, type Fiber } from '@deepseek-ai/cordis'
+import FeatureService from '@deepseek-ai/dsh-feature'
 import { brandString } from '@deepseek-ai/dsh-brand'
 import AgentRegistry, { type Agent } from '@deepseek-ai/dsh-agent'
 import { createUserMessage, type ToolCallId, HarnessError , createMessage } from '@deepseek-ai/dsh-llm'
@@ -235,9 +236,11 @@ async function mount(
   config: ToolSessionQueryConfig = {},
   callerCwd: string | null = '/work',
   enforceTimeout = false,
+  feature: Record<string, boolean> = {},
 ): Promise<Mounted> {
   const ctx = new Context()
   activeContexts.push(ctx)
+  await ctx.plugin(FeatureService, feature)
   await ctx.plugin(SessionStore)
   await ctx.plugin(PersistedSessionDataService)
   await ctx.plugin(SessionProjectionRegistry)
@@ -566,6 +569,20 @@ describe('workspace authority and lineage redaction', () => {
     const denied = await mounted.call('session_event_read', { session_id: 'outside', seq: 0 })
     expect(errorCode(denied)).toBe('SESSION_QUERY_TOOL_UNAUTHORIZED')
     expect(text(denied)).not.toContain('session "outside"')
+  })
+
+  it('authorizes a cross-workspace target through dispatch relations only while the feature is enabled', async () => {
+    for (const enabled of [true, false] as const) {
+      const mounted = await mount({}, '/work', false, { workspaceDispatchRelations: enabled })
+      const target = await createSession(mounted.ctx, 'dispatch-target', '/outside', 20)
+      openStep(target)
+      mounted.ctx.provide('workspaceDispatchRelations' as never, {
+        sentBy: async () => true,
+      } as never)
+      const result = await mounted.call('session_event_read', { session_id: 'dispatch-target', seq: 0 })
+      if (enabled) expect(result.isError).toBe(false)
+      else expect(errorCode(result)).toBe('SESSION_QUERY_TOOL_UNAUTHORIZED')
+    }
   })
 
   it('allows only self for a null-cwd caller and denies cross-session search', async () => {

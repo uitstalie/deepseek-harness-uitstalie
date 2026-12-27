@@ -1,13 +1,9 @@
 /** Deployment-owned preset choices for one delegation tool. */
 import { SubagentError } from '@deepseek-ai/dsh-subagent'
 import type { SubagentProvider } from '@deepseek-ai/dsh-subagent'
+import { DEFAULT_AGENT_PRESET } from '@deepseek-ai/dsh-feature/constant'
 
-/**
- * Separate child preset a spawn starts when the deployment selects none. A
- * provider that inherits the parent conversation keeps inheriting instead, and
- * a deployment that configures no preset selection keeps inheriting too.
- */
-export const DEFAULT_AGENT_PRESET = 'subagent-slim'
+export { DEFAULT_AGENT_PRESET } from '@deepseek-ai/dsh-feature/constant'
 
 /** Optional default and model-selectable preset ids for a spawn tool. */
 export interface PresetSelectionConfig {

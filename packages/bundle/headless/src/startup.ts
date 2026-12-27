@@ -9,6 +9,7 @@
 import { Command, CommanderError, Option } from 'commander'
 import { isAbsolute } from 'node:path'
 import type { Context } from '@deepseek-ai/cordis'
+import type {} from '@deepseek-ai/dsh-feature'
 import { parseCmdline } from '@deepseek-ai/dsh-cmdline'
 import { APPROVAL_POLICIES, type ApprovalPolicy } from '@deepseek-ai/dsh-user-approval'
 import { boundJsonLine } from './json-stream.ts'
@@ -54,31 +55,35 @@ declare module '@deepseek-ai/cordis' {
  * This app's command: the task positional, its options, and its help text.
  * @returns a fresh program, so one process can parse more than once (tests).
  */
-function headlessCommand(): Command {
-  return new Command()
+function headlessCommand(headlessPolicy: boolean): Command {
+  const program = new Command()
     .name('dsh --profile headless')
     .description('Answer one task and exit; the answer goes to stdout and diagnostics to stderr.')
     .helpOption('-h, --help', 'show this help')
     .option('--json', 'write newline-delimited run events to stdout instead of the final message')
     .option('--session-id <id>', 'adopt the persisted Session with this id; an unknown id is an error')
     .option('--permission-mode <preset>', 'select a configured permission preset for this task, including on resume')
-    // BEGIN uitstalie-deepseek-flash, 2026/11/06, DH-905, --policy flag
-    .option('--policy <profile>', 'select a tool-policy profile (or a legacy permission preset) for this task, including on resume')
-    // END uitstalie-deepseek-flash
     .addOption(new Option('--approval-policy <policy>', 'set approval behavior after selecting the policy')
       .choices([...APPROVAL_POLICIES]))
     .option('--add-dir <path>', 'allow an additional physical absolute directory under workspace-write (repeatable)',
       (value: string, previous?: string[]) => [...previous ?? [], value])
     .argument('[task...]', 'the task text; multiple words are joined by spaces, and `-` reads stdin')
-    .addHelpText('after', `
+  // BEGIN uitstalie-deepseek-flash, 2026/12/27, feature gate: --policy is branch behavior
+  if (headlessPolicy) {
+    program.option('--policy <profile>', 'select a tool-policy profile (or a legacy permission preset) for this task, including on resume')
+  }
+  // END uitstalie-deepseek-flash
+  const policyExample = headlessPolicy
+    ? '  dsh --profile headless --policy guarded "run the tests"    select the soft-policy profile\n'
+    : ''
+  return program.addHelpText('after', `
 Examples:
   dsh --profile headless "run the tests"          answer one task and exit
   echo "run the tests" | dsh --profile headless   read the task from stdin
   dsh --profile headless --json "run the tests"   emit machine-readable run events
   dsh --profile headless --session-id session-… "continue"   resume an existing Session
   dsh --profile headless --permission-mode workspace-write "run the tests"   select a configured permission preset
-  dsh --profile headless --policy guarded "run the tests"    select the soft-policy profile
-`)
+${policyExample}`)
 }
 
 /**
@@ -88,13 +93,14 @@ Examples:
  * @param argv - the invocation's raw arguments.
  * @returns whether `--json` is a real flag of this invocation.
  */
-function jsonRequested(argv: readonly string[]): boolean {
+function jsonRequested(argv: readonly string[], headlessPolicy: boolean): boolean {
   for (let index = 0; index < argv.length; index += 1) {
     const argument = argv[index]
     if (argument === '--') return false
     if (argument === '--json') return true
     // uitstalie-deepseek-flash, 2026/11/06, DH-905, skip the new flag's operand too
-    if (argument === '--session-id' || argument === '--permission-mode' || argument === '--policy'
+    if (argument === '--session-id' || argument === '--permission-mode'
+      || (headlessPolicy && argument === '--policy')
       || argument === '--approval-policy' || argument === '--add-dir') index += 1
   }
   return false
@@ -107,11 +113,12 @@ function jsonRequested(argv: readonly string[]): boolean {
  * @param ctx - plugin context carrying the command line.
  */
 export function apply(ctx: Context): void {
-  const program = headlessCommand()
+  const headlessPolicy = ctx.get('feature')?.isEnabled('headlessPolicy') === true
+  const program = headlessCommand(headlessPolicy)
   // The raw snapshot decides the JSON contract: Commander rejects a grammar
   // error (an unknown option, a missing option value) before the action runs,
   // and such a rejection still owes a --json caller the error event.
-  if (jsonRequested(ctx.get('cmdlineArgs')?.get() ?? [])) {
+  if (jsonRequested(ctx.get('cmdlineArgs')?.get() ?? [], headlessPolicy)) {
     program.error = (message: string, errorOptions?: Parameters<Command['error']>[1]): never => {
       // The event message matches the runner's runtime errors, which carry no
       // commander `error: ` prefix.
@@ -154,8 +161,8 @@ export function apply(ctx: Context): void {
     if (permissionMode === '') {
       program.error('error: --permission-mode requires a non-empty preset name')
     }
-    // BEGIN uitstalie-deepseek-flash, 2026/11/06, DH-905, --policy selection
-    const policy = options.policy?.trim()
+    // BEGIN uitstalie-deepseek-flash, 2026/12/27, feature gate: --policy selection is branch behavior
+    const policy = headlessPolicy ? options.policy?.trim() : undefined
     if (policy === '') {
       program.error('error: --policy requires a non-empty profile name')
     }

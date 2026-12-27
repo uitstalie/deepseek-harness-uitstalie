@@ -11,6 +11,7 @@ import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { Context } from '@deepseek-ai/cordis'
+import FeatureService from '@deepseek-ai/dsh-feature'
 import { describe, expect, it, onTestFinished } from 'vitest'
 import AgentLoop from '@deepseek-ai/dsh-agent-loop'
 import { mountAgentLoopTestDependencies } from '@deepseek-ai/dsh-agent-loop-testkit'
@@ -36,13 +37,14 @@ interface RecordedDispatch {
  * @param withSeam - whether the workspace decision seam is published.
  * @returns the context, the parent session, and the recorded calls.
  */
-async function fixture(withSeam: boolean) {
+async function fixture(withSeam: boolean, featureEnabled = true) {
   const root = await mkdtemp(join(tmpdir(), 'dsh-subagent-decision-'))
   const ctx = new Context()
   onTestFinished(async () => {
     await ctx.fiber.dispose()
     await rm(root, { recursive: true, force: true })
   })
+  await ctx.plugin(FeatureService, { workspaceDecisionSeam: featureEnabled })
   await mountAgentLoopTestDependencies(ctx, { workingDirectory: true })
   await ctx.plugin(AgentLoop, { agents: [] })
   await ctx.plugin(JsonlSessionPersistence, { root: join(root, 'sessions') })
@@ -91,6 +93,18 @@ describe('subagent dispatch decisions', () => {
       targetSessionId: String(run.childId),
       dispatcherSessionId: String(parent.session.id),
     }])
+  })
+
+  it('starts the child when feature.workspaceDecisionSeam is disabled', async () => {
+    const { ctx, parent, recorded } = await fixture(true, false)
+    const run = await startTestActivation(ctx, 'spawn', {
+      parent,
+      label: 'no ledger without the feature',
+      prompt: [{ type: 'text', text: 'work without a ledger' }],
+    })
+    expect(recorded).toEqual([])
+    expect(ctx.get('agents')?.get(run.childId)).toBeDefined()
+    await run.dispose()
   })
 
   it('starts the child when no workspace seam is mounted', async () => {

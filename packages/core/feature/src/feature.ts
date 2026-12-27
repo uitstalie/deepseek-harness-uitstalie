@@ -20,6 +20,14 @@ export const FEATURE_NAMES = [
   'workspaceRole',
   'subagentPresetDefault',
   'headlessPolicy',
+  'alwaysVisibleTools',
+  'workspaceDecisionSeam',
+  'workspaceDispatchRelations',
+  'workspaceStorageMirror',
+  'sessionIndexStatus',
+  'providerDeveloperInstructions',
+  'sessionSearchDefaultBundle',
+  'systemReminderFence',
 ] as const
 
 /** One defined feature name. */
@@ -100,6 +108,54 @@ export const FEATURES: Readonly<Record<FeatureName, FeatureDefinition>> = Object
     runtimeDefault: true,
     settingsKey: 'feature.headlessPolicy',
     summary: 'The headless --policy flag and config field selecting tool-policy profiles.',
+  }),
+  alwaysVisibleTools: Object.freeze({
+    built: true,
+    runtimeDefault: true,
+    settingsKey: 'feature.alwaysVisibleTools',
+    summary: 'The always-visible tool baseline every preset face adds.',
+  }),
+  workspaceDecisionSeam: Object.freeze({
+    built: true,
+    runtimeDefault: true,
+    settingsKey: 'feature.workspaceDecisionSeam',
+    summary: 'The workspace decision-ledger seam consulted by delegated Agents and closed-turn unloading.',
+  }),
+  workspaceDispatchRelations: Object.freeze({
+    built: true,
+    runtimeDefault: true,
+    settingsKey: 'feature.workspaceDispatchRelations',
+    summary: 'The dispatch-relation authorization for cross-workspace Session reads.',
+  }),
+  workspaceStorageMirror: Object.freeze({
+    built: true,
+    runtimeDefault: true,
+    settingsKey: 'feature.workspaceStorageMirror',
+    summary: 'The per-domain storage mirror seam for the workspace storage dual write.',
+  }),
+  sessionIndexStatus: Object.freeze({
+    built: true,
+    runtimeDefault: true,
+    settingsKey: 'feature.sessionIndexStatus',
+    summary: 'The background session-search index build and the index build status report.',
+  }),
+  providerDeveloperInstructions: Object.freeze({
+    built: true,
+    runtimeDefault: true,
+    settingsKey: 'feature.providerDeveloperInstructions',
+    summary: 'Keeping non-tool developer instructions on routes without tool updates.',
+  }),
+  sessionSearchDefaultBundle: Object.freeze({
+    built: true,
+    runtimeDefault: true,
+    settingsKey: 'feature.sessionSearchDefaultBundle',
+    summary: 'The session-search optional bundle selected by default in shipped profile templates.',
+  }),
+  systemReminderFence: Object.freeze({
+    built: true,
+    runtimeDefault: true,
+    settingsKey: 'feature.systemReminderFence',
+    summary: 'Neutralizing system-reminder delimiters in contributed runtime-context text.',
   }),
 })
 

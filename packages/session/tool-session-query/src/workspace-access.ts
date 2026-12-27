@@ -5,6 +5,7 @@
  */
 
 import type { Context } from '@deepseek-ai/cordis'
+import type {} from '@deepseek-ai/dsh-feature'
 import { brandString } from '@deepseek-ai/dsh-brand'
 import { HarnessError } from '@deepseek-ai/dsh-llm'
 import {
@@ -52,6 +53,9 @@ async function dispatchedByCaller(
   target: SessionIdValue,
   signal: AbortSignal,
 ): Promise<boolean> {
+  // BEGIN uitstalie-deepseek-flash, 2026/12/27, feature gate: dispatch-relation authorization is branch behavior
+  if (ctx.get('feature')?.isEnabled('workspaceDispatchRelations') !== true) return false
+  // END uitstalie-deepseek-flash
   const lookup = ctx.get('workspaceDispatchRelations') as DispatchRelationsLookup | undefined
   if (lookup === undefined || typeof lookup.sentBy !== 'function') return false
   return await lookup.sentBy(String(caller.id), String(target), signal)

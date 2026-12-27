@@ -5,6 +5,7 @@
  * restated: a browser consumer reads the very declaration the backend answers.
  */
 
+import type { WORKSPACE_ROLE_AGENT, WORKSPACE_ROLE_SUPER } from '@deepseek-ai/dsh-feature/constant'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import type { EnvironmentId, EnvironmentResource, SessionActivity, WorkspaceId } from '@deepseek-ai/dsh-workspace/types'
 
@@ -42,7 +43,7 @@ export interface WorkspaceView {
    * Durable role of the Workspace, resolved from its stored record: `super`
    * for the super agent's home, `agent` for every ordinary checkout.
    */
-  readonly role: 'agent' | 'super'
+  readonly role: typeof WORKSPACE_ROLE_AGENT | typeof WORKSPACE_ROLE_SUPER
   /** Sessions accounted to this Workspace in manual order. */
   readonly sessionIds: readonly SessionId[]
   /** ISO-8601 creation instant. */

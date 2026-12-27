@@ -13,6 +13,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { Context } from '@deepseek-ai/cordis'
+import FeatureService from '@deepseek-ai/dsh-feature'
 import Storage, { storageBackendServiceKey } from '@deepseek-ai/dsh-storage'
 import { JsonStorageBackend } from '@deepseek-ai/dsh-storage-json'
 import * as StorageDomainPlugin from '@deepseek-ai/dsh-storage-domain'
@@ -154,6 +155,7 @@ interface Composition {
  */
 async function openFacility(home: string): Promise<Context> {
   const ctx = new Context()
+  await ctx.plugin(FeatureService, {})
   await ctx.plugin(Storage)
   const backend = new JsonStorageBackend(join(home, 'storages'))
   ctx.storage.backend.register('json', backend)

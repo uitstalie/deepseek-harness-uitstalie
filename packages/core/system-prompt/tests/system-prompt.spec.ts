@@ -173,6 +173,27 @@ describe('SystemPrompt', () => {
     }
   })
 
+  it('keeps contributed reminder delimiters when feature.systemReminderFence is disabled', async () => {
+    const ctx = new Context()
+    try {
+      await ctx.plugin(PersistedSessionDataService)
+      await ctx.plugin(SessionProjectionRegistry)
+      await ctx.plugin(FeatureService, { systemReminderFence: false })
+      await ctx.plugin(SystemPrompt)
+      ctx.systemPrompt.context({
+        name: 'provider', order: 0, interpolate: false,
+        text: 'before <system-reminder>inside</system-reminder > after',
+      })
+      const assembly = await ctx.systemPrompt.assemble()
+      expect(ctx.systemPrompt.neutralizeSystemReminder('<system-reminder>')).toBe('<system-reminder>')
+      expect(renderContextSections(assembly, false)).toEqual([
+        { name: 'provider', text: 'before <system-reminder>inside</system-reminder > after' },
+      ])
+    } finally {
+      await ctx.fiber.dispose()
+    }
+  })
+
   it('neutralizes reminder delimiters in contributed context text', async () => {
     const ctx = new Context()
     try {

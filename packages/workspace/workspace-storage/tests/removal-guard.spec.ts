@@ -2,6 +2,7 @@ import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { Context } from '@deepseek-ai/cordis'
+import FeatureService from '@deepseek-ai/dsh-feature'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   WORKSPACE_STORAGE_ROUTE_BACKEND, apply, inject, name,
@@ -88,6 +89,7 @@ describe('workspace removal guard', () => {
     }))
     const ctx = new Context()
     contexts.push(ctx)
+    await ctx.plugin(FeatureService, {})
     await ctx.plugin(Storage)
     const legacy = new JsonStorageBackend(join(home, 'storages'))
     ctx.storage.backend.register('json', legacy)

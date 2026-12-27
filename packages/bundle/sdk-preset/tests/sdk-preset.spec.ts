@@ -58,7 +58,9 @@ describe('dsh-sdk-preset bundle', () => {
     }
     expect(declarations.map(rows => (rows[0]!.config as { id: string }).id)).toContain('standard')
     const expected = new Set(packages([...read(ownPatch!), ...declarations.flat()]))
-    // The bundle's own startup entry imports the shared default-name constant.
+    // The bundle's own startup entry imports the shared default-name constant from
+    // the feature package and types its prompt variable through system-prompt.
+    expected.add('@deepseek-ai/dsh-feature')
     expected.add('@deepseek-ai/dsh-system-prompt')
     expected.delete('@deepseek-ai/dsh-sdk-preset')
     expect(Object.keys(manifest.dependencies ?? {}).sort()).toEqual([...expected].sort())

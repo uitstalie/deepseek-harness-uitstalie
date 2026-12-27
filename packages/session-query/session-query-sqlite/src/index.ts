@@ -9,6 +9,7 @@ import { resolve } from 'node:path' // uitstalie-deepseek-flash, 2026/12/05, P24
 import { SESSION_FORMAT_VERSION, SessionSeq } from '@deepseek-ai/dsh-session'
 import type { DatabaseSync } from 'node:sqlite'
 import { Context, Service, type Fiber } from '@deepseek-ai/cordis'
+import type {} from '@deepseek-ai/dsh-feature'
 import { brandString } from '@deepseek-ai/dsh-brand'
 import z from '@deepseek-ai/schemastery'
 import type { Session, SessionEvent, SessionHeader, SessionId, SessionLogOffset } from '@deepseek-ai/dsh-session'
@@ -332,7 +333,7 @@ export class SqliteSessionQueryEngine extends SessionQueryEngine {
     await super[Service.init]()
     if (this.config.openAt !== 'startup') return
     await this._ensureReady(undefined)
-    if (this.config.indexAt === 'startup') this._startBackgroundBuild()
+    if (this._indexStatusEnabled() && this.config.indexAt === 'startup') this._startBackgroundBuild()
   }
   // END uitstalie-deepseek-flash
 
@@ -386,6 +387,7 @@ export class SqliteSessionQueryEngine extends SessionQueryEngine {
    * @returns ready, building with progress and store path, failed with cause, or disabled.
    */
   override searchIndexStatus(): SessionSearchIndexStatus {
+    if (!this._indexStatusEnabled()) return super.searchIndexStatus()
     if (this.config.openAt === 'never') {
       return {
         state: 'disabled',
@@ -470,6 +472,7 @@ export class SqliteSessionQueryEngine extends SessionQueryEngine {
 
   /** Refuse a full-text call while the first build runs or after it failed. */
   private _assertIndexReady(): void {
+    if (!this._indexStatusEnabled()) return
     if (this._indexState === 'building' && this._backgroundBuilding) {
       throw new SessionQueryError(
         `session search index is not ready: ${this._indexProgress.indexedSessions} of `
@@ -549,12 +552,18 @@ export class SqliteSessionQueryEngine extends SessionQueryEngine {
   }
 
   // BEGIN uitstalie-deepseek-flash, 2026/12/05, P24, 后台建库、分批提交、按批续建与状态查询
+  /** Whether the background build and index-status reporting are active. */
+  private _indexStatusEnabled(): boolean {
+    return this.ctx.get('feature')?.isEnabled('sessionIndexStatus') === true
+  }
+
   /**
    * Start the first full reconciliation in the background. It owns no
    * caller's cancellation signal, so a tool timeout cannot cancel it;
    * disposal aborts it after the last committed batch.
    */
   private _startBackgroundBuild(): void {
+    if (!this._indexStatusEnabled()) return
     if (this._indexState !== 'idle' || this._closed) return
     const abort = new AbortController()
     this._buildAbort = abort
@@ -599,7 +608,8 @@ export class SqliteSessionQueryEngine extends SessionQueryEngine {
    * @returns the persistence binding and skipped sources for the indexed generation.
    */
   private async _reconcileForSearch(signal: AbortSignal | undefined): Promise<Reconciliation> {
-    const initialBuild = this._indexState === 'idle' && this.config.indexAt === 'first-search'
+    const initialBuild = this._indexStatusEnabled()
+      && this._indexState === 'idle' && this.config.indexAt === 'first-search'
     if (initialBuild) {
       this._indexState = 'building'
       this._indexProgress = { phase: 'reading', indexedSessions: 0, totalSessions: 0 }

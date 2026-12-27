@@ -19,6 +19,7 @@ import type { CommandId } from '@deepseek-ai/dsh-commands/types'
 import type {} from '@deepseek-ai/dsh-compaction-tool-result-pruner'
 // Type-only: pulls in the `ctx.feature` declaration so `ctx.get('feature')` is typed.
 import type {} from '@deepseek-ai/dsh-feature'
+import { WORKSPACE_DECISIONS_SERVICE } from '@deepseek-ai/dsh-feature/constant'
 import { answeredRouteProjectionDefinition } from './answered-route.ts'
 import type { AnsweredRoute } from './answered-route.ts'
 import {
@@ -263,7 +264,9 @@ export class BasicCompactionEngine extends CompactionEngine {
     const { ctx } = this
     const calls = ctx.sessionProjections.register(toolCallIndexProjectionDefinition)
     const turnStarts = ctx.sessionProjections.register(turnStartIndexProjectionDefinition)
-    const seam = ctx.get('workspaceDecisions') as DecisionSeam | undefined
+    const seam = ctx.get('feature')?.isEnabled('workspaceDecisionSeam') === true
+      ? ctx.get(WORKSPACE_DECISIONS_SERVICE) as DecisionSeam | undefined
+      : undefined
     const unload = async (agent: Agent, turn: number, trigger: 'dispatch' | 'turn-end'): Promise<void> => {
       const handle = await calls
       const starts = await turnStarts

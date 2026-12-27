@@ -9,6 +9,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { Context } from '@deepseek-ai/cordis'
+import FeatureService from '@deepseek-ai/dsh-feature'
 import Loader from '@deepseek-ai/cordis-plugin-loader'
 import Include from '@deepseek-ai/cordis-plugin-include'
 import { internals as cmdlineInternals, provideCmdline } from '@deepseek-ai/dsh-cmdline'
@@ -55,7 +56,7 @@ afterEach(async () => {
  */
 async function bootStartup(
   args: string[],
-  options: { stdinIsTty?: boolean } = {},
+  options: { stdinIsTty?: boolean; headlessPolicy?: boolean } = {},
 ): Promise<{ task: HeadlessStartupValues | undefined; observed: Observed }> {
   const dir = mkdtempSync(join(tmpdir(), 'dsh-headless-startup-'))
   tempDirs.push(dir)
@@ -103,6 +104,7 @@ export const apply = ctx => globalThis.__headlessStartupApply(ctx)
   globals.__headlessStartupObserved = observed
 
   const ctx = new Context()
+  await ctx.plugin(FeatureService, { headlessPolicy: options.headlessPolicy ?? true })
   await ctx.plugin(Loader)
   ctx.loader.builtins.include = Include
   provideCmdline(ctx, { args, exit: code => void observed.exits.push(code) })
@@ -116,6 +118,13 @@ export const apply = ctx => globalThis.__headlessStartupApply(ctx)
 }
 
 describe('headless command-line provider', () => {
+  it('rejects --policy and omits it from help while feature.headlessPolicy is disabled', async () => {
+    const help = await bootStartup(['--help'], { headlessPolicy: false })
+    expect(help.observed.out).not.toContain('--policy')
+    const denied = await bootStartup(['--policy', 'guarded', 'run'], { headlessPolicy: false })
+    expect(denied.observed.out).toContain('unknown option')
+  })
+
   it('joins the task positional into the runner config', async () => {
     const { task, observed } = await bootStartup(['run', 'the', 'tests'])
     expect(task).toEqual({ task: 'run the tests', sessionId: undefined, json: false })

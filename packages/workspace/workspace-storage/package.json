@@ -37,6 +37,7 @@
   },
   "devDependencies": {
     "@deepseek-ai/cordis": "workspace:~",
+    "@deepseek-ai/dsh-feature": "workspace:*",
     "@deepseek-ai/dsh-plugin-manager": "workspace:*"
   }
 }

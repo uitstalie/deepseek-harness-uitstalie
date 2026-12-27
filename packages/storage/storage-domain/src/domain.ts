@@ -6,6 +6,7 @@
  */
 
 import type { Context } from '@deepseek-ai/cordis'
+import type {} from '@deepseek-ai/dsh-feature'
 import { StorageError, type KvUnit } from '@deepseek-ai/dsh-storage'
 import { DomainError } from './error.ts'
 import type { DomainSpec, DomainGlobalSpec, TableKeyOf, TableValueOf } from './spec.ts'
@@ -342,6 +343,9 @@ export class DomainImpl {
    * a failure for a write that is durable, and the mirror owns its own alarm.
    */
   private async mirrorCommitted(): Promise<void> {
+    // BEGIN uitstalie-deepseek-flash, 2026/12/27, feature gate: the mirror seam is branch behavior
+    if (this.ctx.get('feature')?.isEnabled('workspaceStorageMirror') !== true) return
+    // END uitstalie-deepseek-flash
     const runMirror = this.mirrorOf()
     if (runMirror === undefined) return
     try {

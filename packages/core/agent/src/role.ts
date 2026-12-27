@@ -12,6 +12,11 @@
  */
 
 import type { SessionHeader } from '@deepseek-ai/dsh-session'
+import {
+  AGENT_ROLE_SUBAGENT,
+  WORKSPACE_ROLE_AGENT,
+  WORKSPACE_ROLE_SUPER,
+} from '@deepseek-ai/dsh-feature/constant'
 import { assertNever } from '@deepseek-ai/dsh-util-values'
 import type { Agent } from './types.ts'
 import type { AgentRole } from './runtime-types.ts'
@@ -28,9 +33,9 @@ export type AgentLineage = Pick<SessionHeader, 'origin' | 'parentSession' | 'del
  */
 export function assertAgentRole(role: AgentRole): AgentRole {
   switch (role) {
-    case 'subagent':
-    case 'agent':
-    case 'super':
+    case AGENT_ROLE_SUBAGENT:
+    case WORKSPACE_ROLE_AGENT:
+    case WORKSPACE_ROLE_SUPER:
       return role
     default:
       return assertNever(role, 'Agent role')
@@ -46,10 +51,10 @@ export function assertAgentRole(role: AgentRole): AgentRole {
  */
 export function resolveAgentRole(declared: AgentRole | undefined, lineage: AgentLineage): AgentRole {
   if (declared !== undefined) return assertAgentRole(declared)
-  if (lineage.origin === 'subagent'
+  if (lineage.origin === AGENT_ROLE_SUBAGENT
     || lineage.parentSession !== undefined
-    || (lineage.delegationDepth !== undefined && lineage.delegationDepth > 0)) return 'subagent'
-  return 'agent'
+    || (lineage.delegationDepth !== undefined && lineage.delegationDepth > 0)) return AGENT_ROLE_SUBAGENT
+  return WORKSPACE_ROLE_AGENT
 }
 
 /**

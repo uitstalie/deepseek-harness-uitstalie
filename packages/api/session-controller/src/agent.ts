@@ -7,6 +7,11 @@ import type { Context } from '@deepseek-ai/cordis'
 import type { Agent, AgentOptions, AgentRole, AgentSetup } from '@deepseek-ai/dsh-agent'
 import type {} from '@deepseek-ai/dsh-agent-default-model'
 import type {} from '@deepseek-ai/dsh-feature'
+import {
+  DEFAULT_SUPER_AGENT_PRESET,
+  WORKSPACE_ROLE_AGENT,
+  WORKSPACE_ROLE_SUPER,
+} from '@deepseek-ai/dsh-feature/constant'
 import { installModelSelection } from '@deepseek-ai/dsh-agent'
 import type {} from '@deepseek-ai/dsh-agent-preset-registry'
 import { brandString } from '@deepseek-ai/dsh-brand'
@@ -295,7 +300,10 @@ export class ApiSessionAgentController {
    */
   private async composeCreatedAgent(presetId: string | undefined, cwd: string): Promise<ApiSessionComposition> {
     const role = this.workspaceRoleEnabled() ? await this.workspaceRoleFor(cwd) : undefined
-    return this.composeAgent(presetId ?? (role === 'super' ? 'commander' : undefined), role)
+    return this.composeAgent(
+      presetId ?? (role === WORKSPACE_ROLE_SUPER ? DEFAULT_SUPER_AGENT_PRESET : undefined),
+      role,
+    )
   }
 
   /** Whether the durable Workspace role takes part in Agent composition. */
@@ -505,7 +513,7 @@ export class ApiSessionAgentController {
     // The record's type narrows the role, but this value grants super-agent
     // authority; validate the runtime value before handing it to Agent options.
     const role: string = workspace.role
-    if (role === 'super' || role === 'agent') return role
+    if (role === WORKSPACE_ROLE_SUPER || role === WORKSPACE_ROLE_AGENT) return role
     throw new RemoteError(
       'gateway/internal',
       `workspace "${workspace.id}" records an unrecognized role "${role}"`,

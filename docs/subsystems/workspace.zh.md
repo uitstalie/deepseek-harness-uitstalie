@@ -799,7 +799,7 @@ Durable workspace registry. Startup waits for `sessionPersistence`, gives every 
  * @param role - Durable workspace role; omitted records no explicit role and resolves as `agent`.
  * @returns the existing or newly durable workspace.
  */
-async create(path: string, title?: string, role?: 'agent' | 'super'): Promise<Workspace>
+async create(path: string, title?: string, role?: WorkspaceRole): Promise<Workspace>
 
 /**
  * Initialize the default Workspace only while both the registry and Session

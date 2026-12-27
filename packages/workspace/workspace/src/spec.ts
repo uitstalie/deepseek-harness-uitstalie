@@ -10,6 +10,7 @@ import { brandString } from '@deepseek-ai/dsh-brand'
 import type { SessionId } from '@deepseek-ai/dsh-session'
 import { defineDomain, domainTable } from '@deepseek-ai/dsh-storage-domain'
 import type { EnvironmentId, WorkspaceId } from './types.ts'
+import { WORKSPACE_ROLES } from '@deepseek-ai/dsh-feature/constant'
 
 /** Workspace id schema at the durable boundary; branding has no runtime representation. */
 const workspaceId = z.string().transform(value => value as WorkspaceId)
@@ -18,11 +19,6 @@ const workspaceId = z.string().transform(value => value as WorkspaceId)
 const environmentId = z.string().transform(value => value as EnvironmentId)
 
 const sessionId = z.string().transform(value => brandString<SessionId>(value))
-
-// BEGIN uitstalie-deepseek-flash, 2026/11/16, DH-311, durable workspace role drives child/super agent role
-/** Workspace-level role; an absent role means `agent` at the read site. */
-export type WorkspaceRole = 'agent' | 'super'
-// END uitstalie-deepseek-flash
 
 /**
  * Stored form of one resource of an environment. `kind` names what the
@@ -55,9 +51,7 @@ export type EnvironmentRecord = z.infer<typeof environmentRecord>
 export const workspaceRecord = z.object({
   title: z.string(),
   defaultEnvironmentId: environmentId,
-  // BEGIN uitstalie-deepseek-flash, 2026/11/16, DH-311, durable workspace role
-  role: z.enum(['agent', 'super']).optional(),
-  // END uitstalie-deepseek-flash
+  role: z.enum(WORKSPACE_ROLES).optional(),
   sessionIds: z.array(sessionId),
   createdAt: z.string(),
   updatedAt: z.string(),
@@ -74,7 +68,7 @@ export type WorkspaceRecord = z.infer<typeof workspaceRecord>
 export const directoryWorkspaceRecord = z.object({
   path: z.string(),
   title: z.string(),
-  role: z.enum(['agent', 'super']).optional(),
+  role: z.enum(WORKSPACE_ROLES).optional(),
   sessionIds: z.array(sessionId),
   createdAt: z.string(),
   updatedAt: z.string(),

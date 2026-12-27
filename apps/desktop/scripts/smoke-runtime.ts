@@ -22,6 +22,14 @@ const FEATURE_SWITCHES = [
   'workspaceRole',
   'subagentPresetDefault',
   'headlessPolicy',
+  'alwaysVisibleTools',
+  'workspaceDecisionSeam',
+  'workspaceDispatchRelations',
+  'workspaceStorageMirror',
+  'sessionIndexStatus',
+  'providerDeveloperInstructions',
+  'sessionSearchDefaultBundle',
+  'systemReminderFence',
 ] as const
 
 /**

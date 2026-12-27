@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { Context } from '@deepseek-ai/cordis'
+import FeatureService from '@deepseek-ai/dsh-feature'
 import { z } from 'zod'
 import Storage, { StorageError, storageBackendServiceKey } from '@deepseek-ai/dsh-storage'
 import type { KvUnit, StorageBackend } from '@deepseek-ai/dsh-storage'
@@ -27,8 +28,14 @@ const bareSpec = defineDomain({
 })
 
 /** Boot a context with the storage hub, one KV backend, and a facility over it. */
-async function harness(options?: { pool?: MemoryMediaPool; config?: Partial<Config>; backend?: StorageBackend }) {
+async function harness(options?: {
+  pool?: MemoryMediaPool
+  config?: Partial<Config>
+  backend?: StorageBackend
+  feature?: Record<string, boolean>
+}) {
   const ctx = new Context()
+  await ctx.plugin(FeatureService, options?.feature ?? {})
   await ctx.plugin(Storage)
   const backend = options?.backend ?? new MemoryStorageBackend(options?.pool)
   ctx.storage.backend.register('memory', backend)
@@ -786,6 +793,15 @@ describe('domain mirror seam', () => {
     await domain.table('items').put('b', { label: 'after', count: 2 })
     // Only the write after the registration mirrors, and it sees both records.
     expect(seen).toEqual(['a'])
+  })
+
+  it('does not run a registered mirror while feature.workspaceStorageMirror is disabled', async () => {
+    const { facility } = await harness({ feature: { workspaceStorageMirror: false } })
+    const domain = await facility.open(spec)
+    let mirrored = 0
+    facility.registerMirror(spec, { mirror: async () => { mirrored += 1 } })
+    await domain.table('items').put('a', { label: 'x', count: 1 })
+    expect(mirrored).toBe(0)
   })
 
   it('unregisters on disposal and refuses a second mirror for the same domain', async () => {

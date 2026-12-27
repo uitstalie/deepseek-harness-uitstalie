@@ -71,6 +71,7 @@
   },
   "dependencies": {
     "@deepseek-ai/dsh-brand": "workspace:*",
+    "@deepseek-ai/dsh-feature": "workspace:*",
     "zod": "4.6.6"
   }
 }

@@ -9,12 +9,16 @@
 import type { Branded } from '@deepseek-ai/dsh-brand'
 import type { SessionHeader, SessionId } from '@deepseek-ai/dsh-session/types'
 import type { TypertResource } from '@deepseek-ai/dsh-typert-protocol'
+import type { WORKSPACE_ROLE_AGENT, WORKSPACE_ROLE_SUPER } from '@deepseek-ai/dsh-feature/constant'
 
 /**
  * Identifies one workspace record. A generated uuid, never a directory: the
  * record names no directory of its own, and a reference anchor must stay stable.
  */
 export type WorkspaceId = Branded<'WorkspaceId'>
+
+/** Workspace-level role; an absent role means `agent` at the read site. */
+export type WorkspaceRole = typeof WORKSPACE_ROLE_AGENT | typeof WORKSPACE_ROLE_SUPER
 
 /** Identifies one environment. A generated uuid; a Session log stores it as a plain string. */
 export type EnvironmentId = Branded<'EnvironmentId'>
@@ -196,7 +200,7 @@ export interface Workspace {
   readonly title: string
 
   /** Workspace role resolved from the durable record; unknown values are agent. */
-  readonly role: 'agent' | 'super'
+  readonly role: WorkspaceRole
 
   /** ISO-8601 creation instant, stamped at create and never rewritten. */
   readonly createdAt: string
@@ -228,7 +232,7 @@ export interface Workspace {
   setTitle(title: string): Promise<void>
 
   /** Replace the workspace role durably; only host-side management calls this. */
-  setRole(role: 'agent' | 'super'): Promise<void>
+  setRole(role: WorkspaceRole): Promise<void>
 
   /**
    * Prepend a session to this workspace's account. An already accounted id

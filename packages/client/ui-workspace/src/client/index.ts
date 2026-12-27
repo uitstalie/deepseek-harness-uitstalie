@@ -179,6 +179,8 @@ export function apply(ctx: Context, config: SyncedConfig<WorkspaceNavigationConf
   // agent's home. The browser lifts that Workspace into its own labelled
   // section above the ordinary checkouts, so the role is visible where the
   // Workspaces are listed; an ordinary checkout never renders the section.
+  // The Host projects every role as `agent` while feature.workspaceRole is
+  // off, so this section stays absent without a client-side feature service.
   const t = ctx.locale.bind(NS)
   let shownSuperId: string | undefined
   let disposeSuperGroup: (() => void) | undefined

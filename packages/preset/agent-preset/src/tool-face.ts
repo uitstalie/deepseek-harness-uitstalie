@@ -10,10 +10,14 @@
  * @module
  */
 import type { Context } from '@deepseek-ai/cordis'
+import type {} from '@deepseek-ai/dsh-feature'
+import { ALWAYS_VISIBLE, OPTIONAL_TOOL_BUNDLES } from '@deepseek-ai/dsh-feature/constant'
 import { scopeOf } from '@deepseek-ai/dsh-scope'
 import { RUN_CODE_NAME } from '@deepseek-ai/dsh-tools'
 import type {} from '@deepseek-ai/dsh-tools'
 import z from '@deepseek-ai/schemastery'
+
+export { ALWAYS_VISIBLE, OPTIONAL_TOOL_BUNDLES } from '@deepseek-ai/dsh-feature/constant'
 
 /** Plugin name used by Loader diagnostics. */
 export const name = 'agent-preset-tool-face'
@@ -33,35 +37,6 @@ export const Config: z<Config> = z.object({
 })
 
 /**
- * Tools every preset keeps visible regardless of its allow list.
- *
- * `writing_lint` is a general-purpose read-only check whose usefulness does
- * not depend on the preset's role. `workspace_message_send`,
- * `workspace_message_edit`, and `workspace_message_retract` are the reply and
- * pending-next-turn queue channels a dispatched preset needs to report back
- * and to withdraw or rewrite its own still-pending queued message; they stay
- * visible because they are harness communication capabilities, not file
- * permissions. Listing them here instead of in each preset's `allow` keeps a
- * new preset from silently losing them.
- */
-export const ALWAYS_VISIBLE: readonly string[] = [
-  'writing_lint', 'workspace_message_send', 'workspace_message_edit', 'workspace_message_retract',
-]
-
-/**
- * Optional bundles whose rows own the only way a deployment registers a tool.
- *
- * Diagnostic only: a missing allowed name from this table reports the bundle a
- * person can enable. Visibility, permission, and dispatch never read it.
- */
-export const OPTIONAL_TOOL_BUNDLES: readonly { readonly bundle: string; readonly tools: readonly string[] }[] = [
-  {
-    bundle: '@deepseek-ai/dsh-experimental-session-search',
-    tools: ['session_search', 'session_event_search', 'session_trace', 'session_event_trace', 'session_event_read'],
-  },
-]
-
-/**
  * The optional bundle that owns one tool name.
  * @param name - a preset allow-list entry.
  * @returns the bundle to enable, or undefined when no optional bundle owns it.
@@ -78,18 +53,19 @@ export function optionalBundleFor(name: string): string | undefined {
  * second table of the same face cannot drift.
  *
  * @param allow - tool names the preset declares.
- * @returns the declared names plus {@link ALWAYS_VISIBLE}.
+ * @param alwaysVisible - tool names the face adds regardless of the allow list; the branch baseline by default.
+ * @returns the declared names plus `alwaysVisible`.
  * @throws Error when `allow` is empty, or when it restates an always-visible
  *   name; both mean the preset's declaration disagrees with the face it gets.
  */
-export function presetToolFace(allow: readonly string[]): ReadonlySet<string> {
+export function presetToolFace(allow: readonly string[], alwaysVisible: readonly string[] = ALWAYS_VISIBLE): ReadonlySet<string> {
   if (allow.length === 0) throw /* plain-error: legacy */ new Error('agent-preset tool-face: `allow` must name at least one tool')
-  const restated = allow.filter(name => ALWAYS_VISIBLE.includes(name))
+  const restated = allow.filter(name => alwaysVisible.includes(name))
   if (restated.length > 0) {
     throw /* plain-error: legacy */ new Error('agent-preset tool-face: `allow` restates always-visible tool(s) '
       + `${restated.join(', ')}; the face adds them already`)
   }
-  return new Set([...allow, ...ALWAYS_VISIBLE])
+  return new Set([...allow, ...alwaysVisible])
 }
 
 /**
@@ -108,7 +84,10 @@ export function presetToolFace(allow: readonly string[]): ReadonlySet<string> {
  * @throws Error when `allow` is empty; a no-op filter is always a config bug.
  */
 export async function apply(ctx: Context, config: Config): Promise<void> {
-  const allow = presetToolFace(config.allow)
+  // BEGIN uitstalie-deepseek-flash, 2026/12/27, feature gate: the always-visible baseline is branch code
+  const featureEnabled = ctx.get('feature')?.isEnabled('alwaysVisibleTools') === true
+  const allow = presetToolFace(config.allow, featureEnabled ? ALWAYS_VISIBLE : [])
+  // END uitstalie-deepseek-flash
   const scope = scopeOf(ctx)
   if (scope === undefined) throw /* plain-error: legacy */ new Error('agent-preset tool-face: mounting requires a preset scope')
   // A declared face is the preset's complete model-visible set: lift a

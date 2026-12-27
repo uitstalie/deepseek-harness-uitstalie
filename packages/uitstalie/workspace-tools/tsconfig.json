@@ -9,6 +9,9 @@
   ],
   "references": [
     {
+      "path": "../../core/feature"
+    },
+    {
       "path": "../../../vendor/cordis"
     },
     {

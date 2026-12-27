@@ -2479,6 +2479,22 @@ export interface Config {
   subagentPresetDefault?: boolean
   /** The headless `--policy` flag and config field. Defaults to `true`. */
   headlessPolicy?: boolean
+  /** The always-visible tool baseline every preset face adds. Defaults to `true`. */
+  alwaysVisibleTools?: boolean
+  /** The workspace decision-ledger seam consulted by delegated Agents and closed-turn unloading. Defaults to `true`. */
+  workspaceDecisionSeam?: boolean
+  /** The dispatch-relation authorization for cross-workspace Session reads. Defaults to `true`. */
+  workspaceDispatchRelations?: boolean
+  /** The per-domain storage mirror seam for the workspace storage dual write. Defaults to `true`. */
+  workspaceStorageMirror?: boolean
+  /** The background session-search index build and the index build status report. Defaults to `true`. */
+  sessionIndexStatus?: boolean
+  /** Keeping non-tool developer instructions on routes without tool updates. Defaults to `true`. */
+  providerDeveloperInstructions?: boolean
+  /** The session-search optional bundle selected by default in shipped profile templates. Defaults to `true`. */
+  sessionSearchDefaultBundle?: boolean
+  /** Neutralizing system-reminder delimiters in contributed runtime-context text. Defaults to `true`. */
+  systemReminderFence?: boolean
 }
 ```
 <!-- END GENERATED config-catalog:@deepseek-ai/dsh-feature -->

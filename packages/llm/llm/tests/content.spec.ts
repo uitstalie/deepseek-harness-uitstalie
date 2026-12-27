@@ -454,6 +454,16 @@ describe('projectToolUpdates', () => {
     expect(projected.messages).toEqual([prompt, { ...update, content: [{ type: 'text', text: 'Keep this guidance.' }] }, prompt])
   })
 
+  it('drops non-tool developer instructions when the branch feature is disabled', () => {
+    const update = developer([{ type: 'text', text: 'Keep this guidance.' }, { type: 'tool-addition', toolName: 'fetch' }])
+    const history: ToolHistory = { tools: [search], updates: [{ messageId: update.id, additions: [fetch] }] }
+    const deferred = [search, { ...fetch, deferLoading: true as const }]
+    // The LlmRuntime passes false while feature.providerDeveloperInstructions is off.
+    const projected = projectToolUpdates([prompt, update, prompt], deferred, undefined, history, false)
+    expect(projected.tools).toEqual([search, fetch])
+    expect(projected.messages).toEqual([prompt, prompt])
+  })
+
   it.each(['addition-only', 'in-history'] as const)('activates explicitly deferred baseline tools on %s routes', (mode) => {
     const deferred = { ...search, deferLoading: true as const }
     const added = developer([{ type: 'tool-addition', toolName: 'search' }])

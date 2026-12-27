@@ -7,6 +7,7 @@
  */
 
 import { Context } from '@deepseek-ai/cordis'
+import type {} from '@deepseek-ai/dsh-feature'
 import { Remote, RemoteError, TypertRemoteService } from '@deepseek-ai/dsh-typert-protocol'
 import { deepFreeze } from '@deepseek-ai/dsh-util-values'
 import type {
@@ -1121,8 +1122,12 @@ export class LlmRuntime extends TypertRemoteService {
       }
       // Tool changes are logged on every route; the route's declared mode selects what it receives.
       // A route that still reads later system messages keeps developer text when its tool changes are unsupported.
+      // BEGIN uitstalie-deepseek-flash, 2026/12/27, feature gate: keeping developer text is branch behavior
+      const keepDeveloperContent = modelInfo.systemPromptUpdate === 'in-history'
+        && this.ctx.get('feature')?.isEnabled('providerDeveloperInstructions') === true
       const projectedTools = projectToolUpdates(projectedMessages, resolvedOptions.tools, modelInfo.toolUpdate, resolvedOptions.toolHistory,
-        modelInfo.systemPromptUpdate === 'in-history')
+        keepDeveloperContent)
+      // END uitstalie-deepseek-flash
       projectedMessages = projectedTools.messages
       let projectedOptions = resolvedOptions
       if (projectedMessages !== resolvedOptions.messages || projectedTools.tools !== resolvedOptions.tools) {

@@ -2908,6 +2908,9 @@ importers:
       '@deepseek-ai/dsh-bundled-plugins':
         specifier: workspace:*
         version: link:../../util/bundled-plugins
+      '@deepseek-ai/dsh-feature':
+        specifier: workspace:*
+        version: link:../../core/feature
       '@deepseek-ai/dsh-official-bundles':
         specifier: workspace:*
         version: link:../../util/official-bundles
@@ -3834,6 +3837,9 @@ importers:
       '@deepseek-ai/dsh-compaction-tool-result-pruner':
         specifier: workspace:*
         version: link:../../compaction/compaction-tool-result-pruner
+      '@deepseek-ai/dsh-feature':
+        specifier: workspace:*
+        version: link:../../core/feature
       '@deepseek-ai/dsh-latest-reminder':
         specifier: workspace:*
         version: link:../../context/latest-reminder
@@ -10699,6 +10705,9 @@ importers:
 
   packages/context/agent-instructions:
     dependencies:
+      '@deepseek-ai/dsh-feature':
+        specifier: workspace:*
+        version: link:../../core/feature
       '@deepseek-ai/dsh-util-values':
         specifier: workspace:*
         version: link:../../util/values
@@ -11238,6 +11247,9 @@ importers:
       '@deepseek-ai/dsh-brand':
         specifier: workspace:*
         version: link:../../util/brand
+      '@deepseek-ai/dsh-feature':
+        specifier: workspace:*
+        version: link:../feature
       zod:
         specifier: 4.6.6
         version: 4.6.6
@@ -18918,6 +18930,9 @@ importers:
       '@deepseek-ai/dsh-error':
         specifier: workspace:*
         version: link:../../util/error
+      '@deepseek-ai/dsh-feature':
+        specifier: workspace:*
+        version: link:../../core/feature
       '@deepseek-ai/dsh-package-manifest':
         specifier: workspace:*
         version: link:../../util/package-manifest
@@ -19811,6 +19826,9 @@ importers:
 
   packages/preset/agent-preset:
     dependencies:
+      '@deepseek-ai/dsh-feature':
+        specifier: workspace:*
+        version: link:../../core/feature
       '@deepseek-ai/schemastery':
         specifier: link:../../../vendor/schemastery
         version: link:../../../vendor/schemastery
@@ -20740,6 +20758,9 @@ importers:
       '@deepseek-ai/dsh-brand':
         specifier: workspace:*
         version: link:../../util/brand
+      '@deepseek-ai/dsh-feature':
+        specifier: workspace:*
+        version: link:../../core/feature
       '@deepseek-ai/schemastery':
         specifier: link:../../../vendor/schemastery
         version: link:../../../vendor/schemastery
@@ -21874,6 +21895,9 @@ importers:
       '@deepseek-ai/dsh-brand':
         specifier: workspace:*
         version: link:../../util/brand
+      '@deepseek-ai/dsh-feature':
+        specifier: workspace:*
+        version: link:../../core/feature
       '@deepseek-ai/schemastery':
         specifier: link:../../../vendor/schemastery
         version: link:../../../vendor/schemastery
@@ -23175,6 +23199,9 @@ importers:
 
   packages/storage/storage-domain:
     dependencies:
+      '@deepseek-ai/dsh-feature':
+        specifier: workspace:*
+        version: link:../../core/feature
       '@deepseek-ai/schemastery':
         specifier: link:../../../vendor/schemastery
         version: link:../../../vendor/schemastery
@@ -23223,6 +23250,9 @@ importers:
       '@deepseek-ai/dsh-chunked-list':
         specifier: workspace:*
         version: link:../../util/chunked-list
+      '@deepseek-ai/dsh-feature':
+        specifier: workspace:*
+        version: link:../../core/feature
       '@deepseek-ai/dsh-util-values':
         specifier: workspace:*
         version: link:../../util/values
@@ -25820,6 +25850,9 @@ importers:
       '@deepseek-ai/dsh-error':
         specifier: workspace:*
         version: link:../../util/error
+      '@deepseek-ai/dsh-feature':
+        specifier: workspace:*
+        version: link:../../core/feature
       '@deepseek-ai/dsh-fs':
         specifier: workspace:*
         version: link:../../fs/fs
@@ -26403,6 +26436,9 @@ importers:
       '@deepseek-ai/dsh-brand':
         specifier: workspace:*
         version: link:../../util/brand
+      '@deepseek-ai/dsh-feature':
+        specifier: workspace:*
+        version: link:../../core/feature
       '@deepseek-ai/schemastery':
         specifier: link:../../../vendor/schemastery
         version: link:../../../vendor/schemastery
@@ -26468,6 +26504,9 @@ importers:
       '@deepseek-ai/cordis':
         specifier: workspace:~
         version: link:../../../vendor/cordis
+      '@deepseek-ai/dsh-feature':
+        specifier: workspace:*
+        version: link:../../core/feature
       '@deepseek-ai/dsh-plugin-manager':
         specifier: workspace:*
         version: link:../../boot/plugin-manager

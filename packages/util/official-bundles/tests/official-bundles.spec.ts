@@ -75,6 +75,9 @@ describe('Defaulted optional bundles', () => {
     expect(profileSelectedOptionalBundles('acp')).toEqual([sessionSearch])
     expect(profileSelectedOptionalBundles('sdk')).toEqual([])
     expect(profileSelectedOptionalBundles('no-such-profile')).toEqual([])
+    // The feature-gated consumer passes false to restore the upstream empty default set.
+    expect(profileSelectedOptionalBundles('web', false)).toEqual([])
+    expect(profileSelectedOptionalBundles('acp', false)).toEqual([])
   })
 
   it('declares every optional bundle a shipped template selects by default', () => {

@@ -17,12 +17,12 @@
 
 import type { Context } from '@deepseek-ai/cordis'
 import type { Session } from '@deepseek-ai/dsh-session'
+import { WORKSPACE_DECISIONS_SERVICE } from '@deepseek-ai/dsh-feature/constant'
 import { readDecisionLedger } from './decision-archive.ts'
 import { recordDecisionFrom } from './ledger.ts'
 import { resolveWorkspace, workspaceOwningSession } from './scope.ts'
 
-/** Service key the decision-recording seam publishes. */
-export const WORKSPACE_DECISIONS_SERVICE = 'workspaceDecisions'
+export { WORKSPACE_DECISIONS_SERVICE } from '@deepseek-ai/dsh-feature/constant'
 
 /** One dispatch another package asks the workspace ledger to record. */
 export interface WorkspaceDispatchDecision {
