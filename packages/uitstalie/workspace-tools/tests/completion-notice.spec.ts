@@ -267,6 +267,40 @@ test('done and cancelled tasks stop notifying', async () => {
   expect(notices()).toHaveLength(0)
 })
 
+test('waiting_review and blocked tasks stop notifying', async () => {
+  const waiting = await createTask(String(executor.session.id))
+  const blocked = await createTask(String(executor.session.id))
+  for (const [taskId, status] of [[waiting, 'waiting_review'], [blocked, 'blocked']] as const) {
+    const started = await callTool(mounted.ctx, dispatcher, 'workspace_tasks', { action: 'update', taskId, status: 'in_progress' })
+    expect(started.isError, textOf(started)).toBe(false)
+    const moved = await callTool(mounted.ctx, dispatcher, 'workspace_tasks', { action: 'update', taskId, status })
+    expect(moved.isError, textOf(moved)).toBe(false)
+  }
+
+  await finishTurn()
+  await sleep(80)
+  expect(notices()).toHaveLength(0)
+})
+
+test('pending and in_progress tasks notify while an old waiting_review task on the same session does not', async () => {
+  const waiting = await createTask(String(executor.session.id))
+  const pending = await createTask(String(executor.session.id))
+  const active = await createTask(String(executor.session.id))
+  const startedWaiting = await callTool(mounted.ctx, dispatcher, 'workspace_tasks', { action: 'update', taskId: waiting, status: 'in_progress' })
+  expect(startedWaiting.isError, textOf(startedWaiting)).toBe(false)
+  const movedWaiting = await callTool(mounted.ctx, dispatcher, 'workspace_tasks', { action: 'update', taskId: waiting, status: 'waiting_review' })
+  expect(movedWaiting.isError, textOf(movedWaiting)).toBe(false)
+  const startedActive = await callTool(mounted.ctx, dispatcher, 'workspace_tasks', { action: 'update', taskId: active, status: 'in_progress' })
+  expect(startedActive.isError, textOf(startedActive)).toBe(false)
+
+  await finishTurn(1, 1_000, 1_001)
+  await expect.poll(() => notices().length, { timeout: 2_000 }).toBe(2)
+  const announced = notices().map(notice => notice.text)
+  expect(announced.some(text => text.includes(pending))).toBe(true)
+  expect(announced.some(text => text.includes(active))).toBe(true)
+  expect(announced.some(text => text.includes(waiting))).toBe(false)
+})
+
 test('one task turn produces one notice, even when the turn end is observed twice', async () => {
   await createTask(String(executor.session.id))
   emit(executor.session, turnStart(1, 1_000))

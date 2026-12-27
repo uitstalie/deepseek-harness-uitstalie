@@ -28,7 +28,7 @@
 | `workspace_message.send` 被接收 | 已有回复消息 | 无额外噪音 | 执行方不发消息就没有 |
 | `workspace_tasks.receipt` | 形式化完成回执 | 语义最准 | 依赖执行方主动写回执 |
 
-建议以 `turn/end` 为主触发，用“该 turn 是否已有带 `taskId` 的消息”做去重；`receipt` 只用于通知正文里的状态摘要。任务记录已有 `targetSessionId`/`dispatcherSessionId`；跨工作区关系另有 dispatch relation（`dispatch.ts`），二者都可定位派发方。
+以 `turn/end` 为主触发，用“该 turn 是否已有带 `taskId` 的消息”做去重；`receipt` 只用于通知正文里的状态摘要。任务记录已有 `targetSessionId`/`dispatcherSessionId`；跨工作区关系另有 dispatch relation（`dispatch.ts`），二者都可定位派发方。
 
 ## 3. 投递形式与 turn 边界
 
@@ -48,7 +48,7 @@
 - 该 turn 已有带 `taskId` 的 `workspace_message` 到达时，通知变为 no-op，只保留消息。
 - 由通知开启的派发方 turn 不再为同一 task 触发通知，避免“唤醒→再派发→再唤醒”的链。
 - 只对任务绑定关系生效：任务存在且 `targetSessionId`/`dispatcherSessionId` 与两方一致。
-- 任务进入 `done`/`cancelled` 后不再投递，并设每任务入站通知上限与过期时间。
+- 只有 `pending`/`in_progress` 任务会投递；任务进入 `waiting_review`/`blocked`/`done`/`cancelled` 后不再投递，并设每任务入站通知上限与过期时间。
 
 ## 5. 与现有通知机制的关系
 
@@ -72,7 +72,7 @@
 - 集成点：执行方 `turn/end` → 任务/派发关系查询 → notice 构造 → `agent.followup`。
 - 断言：idle 派发方自动开新 turn 并收到 notice；running 派发方在 turn 结束后处理。
 - 断言：同一 turn 多条消息只一条 notice；已回复时 no-op；非任务绑定不投递。
-- 断言：通知 turn 不触发新通知；`done`/`cancelled` 后不再投递；失败不使执行方 turn 失败。
+- 断言：通知 turn 不触发新通知；只有 `pending`/`in_progress` 任务投递，`waiting_review`/`blocked`/`done`/`cancelled` 后不再投递；失败不使执行方 turn 失败。
 - 断言：`urgent` 仍走 steer；scheduled/subagent 通知路径不受影响。
 
 ## 8. 非目标与未决问题

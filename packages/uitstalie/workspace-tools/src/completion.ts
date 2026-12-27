@@ -10,6 +10,8 @@
  * A turn whose own input is a notice is skipped, so a wake cannot chain into
  * another notice for the same task. Turns with a `taskId`-linked
  * `workspace_message` reply are also skipped: the reply is the report.
+ * Only tasks in `pending` or `in_progress` notify; `waiting_review`, `blocked`,
+ * `done`, and `cancelled` tasks stay silent.
  * @module @deepseek-ai/dsh-workspace-tools/completion
  */
 
@@ -19,11 +21,14 @@ import type { Workspace } from '@deepseek-ai/dsh-workspace'
 import { messageDeliveryController, requestDelivery, sessionArchiveState } from './delivery.ts'
 import { resolveWorkspace } from './scope.ts'
 import { listMessages, listTasks } from './store.ts'
-import type { TaskRecord } from './records.ts'
+import type { TaskRecord, TaskStatus } from './records.ts'
 import { oneLine } from './tooling.ts'
 
 /** First line that marks a completion notice; also suppresses notices from a notice turn. */
 export const COMPLETION_NOTICE_MARKER = '[workspace-task-settled]'
+
+/** Task states whose executor turn end wakes the dispatcher. */
+const NOTIFYING_TASK_STATUSES: ReadonlySet<TaskStatus> = new Set(['pending', 'in_progress'])
 
 /** When completion notices are delivered: never, or only for task-bound dispatches. */
 export type CompletionNoticeMode = 'off' | 'task-bound'
@@ -132,8 +137,7 @@ async function handleFinishedTurn(
     task.targetSessionId === sessionId
     && task.dispatcherSessionId !== undefined
     && task.dispatcherSessionId !== sessionId
-    && task.status !== 'done'
-    && task.status !== 'cancelled')
+    && NOTIFYING_TASK_STATUSES.has(task.status))
   if (eligible.length === 0) return
   const messages = await listMessages(ctx, workspace.id)
   pruneNotified(state.notified, turn.endedAt, options.ttlMs)

@@ -28,7 +28,7 @@ Non-goals:
 | `workspace_message.send` admitted | A reply message already exists | No extra noise | Nothing when the executor sends no message |
 | `workspace_tasks.receipt` | Formal completion receipt | Most precise semantics | Depends on the executor writing a receipt |
 
-Prefer `turn/end` as the main trigger and dedupe on "this turn already delivered a message with `taskId`"; use `receipt` only for the status summary in the notice body. The task record already carries `targetSessionId`/`dispatcherSessionId`; a cross-workspace relation also exists in the dispatch relation (`dispatch.ts`), and either locates the dispatcher.
+Use `turn/end` as the main trigger and dedupe on "this turn already delivered a message with `taskId`"; use `receipt` only for the status summary in the notice body. The task record already carries `targetSessionId`/`dispatcherSessionId`; a cross-workspace relation also exists in the dispatch relation (`dispatch.ts`), and either locates the dispatcher.
 
 ## 3. Delivery form and turn boundary
 
@@ -48,7 +48,7 @@ The notice is delivered with `agent.followup`, the same mechanism as subagent se
 - When the turn already delivered a `workspace_message` with `taskId`, the notice is a no-op and the message stands.
 - A dispatcher turn opened by a notice does not trigger another notice for the same task, preventing a wake → re-dispatch → wake chain.
 - Only task-bound relations qualify: the task exists and its `targetSessionId`/`dispatcherSessionId` match both sides.
-- After the task reaches `done`/`cancelled`, no further notices; add a per-task inbound limit and an expiry.
+- Only `pending`/`in_progress` tasks notify; after the task reaches `waiting_review`/`blocked`/`done`/`cancelled`, no further notices; add a per-task inbound limit and an expiry.
 
 ## 5. Relation to existing notification mechanisms
 
@@ -72,7 +72,7 @@ The notice is delivered with `agent.followup`, the same mechanism as subagent se
 - Integration point: executor `turn/end` → task/relation lookup → notice build → `agent.followup`.
 - Assertion: an idle dispatcher opens a new turn and receives the notice; a running dispatcher handles it after its turn ends.
 - Assertion: several messages in one turn produce one notice; an already-delivered reply makes it a no-op; a non-bound dispatch delivers nothing.
-- Assertion: a notice turn triggers no further notice; `done`/`cancelled` stops delivery; failure does not fail the executor turn.
+- Assertion: a notice turn triggers no further notice; only `pending`/`in_progress` tasks deliver and `waiting_review`/`blocked`/`done`/`cancelled` stop delivery; failure does not fail the executor turn.
 - Assertion: `urgent` still steers; scheduled/subagent notice paths are unaffected.
 
 ## 8. Non-goals and open questions
