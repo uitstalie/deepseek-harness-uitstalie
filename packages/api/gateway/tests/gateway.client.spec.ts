@@ -1047,8 +1047,13 @@ describe('Client Typert API', () => {
       descriptors: [scopedOptionalDescriptor()],
     })
     type Invoke = (...args: unknown[]) => Promise<RemoteResult<unknown>>
-    const adjust = (agentCtx.remote.probe as unknown as Record<string, Invoke>).adjust!
-    const rootAdjust = (ctx.remote.probe as unknown as Record<string, Invoke>).adjust!
+    const invoke = (target: object, name: string): Invoke => (...args) => {
+      const value: unknown = Reflect.get(target, name)
+      if (typeof value !== 'function') throw new Error(`${name} is not callable`)
+      return Promise.resolve(value.apply(target, args)) as Promise<RemoteResult<unknown>>
+    }
+    const adjust = invoke(agentCtx.remote.probe, 'adjust')
+    const rootAdjust = invoke(ctx.remote.probe, 'adjust')
     try {
       await adjust({ objective: 'scoped without options' })
       expect(call).toHaveBeenLastCalledWith(
@@ -1083,8 +1088,12 @@ describe('Client Typert API', () => {
       descriptors: [optionalStreamDescriptor()],
     })
     type StreamInvoke = (...args: unknown[]) => RemoteStreamHandle<unknown, unknown>
-    const probe = ctx.remote.probe as unknown as Record<string, StreamInvoke>
-    const watch = probe.watchOptional!
+    const probe = ctx.remote.probe
+    const watch: StreamInvoke = (...args) => {
+      const value: unknown = Reflect.get(probe, 'watchOptional')
+      if (typeof value !== 'function') throw new Error('watchOptional is not callable')
+      return value.apply(probe, args) as RemoteStreamHandle<unknown, unknown>
+    }
     try {
       await expect(drainStream(watch('omitted') as never)).resolves.toEqual(['opened'])
       await expect(drainStream(watch('undefined', undefined) as never)).resolves.toEqual(['opened'])
@@ -1584,7 +1593,10 @@ describe('Client Typert API', () => {
     }
     const dispose = await ctx.remote.$mount({ package: '@fixture/prototype', descriptors: [descriptor] })
 
-    const method = (ctx.remote.probe as unknown as Record<string, (...args: unknown[]) => Promise<unknown>>).prototype
+    const prototype: unknown = Reflect.get(ctx.remote.probe, 'prototype')
+    if (typeof prototype !== 'function') throw new Error('prototype is not callable')
+    const method = (...args: unknown[]): Promise<unknown> =>
+      Promise.resolve(prototype.apply(ctx.remote.probe, args)) as Promise<unknown>
     await expect(method?.('wire-value')).resolves.toEqual({ ok: true, value: { ref: 'goal-1' } })
     const payload = call.mock.calls[0]?.[2] as { readonly args: Record<string, unknown> }
     expect(Object.getPrototypeOf(payload.args)).toBeNull()

@@ -14,7 +14,7 @@ import { Context } from '@deepseek-ai/cordis'
 import { LocalFileSystem } from '@deepseek-ai/dsh-fs-local'
 import { createDshStore } from '@deepseek-ai/dsh-store-atom/src/api.ts'
 import type { TaskRecord } from '../src/records.ts'
-import { migrateWorkspaceStorage } from '@deepseek-ai/dsh-workspace-storage'
+import { migrateWorkspaceStorage } from '@deepseek-ai/dsh-workspace-storage/api'
 import { appendDecision, readDecisionLog, readTask, recordsRoot, writeTask } from '../src/store.ts'
 
 /** Workspace the spec records against. */

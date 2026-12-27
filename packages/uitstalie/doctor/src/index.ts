@@ -23,11 +23,6 @@ export const name = 'doctor'
 /** The organizer wires the tool; the plugin manager is read optionally at execution time. */
 export const inject = ['dafeiyu', 'tools']
 
-export {
-  SELF_DEVELOPED_BUNDLES,
-  collectDoctorReport,
-  formatDoctorReport,
-} from './core.ts'
 export type {
   DoctorBundleReport,
   DoctorContributionReport,
@@ -35,12 +30,6 @@ export type {
   DoctorReport,
   TriState,
 } from './core.ts'
-export {
-  DOCTOR_COMMAND_NAME,
-  doctorCommand,
-  registerDoctorCommand,
-} from './command.ts'
-export { DOCTOR_TOOL_NAME, doctorTool } from './tool.ts'
 
 /**
  * Register the `doctor` tool contribution and the `/doctor` command.

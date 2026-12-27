@@ -67,8 +67,11 @@ export const ARCHIVE_UNIT = Object.freeze({ name: 'workspace-archive', version: 
 /** Legacy unit name the migration reads. */
 const LEGACY_UNIT_NAME = 'workspace'
 
-/** Legacy unit version the migration reads. */
+/** Version of the frozen legacy unit the migration records as its source. */
 const LEGACY_UNIT_VERSION = 2
+
+/** Unit versions the migration reads: the frozen v2 layout and the current v3 layout. */
+const LEGACY_UNIT_VERSIONS = [2, 3] as const
 
 /** One workspace entry in the registry index. */
 export interface RegistryEntry {
@@ -127,6 +130,7 @@ export interface MigrationState {
 /** One workspace record as the legacy unit stores it. */
 interface LegacyRecord {
   readonly path?: unknown
+  readonly defaultEnvironmentId?: unknown
   readonly title?: unknown
   readonly role?: unknown
   readonly sessionIds?: unknown
@@ -202,7 +206,11 @@ export async function writeJsonAtomic(path: string, value: unknown): Promise<voi
 }
 
 /**
- * Parse the legacy `workspace` unit at version 2.
+ * Parse a `workspace` unit at version 2 or the current version 3.
+ *
+ * A version 3 record names a default environment instead of a directory; the
+ * parser resolves that environment's main directory into the record's `path`
+ * so every index projection reads one registry shape.
  * @param value - parsed JSON document.
  * @returns its order, archive set, default Workspace, and records.
  * @throws when the document is not the expected unit.
@@ -216,20 +224,40 @@ export function parseLegacyRegistry(value: unknown): LegacyRegistry {
       pinnedSessionIds?: unknown
       defaultWorkspaceId?: unknown
     }
-    tables?: { workspaces?: Record<string, LegacyRecord> }
+    tables?: {
+      workspaces?: Record<string, LegacyRecord>
+      environments?: Record<string, { resources?: unknown }>
+    }
   }
-  if (document.unit?.name !== LEGACY_UNIT_NAME || document.unit.version !== LEGACY_UNIT_VERSION) {
-    throw /* plain-error: legacy */ new Error(`expected unit ${LEGACY_UNIT_NAME} v${String(LEGACY_UNIT_VERSION)}, got ${JSON.stringify(document.unit)}`)
+  if (document.unit?.name !== LEGACY_UNIT_NAME
+    || typeof document.unit.version !== 'number'
+    || !LEGACY_UNIT_VERSIONS.includes(document.unit.version as (typeof LEGACY_UNIT_VERSIONS)[number])) {
+    throw /* plain-error: legacy */ new Error(
+      `expected unit ${LEGACY_UNIT_NAME} v${LEGACY_UNIT_VERSIONS.join(' or v')}, got ${JSON.stringify(document.unit)}`,
+    )
   }
   const order = Array.isArray(document.global?.workspaceIds) ? document.global.workspaceIds.map(String) : []
   const archived = Array.isArray(document.global?.archivedSessionIds) ? document.global.archivedSessionIds.map(String) : []
   const pinned = Array.isArray(document.global?.pinnedSessionIds) ? document.global.pinnedSessionIds.map(String) : []
+  const environments = document.tables?.environments ?? {}
+  const workspaces = new Map<string, LegacyRecord>()
+  for (const [id, record] of Object.entries(document.tables?.workspaces ?? {})) {
+    if (typeof record.path === 'string') {
+      workspaces.set(id, record)
+      continue
+    }
+    const environmentId = record.defaultEnvironmentId
+    const environment = typeof environmentId === 'string' ? environments[environmentId] : undefined
+    const resources = Array.isArray(environment?.resources) ? environment.resources : []
+    const main = resources[0] as { path?: unknown } | undefined
+    workspaces.set(id, typeof main?.path === 'string' ? { ...record, path: main.path } : record)
+  }
   return {
     order,
     archivedSessionIds: archived,
     pinnedSessionIds: pinned,
     ...typeof document.global?.defaultWorkspaceId === 'string' ? { defaultWorkspaceId: document.global.defaultWorkspaceId } : {},
-    workspaces: new Map(Object.entries(document.tables?.workspaces ?? {})),
+    workspaces,
   }
 }
 
@@ -429,7 +457,12 @@ export interface MigrationOptions {
   readonly now?: () => Date
 }
 
-/** Absolute path of a home-relative entry. */
+/**
+ * Absolute path of a home-relative entry.
+ * @param home - harness home.
+ * @param relative - home-relative path.
+ * @returns the absolute path of that entry under the home.
+ */
 export function homePath(home: string, relative: string): string {
   return join(home, ...relative.split('/'))
 }

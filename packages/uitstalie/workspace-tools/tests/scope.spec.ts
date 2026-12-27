@@ -51,7 +51,7 @@ function contextOf(registry: unknown): { ctx: Context; info: ReturnType<typeof v
   const info = vi.fn()
   const wrapped = registry === undefined || typeof (registry as { list?: unknown }).list !== 'function'
     ? registry
-    : {
+    : 'environments' in (registry as object) ? registry : {
       ...(registry as object),
       environments: { mainDirectory: (environmentId: unknown) => String(environmentId) },
     }
@@ -71,7 +71,12 @@ describe('the workspace directory', () => {
   })
 
   it('returns the mounted registry operations', () => {
-    const registry = { list: () => [], archivedSessionIds: () => [], archiveSession: async () => true }
+    const registry = {
+      list: () => [],
+      archivedSessionIds: () => [],
+      archiveSession: async () => true,
+      environments: { mainDirectory: (environmentId: unknown) => String(environmentId) },
+    }
     const { ctx } = contextOf(registry)
 
     expect(workspaceDirectory(ctx)).toBe(registry)

@@ -20,22 +20,22 @@ import * as StorageDomainPlugin from '@deepseek-ai/dsh-storage-domain'
 import { DomainFacility } from '@deepseek-ai/dsh-storage-domain'
 import type { Domain } from '@deepseek-ai/dsh-storage-domain'
 import { WorkspaceId, workspaceDomainSpec } from '@deepseek-ai/dsh-workspace'
-import { LEGACY_REGISTRY_PATH } from '@deepseek-ai/dsh-workspace-storage'
+import { LEGACY_REGISTRY_PATH } from '@deepseek-ai/dsh-workspace-storage/api'
 import {
   WORKSPACE_STORAGE_MODE_ENV,
   adoptWorkspaceStorageIndexes,
   readWorkspaceIndexes,
   storageUnitLocation,
   verifyWorkspaceStorage,
-} from '@deepseek-ai/dsh-workspace-storage'
-import { mountWorkspaceStorageMirror } from '@deepseek-ai/dsh-workspace-storage'
+} from '@deepseek-ai/dsh-workspace-storage/api'
+import { mountWorkspaceStorageMirror } from '@deepseek-ai/dsh-workspace-storage/api'
 import {
   WORKSPACE_STORAGE_ROUTE_BACKEND,
   WorkspaceStorageRouteBackend,
   mountWorkspaceStorageRoute,
   seedUnifiedUnit,
-} from '@deepseek-ai/dsh-workspace-storage'
-import type { WorkspaceStorageMode } from '@deepseek-ai/dsh-workspace-storage'
+} from '@deepseek-ai/dsh-workspace-storage/api'
+import type { WorkspaceStorageMode } from '@deepseek-ai/dsh-workspace-storage/api'
 
 const homes: string[] = []
 const contexts: Context[] = []
@@ -162,7 +162,7 @@ describe('forwarding modes', () => {
 })
 
 describe('unified mode', () => {
-  it('seeds the unified unit from the v2 unit and then writes only there', async () => {
+  it('seeds the unified unit from the legacy unit and then writes only there', async () => {
     const home = await makeHome()
     await writeLegacyUnit(home)
     const { domain } = await openRouted(home, 'unified')
@@ -172,7 +172,7 @@ describe('unified mode', () => {
 
     const stored: unknown = JSON.parse(await text(join(home, storageUnitLocation('unified').path)))
     expect(stored)
-      .toMatchObject({ unit: { name: 'workspace', version: 2 }, tables: { workspaces: { 'ws-a': { title: 'Alpha revised' } } } })
+      .toMatchObject({ unit: { name: 'workspace', version: 3 }, tables: { workspaces: { 'ws-a': { title: 'Alpha revised' } } } })
     expect(await text(join(home, LEGACY_REGISTRY_PATH))).toBe(frozen)
   })
 

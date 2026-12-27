@@ -54,7 +54,7 @@ kind: "package-reference"
 
 宿主存在 `tools` 注册表时，插件注册一个面向模型的工具 `home_backup`。其动作包括 `snapshot`（按配置的选择集与保留份数立即备份）、`list`、`verify`、`restore_plan` 与 `restore_execute`。工具使用已挂载插件解析出的主目录、目标目录、选择集与保留份数创建快照；列表、校验与恢复针对同一主目录和目标目录运行。`restore_plan` 只读，返回精确操作、待创建目录、冲突和 `planDigest`；`restore_execute` 必须提供该已审阅的 `planDigest` 以及相同的快照与选择集，重新校验快照与目标，并拒绝恢复当前运行中 harness 占用的主目录，错误会指向离线入口。结果是 JSON 文本，包含名称、状态、路径、计数、哈希与摘要，从不包含文件字节或凭据内容。
 
-每个操作也都是稳定的包根导出，其他壳无需工具注册表即可调用：`snapshot`、`backupNow`、`runBackup`、`listSnapshots`、`verifySnapshot`、`planRestore`、`executeRestore`、`executeRestoreWithDigest`、`executeOfflineRestore`、`pruneSnapshots`、`scanOwnedSnapshots`、`inspectSnapshotDirectory`、`isOwnedSnapshotDirectory`、`assertSafeBackupDestination`、`isUnsafeBackupDestination`、`canonicalizeBackupPath`、`probeHomeUsage`，以及带稳定错误码的 `HomeBackupError` 类。底层原子仍可单独调用：`runBackup`、`snapshot`、`backupNow` 创建一份快照；`pruneSnapshots` 单独执行保留清理；`listSnapshots` 与 `verifySnapshot` 只读；`planRestore` 只读；`executeRestore` 执行返回的计划；`executeRestoreWithDigest` 与 `executeOfflineRestore` 从请求重新计算计划，只有摘要匹配时才执行。共享归属类型以及 manifest、完整性与计划类型也从同一包根导出；目标安全与快照归属原子位于 [`@deepseek-ai/dsh-bundled-plugins`](../../util/bundled-plugins/README.zh.md)，并在这里重导出，使原生宿主清理与保留策略不会漂移。
+每个操作也都是稳定的 `@deepseek-ai/dsh-home-backup/operations` 子路径导出，其他壳无需工具注册表即可调用：`snapshot`、`backupNow`、`runBackup`、`listSnapshots`、`verifySnapshot`、`planRestore`、`executeRestore`、`executeRestoreWithDigest`、`executeOfflineRestore`、`pruneSnapshots`、`scanOwnedSnapshots`、`inspectSnapshotDirectory`、`isOwnedSnapshotDirectory`、`assertSafeBackupDestination`、`isUnsafeBackupDestination`、`canonicalizeBackupPath`、`probeHomeUsage`，以及带稳定错误码的 `HomeBackupError` 类。底层原子仍可单独调用：`runBackup`、`snapshot`、`backupNow` 创建一份快照；`pruneSnapshots` 单独执行保留清理；`listSnapshots` 与 `verifySnapshot` 只读；`planRestore` 只读；`executeRestore` 执行返回的计划；`executeRestoreWithDigest` 与 `executeOfflineRestore` 从请求重新计算计划，只有摘要匹配时才执行。共享归属类型以及 manifest、完整性与计划类型也从同一包根导出；目标安全与快照归属原子位于 [`@deepseek-ai/dsh-bundled-plugins`](../../util/bundled-plugins/README.zh.md)，并在这里重导出，使原生宿主清理与保留策略不会漂移。
 
 <a id="restoring"></a>
 ### 恢复计划与执行
@@ -67,7 +67,7 @@ kind: "package-reference"
 
 ```js
 // Run with plain Node after stopping every dsh process that uses `home`.
-import { planRestore, executeOfflineRestore } from './packages/uitstalie/home-backup/lib/index.js'
+import { planRestore, executeOfflineRestore } from './packages/uitstalie/home-backup/lib/types/operations.js'
 const request = { home, destination, snapshot, paths: ['sessions', 'storages'], profileConfig: true, credentials: false }
 const plan = await planRestore(request)
 if (plan.conflicts.length > 0) throw new Error('resolve restore conflicts before executing')
@@ -75,7 +75,7 @@ const result = await executeOfflineRestore(request, plan.planDigest)
 console.log(JSON.stringify(result))
 ```
 
-这两个函数都是包根导出；离线入口是一个库原子，没有新增可执行文件或包 bin，因为受支持的 Node 应用只通过 `dsh` profile 启动。`credentials: true` 仅在快照包含凭据文件时恢复，且凭据内容只写入目标文件；计划、结果、错误与日志从不包含凭据文本，但 manifest 会记录其大小与哈希。
+这两个函数从 `operations` 子路径导出；离线入口是一个库原子，没有新增可执行文件或包 bin，因为受支持的 Node 应用只通过 `dsh` profile 启动。`credentials: true` 仅在快照包含凭据文件时恢复，且凭据内容只写入目标文件；计划、结果、错误与日志从不包含凭据文本，但 manifest 会记录其大小与哈希。
 
 -----
 

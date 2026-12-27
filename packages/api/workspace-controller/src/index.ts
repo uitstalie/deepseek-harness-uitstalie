@@ -3,6 +3,7 @@
 import { Context } from '@deepseek-ai/cordis'
 import z from '@deepseek-ai/schemastery'
 import type {} from '@deepseek-ai/dsh-feature'
+import { FEATURE_SERVICE } from '@deepseek-ai/dsh-feature/constant'
 import { Remote, TypertRemoteService } from '@deepseek-ai/dsh-typert-protocol'
 import type {} from '@deepseek-ai/dsh-api-remote-access'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
@@ -116,7 +117,7 @@ export class WorkspaceController extends TypertRemoteService {
         this.config.documentsDirectory, AbortSignal.any([signal, timeout]),
       )
     })
-    const roleEnabled = this.ctx.get('feature')?.isEnabled('workspaceRole') === true
+    const roleEnabled = this.ctx.get(FEATURE_SERVICE)?.isEnabled('workspaceRole') === true
     return workspace === undefined ? undefined : {
       workspace: workspaceView(workspace, this.ctx.workspaceRegistry.environments, roleEnabled),
     }

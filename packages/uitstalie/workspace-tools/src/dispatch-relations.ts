@@ -15,10 +15,10 @@
  */
 
 import type { Context } from '@deepseek-ai/cordis'
+import { WORKSPACE_DISPATCH_RELATIONS_SERVICE } from '@deepseek-ai/dsh-feature/constant'
 import { dispatchPath, recordsRoot } from './store.ts'
 
-/** Service key the dispatch-relation provider publishes. */
-export const DISPATCH_RELATIONS_SERVICE = 'workspaceDispatchRelations'
+export { WORKSPACE_DISPATCH_RELATIONS_SERVICE } from '@deepseek-ai/dsh-feature/constant'
 
 /** What a reader may ask about recorded dispatch relations. */
 export interface DispatchRelationsService {
@@ -79,7 +79,7 @@ export async function findDispatchRelation(
  * @param ctx - context carrying the `.dsh` store.
  */
 export function provideDispatchRelations(ctx: Context): void {
-  ctx.provide(DISPATCH_RELATIONS_SERVICE, {
+  ctx.provide(WORKSPACE_DISPATCH_RELATIONS_SERVICE, {
     sentBy: (sourceSessionId: string, targetSessionId: string, signal?: AbortSignal) =>
       findDispatchRelation(ctx, sourceSessionId, targetSessionId, signal),
   } satisfies DispatchRelationsService)

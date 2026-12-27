@@ -25040,6 +25040,9 @@ importers:
       '@deepseek-ai/dsh-error':
         specifier: workspace:*
         version: link:../../util/error
+      '@deepseek-ai/dsh-feature':
+        specifier: workspace:*
+        version: link:../../core/feature
       '@deepseek-ai/dsh-home-paths':
         specifier: workspace:*
         version: link:../../util/home-paths
@@ -25431,6 +25434,9 @@ importers:
       '@deepseek-ai/dsh-error':
         specifier: workspace:*
         version: link:../../util/error
+      '@deepseek-ai/dsh-feature':
+        specifier: workspace:*
+        version: link:../../core/feature
       '@deepseek-ai/dsh-fs':
         specifier: workspace:*
         version: link:../../fs/fs
@@ -25474,6 +25480,9 @@ importers:
 
   packages/uitstalie/system-environment:
     dependencies:
+      '@deepseek-ai/dsh-feature':
+        specifier: workspace:*
+        version: link:../../core/feature
       '@deepseek-ai/dsh-home-paths':
         specifier: workspace:*
         version: link:../../util/home-paths

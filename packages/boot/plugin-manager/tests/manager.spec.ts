@@ -472,9 +472,10 @@ it.each(['github:acme/connected', 'https://github.com/acme/connected.git', 'git+
   'installs %s through real Git and pnpm with private repository SSH fallback', { timeout: 60_000 }, async (spec) => {
     const pnpm = fileURLToPath(new URL('../../../../apps/desktop/node_modules/pnpm/bin/pnpm.mjs', import.meta.url))
     const env = { GIT_CONFIG_GLOBAL: '', GIT_CONFIG_NOSYSTEM: '1' }
-    const { manager, dir, connection } = await fixture('startup', false, undefined, {}, {
+    const packageManager = {
       command: process.execPath, args: ['--expose-internals', pnpm], env,
-    }, localBundleDependencies)
+    }
+    const { manager, dir, connection } = await fixture('startup', false, undefined, {}, packageManager, localBundleDependencies)
     connection.mockRestore()
     const repository = join(dir, 'repository')
     mkdirSync(repository)
@@ -510,6 +511,12 @@ it.each(['github:acme/connected', 'https://github.com/acme/connected.git', 'git+
     const address = proxy.address()
     if (address === null || typeof address === 'string') throw new Error('proxy did not bind a TCP port')
     const proxyUrl = `http://127.0.0.1:${String(address.port)}`
+    // The host's own proxy variables must not reach pnpm: they would override
+    // this fixture's local proxy and make the install depend on outside network.
+    Object.assign(env, {
+      HTTP_PROXY: proxyUrl, HTTPS_PROXY: proxyUrl, http_proxy: proxyUrl, https_proxy: proxyUrl,
+      ALL_PROXY: '', all_proxy: '',
+    })
     writeFileSync(env.GIT_CONFIG_GLOBAL, `[url "${pathToFileURL(repository).href}"]\n insteadOf = ssh://git@github.com/acme/connected.git\n insteadOf = git@github.com:acme/connected.git\n[url "${proxyUrl}/"]\n insteadOf = https://github.com/\n[http]\n proxy =\n`)
     // pnpm probes HTTPS with Node before falling back to SSH, even for an SSH spec.
     // Route that HTTP request to our proxy too; Git's URL rewrite alone cannot isolate it.

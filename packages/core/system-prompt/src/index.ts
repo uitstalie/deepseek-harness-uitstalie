@@ -9,6 +9,7 @@ import type { Volatile } from '@deepseek-ai/cordis'
 import z from '@deepseek-ai/schemastery'
 import type {} from '@deepseek-ai/dsh-feature'
 import {
+  FEATURE_SERVICE,
   BRANCH_SECTION_ORDERS,
   HARD_BOUNDARY_SECTION,
   SIGNAL_DISCIPLINE_SECTION,
@@ -566,7 +567,7 @@ export class SystemPrompt extends Service {
    * @returns the text with both delimiters escaped.
    */
   neutralizeSystemReminder(text: string): string {
-    if (this.ctx.get('feature')?.isEnabled('systemReminderFence') !== true) return text
+    if (this.ctx.get(FEATURE_SERVICE)?.isEnabled('systemReminderFence') !== true) return text
     return neutralizeSystemReminder(text)
   }
 

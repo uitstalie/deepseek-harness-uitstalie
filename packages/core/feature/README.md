@@ -36,7 +36,7 @@ if (ctx.feature.isEnabled('softToolPolicy')) {
 
 Consumers that must skip registration entirely return from `apply` when the feature is disabled; call sites inside a tool gate per call. The build-time layer is `FEATURES[name].built`: a build without the feature ships no code for it, so `isEnabled()` is `false` regardless of settings.
 
-Native packages import the shared branch constants from `@deepseek-ai/dsh-feature/constant`: prompt section orders, section names, the default subject, the always-visible tool baseline, optional bundle rows, the default presets and unload defaults, the Workspace and Agent role literals, and the decision-ledger service name. That module is pure TypeScript with no Node or Cordis runtime import, so build-time and client consumers can share the same definitions.
+Native packages import the shared branch constants from `@deepseek-ai/dsh-feature/constant`: prompt section orders, section names, the default subject, the always-visible tool baseline, optional bundle rows, the default presets and unload defaults, the Workspace and Agent role literals, and the branch service names (the feature switch, baseline agent-instruction API, `.dsh` store, system environment, decision ledger, and dispatch relations). That module is pure TypeScript with no Node or Cordis runtime import, so build-time and client consumers can share the same definitions.
 
 ## Known Limitations and Deferred Work
 

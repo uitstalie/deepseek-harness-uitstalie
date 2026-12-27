@@ -149,7 +149,11 @@ export function skillFrontmatterName(content: string): string {
   return line.trim().replace(/^['"]|['"]$/gu, '')
 }
 
-/** The name a skill path requires, from either skill shape. */
+/**
+ * The name a skill path requires, from either skill shape.
+ * @param displayPath - the `.dsh`-relative skill path.
+ * @returns the required skill name, or `undefined` for a path outside either skill shape.
+ */
 export function pathSkillName(displayPath: string): string | undefined {
   const flat = /^skills\/([^/]+)\.md$/u.exec(displayPath)
   if (flat !== null) return flat[1]

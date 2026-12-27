@@ -79,7 +79,7 @@ export function domainRegistry(domain: Domain<typeof workspaceDomainSpec>): Lega
   for (const [id, record] of domain.table('workspaces').entries()) {
     if ('path' in record) {
       workspaces.set(String(id), {
-        path: record.path, title: record.title, sessionIds: record.sessionIds,
+        path: record.path, title: record.title, role: record.role, sessionIds: record.sessionIds,
         createdAt: record.createdAt, updatedAt: record.updatedAt,
       })
       continue

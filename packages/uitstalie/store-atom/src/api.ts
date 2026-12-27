@@ -15,6 +15,7 @@
 
 import type { Context } from '@deepseek-ai/cordis'
 import z from '@deepseek-ai/schemastery'
+import { DSH_STORE_SERVICE } from '@deepseek-ai/dsh-feature/constant'
 import { createDshStore } from './service.ts'
 import { assertReservedStoreTarget, installFsWriteBoundary, reservedStoreWriteDenial } from './boundary.ts'
 
@@ -115,9 +116,9 @@ export function apply(ctx: Context, config: Config): void {
     const remove = fs.remove.bind(fs)
     const restoreBoundary = installFsWriteBoundary(fs)
     ctx.effect(() => restoreBoundary)
-    ctx.provide('dshStore', createDshStore(ctx, ensureRoot, { writeText, deleteFile, remove }))
+    ctx.provide(DSH_STORE_SERVICE, createDshStore(ctx, ensureRoot, { writeText, deleteFile, remove }))
   } else {
-    ctx.provide('dshStore', createDshStore(ctx, ensureRoot))
+    ctx.provide(DSH_STORE_SERVICE, createDshStore(ctx, ensureRoot))
   }
   ctx.inject(['tools'], (scope) => {
     scope.effect(() => scope.tools.guard((exec) => {

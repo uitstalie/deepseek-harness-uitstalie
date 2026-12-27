@@ -44,7 +44,10 @@ test('lists retained rules and reads one rule of a known workspace', async () =>
     await writeFile(join(project, '.dsh', 'rules', 'api.md'), 'Rule text.\n')
     await ctx.plugin(LocalFileSystem, { cwd: project })
     await ctx.plugin(StoreAtom, {})
-    ctx.provide('workspaceRegistry', { get: () => ({ path: project }) } as never)
+    ctx.provide('workspaceRegistry', {
+      get: () => ({ path: project, defaultEnvironmentId: project }),
+      environments: { mainDirectory: () => project },
+    } as never)
     await ctx.plugin(StoreRulesRemote)
     const remote = ctx.get('dshStoreRules') as StoreRulesRemote
     const signal = new AbortController().signal

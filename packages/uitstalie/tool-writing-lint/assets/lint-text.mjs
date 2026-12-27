@@ -442,7 +442,10 @@ function main() {
     console.log(`  色板: ${rules.spec.palette.length} 阶  ${rules.spec.palette.join(' ')}`);
     console.log(`  作用域: ${Object.keys(rules.scopes).join(' ') || '(无)'}  scope_groups: ${Object.keys(rules.scope_groups).join(' ')}`);
     console.log(`  prompt_only: ${(rules.prompt_only || []).length} 条  calibration: ${Object.keys(rules.calibration || {}).length} 条`);
-    process.exit(0);
+    // Set the exit code instead of exiting now, so a long report is flushed
+    // completely when stdout is a pipe.
+    process.exitCode = 0;
+    return;
   }
   if (!files.length) { console.error('用法: node lint-text.mjs <file...> [--rules rules.yaml] [--json] [--check-rules]'); process.exit(2); }
 
@@ -518,7 +521,9 @@ function main() {
     }
     console.log(`\n合计 error=${totalErr}，${totalErr ? '不通过' : '通过'}`);
   }
-  process.exit(totalErr ? 1 : 0);
+  // Let the event loop flush stdout; an immediate exit truncates large reports
+  // on a pipe and makes the JSON incomplete.
+  process.exitCode = totalErr ? 1 : 0;
 }
 
 main();

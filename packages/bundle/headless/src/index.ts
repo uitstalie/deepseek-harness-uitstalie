@@ -36,6 +36,7 @@ import type {} from '@deepseek-ai/dsh-subagent'
 import type {} from '@deepseek-ai/dsh-permission-presets'
 import type {} from '@deepseek-ai/dsh-sandbox-policy'
 import type {} from '@deepseek-ai/dsh-feature'
+import { FEATURE_SERVICE } from '@deepseek-ai/dsh-feature/constant'
 // uitstalie-deepseek-flash, 2026/11/06, DH-905, optional soft-policy peer
 import type {} from '@deepseek-ai/dsh-tool-policy'
 import type {} from './startup.ts'
@@ -320,7 +321,7 @@ async function run(ctx: Context, config: Config, io: HeadlessIo): Promise<void> 
   // BEGIN uitstalie-deepseek-flash, 2026/11/06, DH-905, apply the mounted policy seam
   const startupPolicy = startup?.policy ?? config.policy
   const startupPermissionMode = startup?.permissionMode ?? config.permissionMode
-  const headlessPolicy = ctx.get('feature')?.isEnabled('headlessPolicy') === true
+  const headlessPolicy = ctx.get(FEATURE_SERVICE)?.isEnabled('headlessPolicy') === true
   if (headlessPolicy && startupPermissionMode !== undefined) {
     throw new Error('headless --permission-mode requires feature.headlessPolicy disabled')
   }

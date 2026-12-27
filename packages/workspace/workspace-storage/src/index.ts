@@ -14,27 +14,6 @@ import { resolveWorkspaceStorageMode } from './workspace-storage-dual.ts'
 import { mountWorkspaceStorageMirror } from './workspace-storage-mirror.ts'
 import { mountWorkspaceStorageRoute } from './workspace-storage-route.ts'
 
-export * from './workspace-storage.ts'
-export {
-  DUAL_WRITE_UNIT,
-  WINDOW_DAYS,
-  WORKSPACE_STORAGE_MODES,
-  WORKSPACE_STORAGE_MODE_ENV,
-  adoptWorkspaceStorageIndexes,
-  projectIndexes,
-  readDualWriteCounters,
-  readIndexes,
-  readLegacyUnit,
-  readRequiredLegacyUnit,
-  readWorkspaceIndexes,
-  recordRollbackDrill,
-  resolveWorkspaceStorageMode,
-  storageUnitLocation,
-  updateDualWriteCounters,
-  verifyWorkspaceStorage,
-  windowMaturity,
-  writeWorkspaceIndexes,
-} from './workspace-storage-dual.ts'
 export type {
   Clock,
   DrillRecord,
@@ -53,18 +32,7 @@ export type {
   WorkspaceStorageMode,
   WorkspaceStorageVerifyResult,
 } from './workspace-storage-dual.ts'
-export {
-  WORKSPACE_STORAGE_ROUTE_BACKEND,
-  WorkspaceStorageRouteBackend,
-  mountWorkspaceStorageRoute,
-  seedUnifiedUnit,
-} from './workspace-storage-route.ts'
 export type { WorkspaceStorageRouteOptions } from './workspace-storage-route.ts'
-export {
-  createWorkspaceStorageMirror,
-  domainRegistry,
-  mountWorkspaceStorageMirror,
-} from './workspace-storage-mirror.ts'
 export type { WorkspaceStorageMirrorOptions } from './workspace-storage-mirror.ts'
 export { WorkspaceStorageError } from './error.ts'
 export type { WorkspaceStorageCode } from './error.ts'

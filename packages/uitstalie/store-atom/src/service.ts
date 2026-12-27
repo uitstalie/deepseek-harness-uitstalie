@@ -18,6 +18,7 @@ import type { Session } from '@deepseek-ai/dsh-session'
 import { canonicalPath } from '@deepseek-ai/dsh-sandbox'
 import type { SandboxExecutionPolicy } from '@deepseek-ai/dsh-sandbox'
 import type {} from '@deepseek-ai/dsh-system-environment'
+import { SYSTEM_ENVIRONMENT_SERVICE } from '@deepseek-ai/dsh-feature/constant'
 import { FsError, FsVersion } from '@deepseek-ai/dsh-fs'
 import type { FileSystem, FsTarget } from '@deepseek-ai/dsh-fs'
 import { resolveDshHome } from '@deepseek-ai/dsh-home-paths'
@@ -467,7 +468,7 @@ export function createDshStore(ctx: Context, ensureRoot: boolean, mutations?: St
   // The environment atom may mount after this row in a composition (the branch layer lists
   // `store-atom` first), so the service is resolved per call rather than captured at load. An
   // independently composed atom without that row keeps the host-native behavior below.
-  const environment = () => ctx.get('systemEnvironment')
+  const environment = () => ctx.get(SYSTEM_ENVIRONMENT_SERVICE)
   const under = (parent: string, child: string): boolean =>
     environment()?.isUnder(parent, child) ?? isPathInside(parent, child)
 

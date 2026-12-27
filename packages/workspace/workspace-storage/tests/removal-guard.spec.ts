@@ -5,8 +5,9 @@ import { Context } from '@deepseek-ai/cordis'
 import FeatureService from '@deepseek-ai/dsh-feature'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
-  WORKSPACE_STORAGE_ROUTE_BACKEND, apply, inject, name,
+  apply, inject, name,
 } from '../src/index.ts'
+import { WORKSPACE_STORAGE_ROUTE_BACKEND } from '../src/workspace-storage-route.ts'
 import { workspaceRemovalBlockers } from '../src/removal-guard.ts'
 import Storage, { storageBackendServiceKey } from '@deepseek-ai/dsh-storage'
 import { JsonStorageBackend } from '@deepseek-ai/dsh-storage-json'

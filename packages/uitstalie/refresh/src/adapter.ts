@@ -9,10 +9,12 @@ import type { Context } from '@deepseek-ai/cordis'
 import type { Session } from '@deepseek-ai/dsh-session'
 import { FsError } from '@deepseek-ai/dsh-fs'
 import {
-  RULES_NAMESPACE_PATTERN,
-  SKILLS_NAMESPACE_PATTERN,
   resolveSessionStorePolicy,
 } from '@deepseek-ai/dsh-store-atom'
+import {
+  RULES_NAMESPACE_PATTERN,
+  SKILLS_NAMESPACE_PATTERN,
+} from '@deepseek-ai/dsh-store-atom/namespaces'
 import type {} from '@deepseek-ai/dsh-workspace-tools'
 import {
   RefreshError,

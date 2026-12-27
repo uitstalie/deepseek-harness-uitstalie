@@ -19,6 +19,7 @@ import { homedir } from 'node:os'
 import { posix, win32 } from 'node:path'
 import type { Context } from '@deepseek-ai/cordis'
 import { resolveDshHome } from '@deepseek-ai/dsh-home-paths'
+import { SYSTEM_ENVIRONMENT_SERVICE } from '@deepseek-ai/dsh-feature/constant'
 import z from '@deepseek-ai/schemastery'
 
 export const name = 'system-environment'
@@ -174,5 +175,5 @@ declare module '@deepseek-ai/cordis' {
  * @param config - platform and environment overrides.
  */
 export function apply(ctx: Context, config: Config): void {
-  ctx.provide('systemEnvironment', createSystemEnvironment(config))
+  ctx.provide(SYSTEM_ENVIRONMENT_SERVICE, createSystemEnvironment(config))
 }

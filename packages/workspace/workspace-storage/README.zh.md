@@ -9,7 +9,7 @@ kind: "package-reference"
 
 ## 概述
 
-`@deepseek-ai/dsh-workspace-storage` 是拥有工作区存储路由、双写镜像与活动工作移除保护的内置组件。`dsh-base` 以 `workspace-storage` 行挂载它；它只注入 `storage`，不导入可移除的 workspace bundle。外部 `workspace-tools` 包消费它导出的存储辅助与迁移函数，既有工作区数据路径、会话归属与存储访问语义保持不变。
+`@deepseek-ai/dsh-workspace-storage` 是拥有工作区存储路由、双写镜像与活动工作移除保护的内置组件。`dsh-base` 以 `workspace-storage` 行挂载它；它只注入 `storage`，不导入可移除的 workspace bundle。外部 `workspace-tools` 包从 `@deepseek-ai/dsh-workspace-storage/api` 子路径消费其存储辅助与迁移函数；Loader 入口只导出插件，既有工作区数据路径、会话归属与存储访问语义保持不变。
 
 ## 目录
 
@@ -36,7 +36,7 @@ kind: "package-reference"
 <a id="storage-and-removal-guard"></a>
 ## 存储与移除保护
 
-路由保持现有路径：`legacy` 与 `dual` 转发到 `storages/workspace.json`；`unified` 服务 `storages-v3/workspace.json`，目标缺失时从 v2 单元播种一次，且不覆盖已经存在的统一文档。v2 单元仍作为可读回滚副本。镜像投影与 v2 单元不一致时以 `WORKSPACE_STORAGE_DIVERGED` 拒绝写入。迁移辅助提供 dry-run 计划、逐文件复制记录、摘要校验、回滚演练与状态检查，均沿用同一布局。
+路由保持现有路径：`legacy` 与 `dual` 转发到 `storages/workspace.json`；`unified` 服务 `storages-v3/workspace.json`，目标缺失时从旧位置播种一次，且不覆盖已经存在的统一文档。旧位置的单元仍作为可读回滚副本。读取同时接受冻结的 v2 单元与当前 v3 单元，并通过工作区的默认环境解析 v3 工作区目录。镜像投影与当前单元不一致时以 `WORKSPACE_STORAGE_DIVERGED` 拒绝写入。迁移辅助提供 dry-run 计划、逐文件复制记录、摘要校验、回滚演练与状态检查，均沿用同一布局。
 
 存在插件管理器时，该组件为 `@deepseek-ai/dsh-uitstalie-workspace` 注册移除保护。已注册工作区中有会话处于运行状态，或当前记录根下存在状态为 `pending`、`in_progress`、`waiting_review`、`blocked` 的派发任务时，保护会阻止移除。终态任务（`done`、`cancelled`）不阻止。不可读或无法识别状态的任务记录会报告为阻止项，而不是当作非活动；保护从不删除数据。因为存储组件属于已安装的 DSH 代码，即使可移除的 workspace bundle 被关闭或移除，该保护仍然有效。
 
@@ -53,7 +53,7 @@ kind: "package-reference"
 
 <a id="known-limitations-and-deferred-work"></a>
 
-- **只播种整单元文档**：统一路由只播种 v2 整单元文档；逐记录单元以 `WORKSPACE_STORAGE_ROUTE_UNSUPPORTED` 被拒绝。
+- **只播种整单元文档**：统一路由只播种整单元工作区文档；逐记录单元以 `WORKSPACE_STORAGE_ROUTE_UNSUPPORTED` 被拒绝。
 - **活动任务扫描为本地同步检查**：移除保护从当前记录根读取持久任务记录，并从同一进程的活动注册表读取运行中会话；它不探测其他机器或进程。
 - **共享数据从不作为清理项**：移除外部 workspace 插件会保留这些记录、会话、存储、项目文档与工作区 `.dsh` 文件；只有 profile 自有 tarball 副本和指向该 bundle 自有行的 profile 覆盖属于可选清理项。
 

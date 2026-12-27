@@ -134,5 +134,5 @@ export class WorkspaceTaskError extends HarnessError {
   }
 }
 
-export { WorkspaceStorageError } from '@deepseek-ai/dsh-workspace-storage'
-export type { WorkspaceStorageCode } from '@deepseek-ai/dsh-workspace-storage'
+export { WorkspaceStorageError } from '@deepseek-ai/dsh-workspace-storage/api'
+export type { WorkspaceStorageCode } from '@deepseek-ai/dsh-workspace-storage/api'

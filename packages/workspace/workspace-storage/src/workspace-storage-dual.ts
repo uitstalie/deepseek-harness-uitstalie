@@ -614,10 +614,11 @@ export async function readIndexes(home: string): Promise<WorkspaceIndexes | unde
 }
 
 /**
- * Read the v2 unit.
+ * Read the workspace unit the mode serves.
  * @param home - harness home.
+ * @param mode - active storage mode, naming the document to read.
  * @returns the parsed unit, or `undefined` when the medium holds none yet.
- * @throws WorkspaceStorageError when the unit exists but is not a v2 unit.
+ * @throws WorkspaceStorageError when the unit exists but is not a workspace unit.
  */
 export async function readLegacyUnit(
   home: string,
@@ -679,13 +680,14 @@ export interface WorkspaceStorageAdoption {
 }
 
 /**
- * Adopt the v2 unit as the index baseline.
+ * Adopt the workspace unit as the index baseline.
  *
  * A home that changed while the mirror was off carries an index that no longer
  * matches its unit; the mirror adopts on mount so its first self-check starts
  * from agreement instead of from a difference the person cannot act on. A home
  * with no v2 unit is left alone: its first write creates both.
  * @param home - harness home.
+ * @param mode - active storage mode, naming the document to read.
  * @returns whether an index was written and how many workspaces it holds.
  */
 export async function adoptWorkspaceStorageIndexes(

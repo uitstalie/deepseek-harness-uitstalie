@@ -11,6 +11,7 @@
 
 import type { Context } from '@deepseek-ai/cordis'
 import type { Session } from '@deepseek-ai/dsh-session'
+import { DSH_STORE_SERVICE } from '@deepseek-ai/dsh-feature/constant'
 
 /** Document names under `.dsh/projects/` this source reads. */
 const RECORD_DOCUMENTS = ['terms', 'decisions', 'state', 'outputs'] as const
@@ -31,7 +32,7 @@ interface RecordStore {
 
 /** Narrow the optional `.dsh` store without importing the private store atom. */
 function recordStoreOf(ctx: Context): RecordStore | undefined {
-  const value = ctx.get('dshStore') as RecordStore | undefined
+  const value = ctx.get(DSH_STORE_SERVICE) as RecordStore | undefined
   if (value === undefined || typeof value.projectRootFor !== 'function' || typeof value.queryAt !== 'function') {
     return undefined
   }

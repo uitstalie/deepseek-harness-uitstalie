@@ -10,6 +10,7 @@ import { brandString } from '@deepseek-ai/dsh-brand'
 import { mkdir, stat } from 'node:fs/promises'
 import { Context, Service } from '@deepseek-ai/cordis'
 import type {} from '@deepseek-ai/dsh-feature'
+import { FEATURE_SERVICE } from '@deepseek-ai/dsh-feature/constant'
 import z from '@deepseek-ai/schemastery'
 import pLimit, { type LimitFunction } from 'p-limit'
 import type { SessionHeader, SessionId } from '@deepseek-ai/dsh-session'
@@ -394,7 +395,7 @@ export class WorkspaceRegistry extends Service {
 
   /** Whether the durable Workspace role takes part in reads and writes. */
   private roleEnabled(): boolean {
-    return this.ctx.get('feature')?.isEnabled('workspaceRole') === true
+    return this.ctx.get(FEATURE_SERVICE)?.isEnabled('workspaceRole') === true
   }
 
   /**

@@ -19,8 +19,9 @@
 
 import { createHash } from 'node:crypto'
 import type {} from '@deepseek-ai/dsh-working-directory'
-// Type-only: pulls in the `ctx.feature` declaration so `ctx.get('feature')` is typed.
+// Type-only: pulls in the `ctx.feature` declaration so `ctx.get(FEATURE_SERVICE)` is typed.
 import type {} from '@deepseek-ai/dsh-feature'
+import { FEATURE_SERVICE } from '@deepseek-ai/dsh-feature/constant'
 import type { Context } from '@deepseek-ai/cordis'
 import type { Agent, PreStepDecision } from '@deepseek-ai/dsh-agent'
 import { createUserMessage } from '@deepseek-ai/dsh-llm'
@@ -69,7 +70,7 @@ function isBaselineMessage(message: UserMessage): boolean {
  */
 export function apply(ctx: Context, config: Config): void {
   // BEGIN uitstalie-deepseek-flash, 2026/12/08, feature gate: the plus loader is branch code
-  if (ctx.get('feature')?.isEnabled('agentInstructions') !== true) return
+  if (ctx.get(FEATURE_SERVICE)?.isEnabled('agentInstructions') !== true) return
   // END uitstalie-deepseek-flash
   const rules: ResolvedRulesConfig = resolveRulesConfig(config.rules)
   const nativeLoader = ctx.agentInstructionsApi

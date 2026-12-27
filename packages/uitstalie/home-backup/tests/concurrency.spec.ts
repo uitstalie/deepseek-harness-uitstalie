@@ -3,7 +3,8 @@ import { Context } from '@deepseek-ai/cordis'
 import { readFile, readdir, symlink, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import * as HomeBackup from '../src/api.ts'
-import { backupNow, runBackup, snapshot, snapshotName, verifySnapshot } from '../src/index.ts'
+import { backupNow, runBackup, snapshot, snapshotName } from '../src/backup.ts'
+import { verifySnapshot } from '../src/verify.ts'
 import { AT, TempRoots, makeFixture, makeRequest } from './fixture.ts'
 
 const roots = new TempRoots()

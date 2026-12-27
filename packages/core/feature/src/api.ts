@@ -14,6 +14,7 @@
 
 import { Context, Service } from '@deepseek-ai/cordis'
 import z from '@deepseek-ai/schemastery'
+import { FEATURE_SERVICE } from './constant.ts'
 import { FEATURES, FEATURE_NAMES, resolveEnabled, type FeatureName } from './feature.ts'
 
 /** Runtime-layer values of every feature; the schema supplies the defaults. */
@@ -99,7 +100,7 @@ export class FeatureService extends Service {
   private readonly handles: Readonly<Record<FeatureName, FeatureHandle>>
 
   constructor(ctx: Context, config: Config) {
-    super(ctx, 'feature')
+    super(ctx, FEATURE_SERVICE)
     this.values = Object.freeze(Object.fromEntries(
       FEATURE_NAMES.map(name => [name, config[name] ?? FEATURES[name].runtimeDefault]),
     ) as Record<FeatureName, boolean>)

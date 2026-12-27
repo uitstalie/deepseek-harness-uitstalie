@@ -4,7 +4,8 @@ import type { ToolDefinition } from '@deepseek-ai/dsh-tools'
 import { readFile, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import * as HomeBackup from '../src/api.ts'
-import { HOME_BACKUP_TOOL_NAME, executeOfflineRestore } from '../src/index.ts'
+import { executeOfflineRestore } from '../src/restore.ts'
+import { HOME_BACKUP_TOOL_NAME } from '../src/tools.ts'
 import { TempRoots, makeFixture } from './fixture.ts'
 
 const roots = new TempRoots()

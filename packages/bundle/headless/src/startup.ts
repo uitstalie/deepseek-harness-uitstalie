@@ -10,6 +10,7 @@ import { Command, CommanderError, Option } from 'commander'
 import { isAbsolute } from 'node:path'
 import type { Context } from '@deepseek-ai/cordis'
 import type {} from '@deepseek-ai/dsh-feature'
+import { FEATURE_SERVICE } from '@deepseek-ai/dsh-feature/constant'
 import { parseCmdline } from '@deepseek-ai/dsh-cmdline'
 import { APPROVAL_POLICIES, type ApprovalPolicy } from '@deepseek-ai/dsh-user-approval'
 import { boundJsonLine } from './json-stream.ts'
@@ -113,7 +114,7 @@ function jsonRequested(argv: readonly string[], headlessPolicy: boolean): boolea
  * @param ctx - plugin context carrying the command line.
  */
 export function apply(ctx: Context): void {
-  const headlessPolicy = ctx.get('feature')?.isEnabled('headlessPolicy') === true
+  const headlessPolicy = ctx.get(FEATURE_SERVICE)?.isEnabled('headlessPolicy') === true
   const program = headlessCommand(headlessPolicy)
   // The raw snapshot decides the JSON contract: Commander rejects a grammar
   // error (an unknown option, a missing option value) before the action runs,

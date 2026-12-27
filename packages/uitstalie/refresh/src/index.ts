@@ -39,8 +39,6 @@ export const Config: z<Config> = z.object({
   candidateTtlMs: z.number().step(1).min(1).default(DEFAULT_REFRESH_CANDIDATE_TTL_MS),
 })
 
-export { TERM_REF_PREFIX, createWorkspaceRefreshAdapter, termRef } from './adapter.ts'
-
 /**
  * Register the `refresh` agent tool and its candidate store lifecycle.
  * @param ctx - plugin context carrying the organizer and tool registry.

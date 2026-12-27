@@ -17,8 +17,9 @@
 import type { Context } from '@deepseek-ai/cordis'
 import type { FsTarget } from '@deepseek-ai/dsh-fs'
 import type { ToolExecution } from '@deepseek-ai/dsh-tools'
-// Type-only: pulls in the `ctx.feature` declaration so `ctx.get('feature')` is typed.
+// Type-only: pulls in the `ctx.feature` declaration so `ctx.get(FEATURE_SERVICE)` is typed.
 import type {} from '@deepseek-ai/dsh-feature'
+import { FEATURE_SERVICE } from '@deepseek-ai/dsh-feature/constant'
 
 /** The file access operation a soft policy may deny. */
 type FileAccessOperation = 'read' | 'write' | 'list'
@@ -53,7 +54,7 @@ export function assertFilePolicy(
   target: FsTarget,
 ): void {
   // BEGIN uitstalie-deepseek-flash, 2026/12/08, feature gate: the bridge is branch code
-  if (ctx.get('feature')?.isEnabled('softToolPolicy') !== true) return
+  if (ctx.get(FEATURE_SERVICE)?.isEnabled('softToolPolicy') !== true) return
   // END uitstalie-deepseek-flash
   // The optional provider is looked up by name; compositions without one read it as absent.
   const policy = ctx.get('toolPolicy') as FileAccessPolicy | undefined

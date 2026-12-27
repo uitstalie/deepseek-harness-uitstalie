@@ -1,9 +1,10 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { mkdir, readdir, readFile, stat, symlink } from 'node:fs/promises'
 import { join, sep } from 'node:path'
-import {
-  backupNow, isUnsafeBackupDestination, listSnapshots, planRestore, pruneSnapshots, runBackup, snapshot, verifySnapshot,
-} from '../src/index.ts'
+import { backupNow, pruneSnapshots, runBackup, snapshot } from '../src/backup.ts'
+import { isUnsafeBackupDestination } from '../src/destination.ts'
+import { planRestore } from '../src/restore.ts'
+import { listSnapshots, verifySnapshot } from '../src/verify.ts'
 import { AT, TempRoots, makeFixture, makeRequest, snapshotName, writeSnapshot } from './fixture.ts'
 
 const roots = new TempRoots()

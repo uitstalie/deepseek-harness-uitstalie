@@ -9,7 +9,8 @@ import { join } from 'node:path'
 import { Context } from '@deepseek-ai/cordis'
 import { mountWorkspaceTools, registerWorkspace } from './harness.ts'
 import type { TestWorkspace, WorkspaceToolsHarness } from './harness.ts'
-import { DISPATCH_RELATIONS_SERVICE, findDispatchRelation } from '../src/dispatch-relations.ts'
+import { WORKSPACE_DISPATCH_RELATIONS_SERVICE } from '@deepseek-ai/dsh-feature/constant'
+import { findDispatchRelation } from '../src/dispatch-relations.ts'
 import type { DispatchRelationsService } from '../src/dispatch-relations.ts'
 import { recordDispatchRelation } from '../src/store.ts'
 
@@ -61,7 +62,7 @@ test('the published service answers the same question', async () => {
     targetSessionId: 'dev-session',
     lastAction: 'start',
   })
-  const service = mounted.ctx.get(DISPATCH_RELATIONS_SERVICE) as DispatchRelationsService | undefined
+  const service = mounted.ctx.get(WORKSPACE_DISPATCH_RELATIONS_SERVICE) as DispatchRelationsService | undefined
   expect(service).toBeDefined()
   expect(await service?.sentBy('super-session', 'dev-session')).toBe(true)
   expect(await service?.sentBy('super-session', 'someone-else')).toBe(false)

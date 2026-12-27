@@ -11,7 +11,7 @@
  */
 import type { Context } from '@deepseek-ai/cordis'
 import type {} from '@deepseek-ai/dsh-feature'
-import { ALWAYS_VISIBLE, OPTIONAL_TOOL_BUNDLES } from '@deepseek-ai/dsh-feature/constant'
+import { FEATURE_SERVICE, ALWAYS_VISIBLE, OPTIONAL_TOOL_BUNDLES } from '@deepseek-ai/dsh-feature/constant'
 import { scopeOf } from '@deepseek-ai/dsh-scope'
 import { RUN_CODE_NAME } from '@deepseek-ai/dsh-tools'
 import type {} from '@deepseek-ai/dsh-tools'
@@ -85,7 +85,7 @@ export function presetToolFace(allow: readonly string[], alwaysVisible: readonly
  */
 export async function apply(ctx: Context, config: Config): Promise<void> {
   // BEGIN uitstalie-deepseek-flash, 2026/12/27, feature gate: the always-visible baseline is branch code
-  const featureEnabled = ctx.get('feature')?.isEnabled('alwaysVisibleTools') === true
+  const featureEnabled = ctx.get(FEATURE_SERVICE)?.isEnabled('alwaysVisibleTools') === true
   const allow = presetToolFace(config.allow, featureEnabled ? ALWAYS_VISIBLE : [])
   // END uitstalie-deepseek-flash
   const scope = scopeOf(ctx)

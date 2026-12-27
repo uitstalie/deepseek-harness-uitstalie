@@ -16,6 +16,7 @@ import type { Context } from '@deepseek-ai/cordis'
 import z from '@deepseek-ai/schemastery'
 import type {} from '@deepseek-ai/dsh-system-environment'
 import { resolveDshHome } from '@deepseek-ai/dsh-home-paths'
+import { SYSTEM_ENVIRONMENT_SERVICE } from '@deepseek-ai/dsh-feature/constant'
 import { readdir } from 'node:fs/promises'
 import { readLatestSnapshotInventory, runBackup, type BackupSelection } from './backup.ts'
 import { assertSafeBackupDestination } from './destination.ts'
@@ -107,7 +108,7 @@ function settingsOf(ctx: Context, config: Config): Settings {
   if (paths.length === 0) throw /* plain-error: legacy */ new Error('home-backup: paths must name at least one home entry')
   // The environment atom is the source of the home and the default backup destination when the
   // branch layer mounts it; the host-native fallback keeps a bare mount working.
-  const environment = ctx.get('systemEnvironment')
+  const environment = ctx.get(SYSTEM_ENVIRONMENT_SERVICE)
   const home = environment?.dshHome() ?? resolveDshHome()
   const destination = config.destination === undefined || config.destination === ''
     ? environment?.join(environment.homeDir(), 'dsh-backups') ?? defaultDestination()

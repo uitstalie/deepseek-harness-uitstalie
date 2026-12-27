@@ -3,6 +3,7 @@
 import type { Context } from '@deepseek-ai/cordis'
 import { brandString } from '@deepseek-ai/dsh-brand'
 import type {} from '@deepseek-ai/dsh-feature'
+import { FEATURE_SERVICE } from '@deepseek-ai/dsh-feature/constant'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import type { EnvironmentId, WorkspaceId } from '@deepseek-ai/dsh-workspace/types'
 import type { Workspace } from '@deepseek-ai/dsh-workspace'
@@ -52,7 +53,7 @@ export class WorkspaceCommands {
 
   /** Whether the durable Workspace role is projected to Remote consumers. */
   private roleEnabled(): boolean {
-    return this.ctx.get('feature')?.isEnabled('workspaceRole') === true
+    return this.ctx.get(FEATURE_SERVICE)?.isEnabled('workspaceRole') === true
   }
 
   /**

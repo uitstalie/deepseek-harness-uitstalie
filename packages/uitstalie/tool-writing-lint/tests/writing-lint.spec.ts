@@ -373,6 +373,15 @@ describe('writing_lint tool', () => {
       .rejects.toBeInstanceOf(ToolArgsError)
   })
 
+  it('returns the complete report when the checker output exceeds the pipe buffer', async () => {
+    const lines = Array.from({ length: 2_000 }, () => 'P1 阶段把 JBA 的结果 -> 输出。\\n').join('')
+    const report = await lintFiles({ files: [await file(lines, 'large.md')] })
+    expect(report.results).toHaveLength(1)
+    const result = report.results[0]!
+    expect(result.hits.length).toBeGreaterThan(5_000)
+    expect(result.counts.error + result.counts.warn + result.counts.info).toBe(result.hits.length)
+  })
+
   it('reads a rule set passed with --rules instead of linting its path', async () => {
     // Any file name works: the checker is given the path rather than relying on a
     // copy named rules.yaml beside it.

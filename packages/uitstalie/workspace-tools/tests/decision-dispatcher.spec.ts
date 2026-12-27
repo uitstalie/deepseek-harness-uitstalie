@@ -8,6 +8,7 @@
  * looks right in a returned value does not pass.
  */
 import { afterEach, beforeEach, expect, test } from 'vitest'
+import { WORKSPACE_DECISIONS_SERVICE } from '@deepseek-ai/dsh-feature/constant'
 import { mkdtemp, mkdir, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -241,7 +242,7 @@ test('a task created for a target Session records a row and cites it; a task wit
 })
 
 test('the seam answers which turns of a Session decided something', async () => {
-  const seam = mounted.ctx.get('workspaceDecisions') as DecisionsSeam | undefined
+  const seam = mounted.ctx.get(WORKSPACE_DECISIONS_SERVICE) as DecisionsSeam | undefined
   if (seam === undefined) throw new Error('the toolset must publish the decision seam')
   // Nothing recorded yet: registered, no deciding turns, nothing unattributable.
   expect(await seam.decidedTurns({ sessionId: String(caller.session.id) })).toEqual({
@@ -268,7 +269,7 @@ test('the seam answers which turns of a Session decided something', async () => 
 })
 
 test('a row written before the Session existed does not put it in doubt', async () => {
-  const seam = mounted.ctx.get('workspaceDecisions') as DecisionsSeam | undefined
+  const seam = mounted.ctx.get(WORKSPACE_DECISIONS_SERVICE) as DecisionsSeam | undefined
   if (seam === undefined) throw new Error('the toolset must publish the decision seam')
   await mounted.ctx.dshStore.writeObserved(undefined, `workspaces/${String(workspace.id)}/decisions/log.jsonl`, `${JSON.stringify({
     id: 'decision-predates',
@@ -296,7 +297,7 @@ test('a row written before the Session existed does not put it in doubt', async 
 })
 
 test('a row that names no turn makes the answer unsure instead of empty', async () => {
-  const seam = mounted.ctx.get('workspaceDecisions') as DecisionsSeam | undefined
+  const seam = mounted.ctx.get(WORKSPACE_DECISIONS_SERVICE) as DecisionsSeam | undefined
   if (seam === undefined) throw new Error('the toolset must publish the decision seam')
   // A row from a build that recorded the dispatcher but not its turn.
   await mounted.ctx.dshStore.writeObserved(undefined, `workspaces/${String(workspace.id)}/decisions/log.jsonl`, `${JSON.stringify({
@@ -318,7 +319,7 @@ test('a row that names no turn makes the answer unsure instead of empty', async 
 })
 
 test('a row that names no dispatcher makes the answer unsure for every Session', async () => {
-  const seam = mounted.ctx.get('workspaceDecisions') as DecisionsSeam | undefined
+  const seam = mounted.ctx.get(WORKSPACE_DECISIONS_SERVICE) as DecisionsSeam | undefined
   if (seam === undefined) throw new Error('the toolset must publish the decision seam')
   await mounted.ctx.dshStore.writeObserved(undefined, `workspaces/${String(workspace.id)}/decisions/log.jsonl`, `${JSON.stringify({
     id: 'decision-anonymous',
@@ -346,7 +347,7 @@ test('a row that names no dispatcher makes the answer unsure for every Session',
 })
 
 test('the decision seam records a delegation the subagent runtime dispatches', async () => {
-  const seam = mounted.ctx.get('workspaceDecisions') as DecisionsSeam | undefined
+  const seam = mounted.ctx.get(WORKSPACE_DECISIONS_SERVICE) as DecisionsSeam | undefined
   if (seam === undefined) throw new Error('the toolset must publish the decision seam')
   openTurn(7)
 

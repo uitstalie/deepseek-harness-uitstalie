@@ -1,4 +1,5 @@
 import { describe, expect, it, onTestFinished } from 'vitest'
+import { WORKSPACE_DECISIONS_SERVICE } from '@deepseek-ai/dsh-feature/constant'
 import { Context } from '@deepseek-ai/cordis'
 import FeatureService from '@deepseek-ai/dsh-feature'
 import BasicCompactionEngine from '@deepseek-ai/dsh-compaction-basic'
@@ -45,7 +46,7 @@ async function harness(
   if (answer !== undefined) {
     // The engine reads the seam when it registers its boundaries, so the seam is
     // published before the plugin loads.
-    ctx.provide('workspaceDecisions' as never, {
+    ctx.provide(WORKSPACE_DECISIONS_SERVICE as never, {
       decidedTurns: async (query: DecisionQuery) => {
         if (answer === 'throws') throw new Error('ledger unavailable')
         return typeof answer === 'function' ? answer(query) : answer

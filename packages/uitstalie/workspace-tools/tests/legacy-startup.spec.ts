@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { Context } from '@deepseek-ai/cordis'
 import Storage from '@deepseek-ai/dsh-storage'
 import { JsonStorageBackend } from '@deepseek-ai/dsh-storage-json'
-import { WORKSPACE_STORAGE_ROUTE_BACKEND } from '@deepseek-ai/dsh-workspace-storage'
+import { WORKSPACE_STORAGE_ROUTE_BACKEND } from '@deepseek-ai/dsh-workspace-storage/api'
 import { afterEach, expect, it, vi } from 'vitest'
 import * as LegacyStartup from '../src/startup.ts'
 

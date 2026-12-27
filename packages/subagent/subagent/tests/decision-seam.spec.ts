@@ -8,6 +8,7 @@
  * the workspace toolset.
  */
 import { mkdtemp, rm } from 'node:fs/promises'
+import { WORKSPACE_DECISIONS_SERVICE } from '@deepseek-ai/dsh-feature/constant'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { Context } from '@deepseek-ai/cordis'
@@ -59,7 +60,7 @@ async function fixture(withSeam: boolean, featureEnabled = true) {
   ]))
   const recorded: RecordedDispatch[] = []
   if (withSeam) {
-    ctx.provide('workspaceDecisions' as never, {
+    ctx.provide(WORKSPACE_DECISIONS_SERVICE as never, {
       recordDispatch: async (input: { request: string; targetSessionId: string; dispatcher: Session }) => {
         recorded.push({
           request: input.request,

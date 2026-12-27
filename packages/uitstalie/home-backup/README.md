@@ -54,7 +54,7 @@ Uninstall cleanup keeps the backup destination by default. The bundle's `dsh.bun
 
 The plugin registers one model-facing tool, `home_backup`, whenever the host has a `tools` registry. Its actions are `snapshot` (immediate backup with the configured selection and retention), `list`, `verify`, `restore_plan`, and `restore_execute`. The tool uses the mounted plugin's resolved home, destination, selection, and retention for snapshots; listing, verification, and restore run against the same home and destination. `restore_plan` is read-only and returns exact operations, directories to create, conflicts, and a `planDigest`; `restore_execute` requires that reviewed `planDigest` and the same snapshot and selection, re-verifies both snapshot and target, and refuses to restore the home occupied by this running harness, with an error pointing to the offline entry. Results are JSON text containing names, statuses, paths, counts, hashes, and digests; they never contain file bytes or credential content.
 
-Every operation is also a stable package-root export that other shells can call without the tool registry: `snapshot`, `backupNow`, `runBackup`, `listSnapshots`, `verifySnapshot`, `planRestore`, `executeRestore`, `executeRestoreWithDigest`, `executeOfflineRestore`, `pruneSnapshots`, `scanOwnedSnapshots`, `inspectSnapshotDirectory`, `isOwnedSnapshotDirectory`, `assertSafeBackupDestination`, `isUnsafeBackupDestination`, `canonicalizeBackupPath`, `probeHomeUsage`, and the `HomeBackupError` class with its stable codes. The lower-level atoms stay separately callable: `runBackup`, `snapshot`, and `backupNow` create one snapshot; `pruneSnapshots` runs retention alone; `listSnapshots` and `verifySnapshot` are read-only; `planRestore` is read-only; `executeRestore` executes a returned plan; `executeRestoreWithDigest` and `executeOfflineRestore` recompute the plan from a request and execute only when its digest matches. Shared ownership types and manifest, integrity, and plan types are exported from the same root; the destination-safety and snapshot-ownership atoms live in [`@deepseek-ai/dsh-bundled-plugins`](../../util/bundled-plugins/README.md) and are re-exported here so the native host cleanup and retention cannot drift apart.
+Every operation is also a stable `@deepseek-ai/dsh-home-backup/operations` subpath export that other shells can call without the tool registry: `snapshot`, `backupNow`, `runBackup`, `listSnapshots`, `verifySnapshot`, `planRestore`, `executeRestore`, `executeRestoreWithDigest`, `executeOfflineRestore`, `pruneSnapshots`, `scanOwnedSnapshots`, `inspectSnapshotDirectory`, `isOwnedSnapshotDirectory`, `assertSafeBackupDestination`, `isUnsafeBackupDestination`, `canonicalizeBackupPath`, `probeHomeUsage`, and the `HomeBackupError` class with its stable codes. The lower-level atoms stay separately callable: `runBackup`, `snapshot`, and `backupNow` create one snapshot; `pruneSnapshots` runs retention alone; `listSnapshots` and `verifySnapshot` are read-only; `planRestore` is read-only; `executeRestore` executes a returned plan; `executeRestoreWithDigest` and `executeOfflineRestore` recompute the plan from a request and execute only when its digest matches. Shared ownership types and manifest, integrity, and plan types are exported from the same root; the destination-safety and snapshot-ownership atoms live in [`@deepseek-ai/dsh-bundled-plugins`](../../util/bundled-plugins/README.md) and are re-exported here so the native host cleanup and retention cannot drift apart.
 
 <a id="restoring"></a>
 ### Restore planning and execution
@@ -67,7 +67,7 @@ The target home recorded in the snapshot manifest must be the home being restore
 
 ```js
 // Run with plain Node after stopping every dsh process that uses `home`.
-import { planRestore, executeOfflineRestore } from './packages/uitstalie/home-backup/lib/index.js'
+import { planRestore, executeOfflineRestore } from './packages/uitstalie/home-backup/lib/types/operations.js'
 const request = { home, destination, snapshot, paths: ['sessions', 'storages'], profileConfig: true, credentials: false }
 const plan = await planRestore(request)
 if (plan.conflicts.length > 0) throw new Error('resolve restore conflicts before executing')
@@ -75,7 +75,7 @@ const result = await executeOfflineRestore(request, plan.planDigest)
 console.log(JSON.stringify(result))
 ```
 
-Both functions are package-root exports; the offline entry is a library atom rather than a new executable or package bin, because supported Node applications launch only through `dsh` profiles. `credentials: true` restores the credentials file only when the snapshot contains it and writes its content only to the target file; plans, results, errors, and logs never include the credential text, though the manifest does record its size and hash.
+Both functions are exported from the `operations` subpath; the offline entry is a library atom rather than a new executable or package bin, because supported Node applications launch only through `dsh` profiles. `credentials: true` restores the credentials file only when the snapshot contains it and writes its content only to the target file; plans, results, errors, and logs never include the credential text, though the manifest does record its size and hash.
 
 -----
 

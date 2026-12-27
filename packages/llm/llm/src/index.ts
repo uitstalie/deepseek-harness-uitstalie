@@ -53,7 +53,6 @@ export type * from './message.ts'
 export {
   CONTEXT_SUMMARY_MAX_CHARS, boundContextSummary, createAssistantMessage, createDeveloperMessage, createMessage,
   createSystemMessage, createToolResultMessage, createUserMessage, freezeMessage,
-  markTrustedMessageOrigin, trustedMessageOriginOf,
 } from './message.ts'
 export * from './retry-policy.ts'
 export { BlockAssembler } from './assembler.ts'

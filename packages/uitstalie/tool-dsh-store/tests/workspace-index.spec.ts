@@ -110,7 +110,10 @@ async function mount(
   await ctx.plugin(StoreAtom, {})
   if (options.withoutRegistry !== true) {
     ctx.provide('workspaceRegistry', {
-      list: () => registry.map(item => ({ id: item.id, path: item.path, title: item.path })),
+      list: () => registry.map(item => ({
+        id: item.id, path: item.path, title: item.path, defaultEnvironmentId: item.path,
+      })),
+      environments: { mainDirectory: (environmentId: unknown) => String(environmentId) },
       get: () => undefined,
     } as never)
   }

@@ -9,7 +9,7 @@ import type { Volatile } from '@deepseek-ai/cordis'
 
 import { Context, Service } from '@deepseek-ai/cordis'
 import type {} from '@deepseek-ai/dsh-feature'
-import { WORKSPACE_DECISIONS_SERVICE } from '@deepseek-ai/dsh-feature/constant'
+import { FEATURE_SERVICE, WORKSPACE_DECISIONS_SERVICE } from '@deepseek-ai/dsh-feature/constant'
 import z from '@deepseek-ai/schemastery'
 import type {} from '@deepseek-ai/dsh-working-directory'
 import type {} from '@deepseek-ai/dsh-attachment'
@@ -457,7 +457,7 @@ export class SubagentRuntime extends TypertRemoteService {
     spec: SubagentActivationSpec,
     activation: SubagentActivation,
   ): Promise<void> {
-    if (this.ctx.get('feature')?.isEnabled('workspaceDecisionSeam') !== true) return
+    if (this.ctx.get(FEATURE_SERVICE)?.isEnabled('workspaceDecisionSeam') !== true) return
     const seam = this.ctx.get(WORKSPACE_DECISIONS_SERVICE) as WorkspaceDecisionSeam | undefined
     if (seam === undefined || typeof seam.recordDispatch !== 'function') return
     try {

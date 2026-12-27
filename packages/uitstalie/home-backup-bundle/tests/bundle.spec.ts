@@ -66,7 +66,7 @@ describe('home-backup plugin bundle', () => {
     expect(patch).toContain("name: '@deepseek-ai/dsh-home-backup'")
     expect(patch).not.toContain('destination:')
     const api = readFileSync(join(INTERNAL_DIR, 'src/api.ts'), 'utf8')
-    expect(api).toContain("ctx.get('systemEnvironment')")
+    expect(api).toContain('ctx.get(SYSTEM_ENVIRONMENT_SERVICE)')
     expect(api).toContain('resolveDshHome()')
     expect(api).not.toContain('settings.section')
     expect(api).not.toContain('plugins.bundle.config')

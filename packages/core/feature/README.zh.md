@@ -38,7 +38,7 @@ if (ctx.feature.isEnabled('softToolPolicy')) {
 
 必须整体跳过注册的消费方在 `apply` 里提前返回；工具内部的调用点按调用 gate。构建期层是 `FEATURES[name].built`：不含该特性的构建不带它的代码，`isEnabled()` 不论 settings 如何都是 `false`。
 
-原生包从 `@deepseek-ai/dsh-feature/constant` 读取共享的分支常量：提示段序、段名、默认主体名、始终可见工具基线、可选 bundle 行、默认预设与卸载默认值、Workspace 与 Agent 角色字面量，以及决策账本服务名。该模块是纯 TypeScript，不导入任何 Node 或 Cordis 运行期模块，构建期与客户端消费方因此共用同一份定义。
+原生包从 `@deepseek-ai/dsh-feature/constant` 读取共享的分支常量：提示段序、段名、默认主体名、始终可见工具基线、可选 bundle 行、默认预设与卸载默认值、Workspace 与 Agent 角色字面量，以及分支服务名（特性开关、基线 agent 指令 API、`.dsh` 存储、系统环境、决策账本与派发关系）。该模块是纯 TypeScript，不导入任何 Node 或 Cordis 运行期模块，构建期与客户端消费方因此共用同一份定义。
 
 <a id="known-limitations-and-deferred-work"></a>
 

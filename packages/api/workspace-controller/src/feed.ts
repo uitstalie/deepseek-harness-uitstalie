@@ -1,6 +1,6 @@
 /** Reconnect-safe Workspace baseline and increment producer. */
 
-import { WORKSPACE_ROLE_AGENT } from '@deepseek-ai/dsh-feature/constant'
+import { FEATURE_SERVICE, WORKSPACE_ROLE_AGENT } from '@deepseek-ai/dsh-feature/constant'
 import type { Context } from '@deepseek-ai/cordis'
 import { brandString } from '@deepseek-ai/dsh-brand'
 import type {} from '@deepseek-ai/dsh-feature'
@@ -133,7 +133,7 @@ export class WorkspaceFeed {
 
   /** Whether the durable Workspace role is projected to Remote consumers. */
   private roleEnabled(): boolean {
-    return this.ctx.get('feature')?.isEnabled('workspaceRole') === true
+    return this.ctx.get(FEATURE_SERVICE)?.isEnabled('workspaceRole') === true
   }
 
   /**

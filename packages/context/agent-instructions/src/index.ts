@@ -7,6 +7,7 @@
 
 import type {} from '@deepseek-ai/dsh-working-directory'
 import type {} from '@deepseek-ai/dsh-feature'
+import { FEATURE_SERVICE, AGENT_INSTRUCTIONS_API_SERVICE } from '@deepseek-ai/dsh-feature/constant'
 import type { Context } from '@deepseek-ai/cordis'
 import * as nodePath from 'node:path'
 import { isDeepStrictEqual } from 'node:util'
@@ -204,9 +205,9 @@ function filePathFromExecution(exec: ToolExecution): string | undefined {
 
 export function apply(ctx: Context, config: Config): void {
   // BEGIN uitstalie-deepseek-flash, 2026/12/27, feature gate: the plus-loader API is branch code
-  const featureEnabled = ctx.get('feature')?.isEnabled('agentInstructions') === true
+  const featureEnabled = ctx.get(FEATURE_SERVICE)?.isEnabled('agentInstructions') === true
   if (featureEnabled) {
-    ctx.provide('agentInstructionsApi', Object.freeze({
+    ctx.provide(AGENT_INSTRUCTIONS_API_SERVICE, Object.freeze({
       baselineInstructionState,
       findProjectRoot,
       resolveConfig,

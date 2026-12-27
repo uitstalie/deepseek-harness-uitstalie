@@ -3,6 +3,7 @@
  * and the per-call resolution that lets a settings replay reach consumers.
  */
 import { afterEach, expect, test } from 'vitest'
+import { FEATURE_SERVICE } from '@deepseek-ai/dsh-feature/constant'
 import { Context } from '@deepseek-ai/cordis'
 import FeatureService from '../src/api.ts'
 import { FEATURES, FEATURE_NAMES, resolveEnabled, resolveLayer, type FeatureName } from '../src/feature.ts'
@@ -10,7 +11,7 @@ import { FEATURES, FEATURE_NAMES, resolveEnabled, resolveLayer, type FeatureName
 let ctx: Context
 /** The consumer-side read: resolve the service per call; absent means the feature entry is not composed. */
 const featureEnabled = (context: Context, name: FeatureName): boolean =>
-  context.get('feature')?.isEnabled(name) ?? false
+  context.get(FEATURE_SERVICE)?.isEnabled(name) ?? false
 
 afterEach(async () => {
   await ctx?.fiber.dispose()
@@ -19,7 +20,7 @@ afterEach(async () => {
 test('every defined feature defaults to enabled', async () => {
   ctx = new Context()
   await ctx.plugin(FeatureService, {})
-  const service = ctx.get('feature')!
+  const service = ctx.get(FEATURE_SERVICE)!
   for (const name of FEATURE_NAMES) {
     expect(FEATURES[name].runtimeDefault).toBe(true)
     expect(service.isEnabled(name)).toBe(true)
@@ -46,7 +47,7 @@ test('every defined feature defaults to enabled', async () => {
 test('an explicit false turns a single feature off, and isDisabled is its inverse', async () => {
   ctx = new Context()
   await ctx.plugin(FeatureService, { softToolPolicy: false })
-  const service = ctx.get('feature')!
+  const service = ctx.get(FEATURE_SERVICE)!
   expect(service.softToolPolicy.isEnabled()).toBe(false)
   expect(service.softToolPolicy.isDisabled()).toBe(true)
   expect(service.isEnabled('softToolPolicy')).toBe(false)
@@ -58,7 +59,7 @@ test('turning every switch off leaves all of them disabled', async () => {
   ctx = new Context()
   const allOff = Object.fromEntries(FEATURE_NAMES.map(name => [name, false]))
   await ctx.plugin(FeatureService, allOff)
-  const service = ctx.get('feature')!
+  const service = ctx.get(FEATURE_SERVICE)!
   for (const name of FEATURE_NAMES) expect(service.isDisabled(name)).toBe(true)
 })
 

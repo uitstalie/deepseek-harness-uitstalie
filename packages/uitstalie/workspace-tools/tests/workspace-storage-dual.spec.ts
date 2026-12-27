@@ -31,7 +31,7 @@ import {
   parseArchiveIndex,
   parseLegacyRegistry,
   parseRegistryIndex,
-} from '@deepseek-ai/dsh-workspace-storage'
+} from '@deepseek-ai/dsh-workspace-storage/api'
 import {
   DUAL_WRITE_COUNTER_PATH,
   WORKSPACE_STORAGE_MODE_ENV,
@@ -43,13 +43,13 @@ import {
   updateDualWriteCounters,
   verifyWorkspaceStorage,
   windowMaturity,
-} from '@deepseek-ai/dsh-workspace-storage'
-import type { DualWriteCounters } from '@deepseek-ai/dsh-workspace-storage'
+} from '@deepseek-ai/dsh-workspace-storage/api'
+import type { DualWriteCounters } from '@deepseek-ai/dsh-workspace-storage/api'
 import {
   createWorkspaceStorageMirror,
   domainRegistry,
   mountWorkspaceStorageMirror,
-} from '@deepseek-ai/dsh-workspace-storage'
+} from '@deepseek-ai/dsh-workspace-storage/api'
 
 const homes: string[] = []
 
@@ -208,14 +208,14 @@ describe('workspace storage mode', () => {
 })
 
 describe('mirror registration', () => {
-  it('registers nothing in legacy mode, so a committed write creates only the v2 unit', async () => {
+  it('registers nothing in legacy mode, so a committed write creates only the workspace unit', async () => {
     const home = await makeHome()
     const { ctx, domain } = await openComposition(home)
     mountWorkspaceStorageMirror(ctx, { home, mode: 'legacy' })
     await seedRegistry(domain)
 
     const unit = await readDocument(home, LEGACY_REGISTRY_PATH) as { unit: unknown }
-    expect(unit.unit).toEqual({ name: 'workspace', version: 2 })
+    expect(unit.unit).toEqual({ name: 'workspace', version: 3 })
     // No index, no counters, no unified root: the legacy branch of the mount
     // performs no work at all.
     await expect(stat(join(home, 'workspace'))).rejects.toMatchObject({ code: 'ENOENT' })

@@ -16,8 +16,8 @@
  */
 
 import type { Context } from '@deepseek-ai/cordis'
-import { markTrustedMessageOrigin } from '@deepseek-ai/dsh-llm'
 import type { TrustedMessageOrigin } from '@deepseek-ai/dsh-llm'
+import { markTrustedMessageOrigin } from '@deepseek-ai/dsh-llm/message'
 import { oneLine } from './tooling.ts'
 
 /** Longest failure reason kept in one message record, in characters. */

@@ -27,7 +27,7 @@ import type { AgentLoopTestHarness } from '@deepseek-ai/dsh-agent-loop-testkit'
 import Dafeiyu from '@deepseek-ai/dsh-dafeiyu'
 import * as WorkspaceTools from '@deepseek-ai/dsh-workspace-tools'
 import type { ToolExecutionResult } from '@deepseek-ai/dsh-tools'
-import { WorkspaceId } from '@deepseek-ai/dsh-workspace'
+import { WorkspaceId, type EnvironmentId } from '@deepseek-ai/dsh-workspace'
 import * as Refresh from '../src/index.ts'
 import type { RefreshApplyValue, RefreshProposeValue, RefreshScanValue } from '@deepseek-ai/dsh-refresh-core'
 
@@ -42,7 +42,10 @@ class TestQuery extends SessionQueryEngine {
 
 class TestWorkspace {
   readonly createdAt = new Date().toISOString()
-  constructor(readonly id: ReturnType<typeof WorkspaceId>, readonly path: string, readonly sessionIds: string[] = []) {}
+  readonly defaultEnvironmentId: EnvironmentId
+  constructor(readonly id: ReturnType<typeof WorkspaceId>, readonly path: string, readonly sessionIds: string[] = []) {
+    this.defaultEnvironmentId = path as EnvironmentId
+  }
   readonly title = 'fixture'
   readonly role = 'agent' as const
   readonly updatedAt = this.createdAt
@@ -57,6 +60,7 @@ class TestWorkspace {
 
 class TestRegistry {
   readonly archivedSessionIds: string[] = []
+  readonly environments = { mainDirectory: (environmentId: unknown) => String(environmentId) }
   constructor(readonly workspaces: TestWorkspace[]) {}
   list() { return this.workspaces }
   async archiveSession() {}

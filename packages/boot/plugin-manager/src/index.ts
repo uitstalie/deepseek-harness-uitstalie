@@ -8,6 +8,7 @@ import { pathToFileURL } from 'node:url'
 import { withFileLock, writeFileAtomic } from '@deepseek-ai/dsh-atomic-write'
 import { Context } from '@deepseek-ai/cordis'
 import type {} from '@deepseek-ai/dsh-feature'
+import { FEATURE_SERVICE, SYSTEM_ENVIRONMENT_SERVICE } from '@deepseek-ai/dsh-feature/constant'
 import type { EntryOptions } from '@deepseek-ai/cordis-plugin-loader'
 import type { PatchOptions } from '@deepseek-ai/cordis-plugin-include'
 import z from '@deepseek-ai/schemastery'
@@ -655,7 +656,7 @@ export class PluginManager extends TypertRemoteService {
     // BEGIN uitstalie-deepseek-flash, 2026/12/27, feature gate: the default optional bundle is branch behavior
     const defaulted = new Set(profileSelectedOptionalBundles(
       this.profile.name,
-      this.ownerContext.get('feature')?.isEnabled('sessionSearchDefaultBundle') === true,
+      this.ownerContext.get(FEATURE_SERVICE)?.isEnabled('sessionSearchDefaultBundle') === true,
     ))
     // END uitstalie-deepseek-flash
     let bundledArtifacts: ReturnType<typeof readBundledPluginArtifacts>
@@ -1859,7 +1860,7 @@ export class PluginManager extends TypertRemoteService {
     readonly resolvePath: (value: string) => string
     readonly joinUserHome: (...parts: string[]) => string
   } {
-    const environment = this.ctx.get('systemEnvironment') as {
+    const environment = this.ctx.get(SYSTEM_ENVIRONMENT_SERVICE) as {
       dshHome(): string
       homeDir(): string
       path: { resolve(...parts: string[]): string }

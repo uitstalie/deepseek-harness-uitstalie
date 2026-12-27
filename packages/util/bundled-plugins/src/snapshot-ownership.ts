@@ -79,7 +79,11 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
-/** Case-folded path comparison key matching the platform filesystem default. */
+/**
+ * Case-folded path comparison key matching the platform filesystem default.
+ * @param path - the path to canonicalize.
+ * @returns the resolved key, lower-cased on case-folding platforms.
+ */
 export function pathKey(path: string): string {
   const normalized = resolve(path)
   /* v8 ignore next -- Windows and macOS fold case; Linux lanes cover the case-sensitive arm */

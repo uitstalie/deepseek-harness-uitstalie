@@ -10,6 +10,7 @@ import { SESSION_FORMAT_VERSION, SessionSeq } from '@deepseek-ai/dsh-session'
 import type { DatabaseSync } from 'node:sqlite'
 import { Context, Service, type Fiber } from '@deepseek-ai/cordis'
 import type {} from '@deepseek-ai/dsh-feature'
+import { FEATURE_SERVICE } from '@deepseek-ai/dsh-feature/constant'
 import { brandString } from '@deepseek-ai/dsh-brand'
 import z from '@deepseek-ai/schemastery'
 import type { Session, SessionEvent, SessionHeader, SessionId, SessionLogOffset } from '@deepseek-ai/dsh-session'
@@ -554,7 +555,7 @@ export class SqliteSessionQueryEngine extends SessionQueryEngine {
   // BEGIN uitstalie-deepseek-flash, 2026/12/05, P24, 后台建库、分批提交、按批续建与状态查询
   /** Whether the background build and index-status reporting are active. */
   private _indexStatusEnabled(): boolean {
-    return this.ctx.get('feature')?.isEnabled('sessionIndexStatus') === true
+    return this.ctx.get(FEATURE_SERVICE)?.isEnabled('sessionIndexStatus') === true
   }
 
   /**

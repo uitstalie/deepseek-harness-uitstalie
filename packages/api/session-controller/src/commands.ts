@@ -9,6 +9,7 @@ import type { Context } from '@deepseek-ai/cordis'
 import { brandString } from '@deepseek-ai/dsh-brand'
 import { AgentBusyError, type Agent, type AgentRole, type ModelSelection as AgentModelSelection } from '@deepseek-ai/dsh-agent'
 import type {} from '@deepseek-ai/dsh-feature'
+import { FEATURE_SERVICE } from '@deepseek-ai/dsh-feature/constant'
 import { AttachmentError } from '@deepseek-ai/dsh-attachment'
 import type {
   AttachmentAdmissionPart,
@@ -308,7 +309,7 @@ export class SessionCommandController {
     const childId = brandString<SessionId>(`session-${randomUUID()}`)
     // The child joins the source's Workspace; side conversations are user-facing forks, so the
     // parentSession they record must not turn them into delegated subagents.
-    const workspaceRole = this.ctx.get('feature')?.isEnabled('workspaceRole') === true ? workspace?.role : undefined
+    const workspaceRole = this.ctx.get(FEATURE_SERVICE)?.isEnabled('workspaceRole') === true ? workspace?.role : undefined
     const role: AgentRole | undefined = workspaceRole ?? (chosen.meta?.origin === 'side' ? 'agent' : undefined)
     const composition = await this.agents.composeAgent(this.agents.presetForObservation(source), role)
     try {

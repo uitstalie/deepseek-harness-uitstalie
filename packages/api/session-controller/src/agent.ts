@@ -8,7 +8,7 @@ import type { Agent, AgentOptions, AgentRole, AgentSetup } from '@deepseek-ai/ds
 import type {} from '@deepseek-ai/dsh-agent-default-model'
 import type {} from '@deepseek-ai/dsh-feature'
 import {
-  DEFAULT_SUPER_AGENT_PRESET,
+  FEATURE_SERVICE,  DEFAULT_SUPER_AGENT_PRESET,
   WORKSPACE_ROLE_AGENT,
   WORKSPACE_ROLE_SUPER,
 } from '@deepseek-ai/dsh-feature/constant'
@@ -308,7 +308,7 @@ export class ApiSessionAgentController {
 
   /** Whether the durable Workspace role takes part in Agent composition. */
   private workspaceRoleEnabled(): boolean {
-    return this.ctx.get('feature')?.isEnabled('workspaceRole') === true
+    return this.ctx.get(FEATURE_SERVICE)?.isEnabled('workspaceRole') === true
   }
 
   private liveAgent(sessionId: SessionId): ApiSessionAgentResult | undefined {

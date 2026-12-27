@@ -41,7 +41,7 @@ async function realGatewayBench() {
 
 it('mounts the generated plugin-manager descriptors and accepts omitted optional arguments through the real gateway client', async () => {
   const { ctx, call } = await realGatewayBench()
-  const pluginManager = (ctx.remote as unknown as { pluginManager: PluginManagerRemote }).pluginManager
+  const pluginManager = Reflect.get(ctx.remote, 'pluginManager') as PluginManagerRemote
   const descriptor = pluginManagerRemote.descriptors.find(item => item.id.endsWith('#pluginManager/setBundleEnabled'))
   expect(descriptor?.parameters.map(parameter => parameter.acceptsUndefined)).toEqual([undefined, undefined, true])
 
@@ -76,16 +76,17 @@ it('mounts the generated plugin-manager descriptors and accepts omitted optional
   )
 
   const before = call.mock.calls.length
-  await expect(Reflect.apply(pluginManager.setBundleEnabled, pluginManager, [connectors]))
+  const setBundleEnabled = pluginManager.setBundleEnabled.bind(pluginManager)
+  await expect(Reflect.apply(setBundleEnabled, pluginManager, [connectors]))
     .rejects.toThrow('client api: pluginManager/setBundleEnabled expected 2 to 3 argument(s), got 1')
-  await expect(Reflect.apply(pluginManager.setBundleEnabled, pluginManager, [connectors, true, undefined, undefined]))
+  await expect(Reflect.apply(setBundleEnabled, pluginManager, [connectors, true, undefined, undefined]))
     .rejects.toThrow('client api: pluginManager/setBundleEnabled expected 2 to 3 argument(s), got 4')
   expect(call).toHaveBeenCalledTimes(before)
 })
 
 it('keeps the generated cancellation signal compatible with an omitted optional tail', async () => {
   const { ctx, call } = await realGatewayBench()
-  const pluginManager = (ctx.remote as unknown as { pluginManager: PluginManagerRemote }).pluginManager
+  const pluginManager = Reflect.get(ctx.remote, 'pluginManager') as PluginManagerRemote
   const descriptor = pluginManagerRemote.descriptors.find(item => item.id.endsWith('#pluginManager/inspect'))
   expect(descriptor?.parameters.map(parameter => parameter.acceptsUndefined)).toEqual([undefined, true])
   expect(descriptor?.cancellation).toEqual({ parameter: 'signal' })
@@ -117,7 +118,8 @@ it('keeps the generated cancellation signal compatible with an omitted optional 
     expect.any(AbortSignal),
   )
   const before = call.mock.calls.length
-  await expect(Reflect.apply(pluginManager.inspect, pluginManager, []))
+  const inspect = pluginManager.inspect.bind(pluginManager)
+  await expect(Reflect.apply(inspect, pluginManager, []))
     .rejects.toThrow('client api: pluginManager/inspect expected 1 to 2 business argument(s) plus an optional AbortSignal, got 0')
   expect(call).toHaveBeenCalledTimes(before)
 })

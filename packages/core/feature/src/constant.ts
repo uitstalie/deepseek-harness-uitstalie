@@ -114,3 +114,18 @@ export const AGENT_ROLES = [AGENT_ROLE_SUBAGENT, WORKSPACE_ROLE_AGENT, WORKSPACE
 
 /** Cordis service name the dispatch decision ledger is provided under. */
 export const WORKSPACE_DECISIONS_SERVICE = 'workspaceDecisions'
+
+/** Cordis service name the dispatch-relation lookup is provided under. */
+export const WORKSPACE_DISPATCH_RELATIONS_SERVICE = 'workspaceDispatchRelations'
+
+/** Cordis service name the branch feature switch service is provided under. */
+export const FEATURE_SERVICE = 'feature'
+
+/** Cordis service name the baseline agent-instruction API is provided under. */
+export const AGENT_INSTRUCTIONS_API_SERVICE = 'agentInstructionsApi'
+
+/** Cordis service name the branch `.dsh` store is provided under. */
+export const DSH_STORE_SERVICE = 'dshStore'
+
+/** Cordis service name the branch system environment is provided under. */
+export const SYSTEM_ENVIRONMENT_SERVICE = 'systemEnvironment'

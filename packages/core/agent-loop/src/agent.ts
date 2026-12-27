@@ -38,8 +38,9 @@ import type { PromptAssembly } from '@deepseek-ai/dsh-system-prompt'
 import { ToolBatchExecutionError } from '@deepseek-ai/dsh-tools'
 import { ToolStep } from '@deepseek-ai/dsh-tools/pipeline'
 import type { Context } from '@deepseek-ai/cordis'
-// Type-only: pulls in the `ctx.feature` declaration so `ctx.get('feature')` is typed.
+// Type-only: pulls in the `ctx.feature` declaration so `ctx.get(FEATURE_SERVICE)` is typed.
 import type {} from '@deepseek-ai/dsh-feature'
+import { FEATURE_SERVICE } from '@deepseek-ai/dsh-feature/constant'
 import { ReactLoopInbox, type InboxProjectionState } from './inbox.ts'
 import { RuntimeContextProjection } from './runtime-context.ts'
 import { AssistantStreamAttempt } from './assistant-stream.ts'
@@ -321,7 +322,7 @@ export class ReactLoopAgent implements Agent {
       (): Promise<PreStepDecision> => {
         const sections = renderContextSections(
           assembly,
-          this.loopCtx.get('feature')?.isEnabled('systemReminderFence') === true,
+          this.loopCtx.get(FEATURE_SERVICE)?.isEnabled('systemReminderFence') === true,
         )
         const context = this.runtimeContext.project(sections)
         return Promise.resolve<PreStepDecision>({
@@ -459,7 +460,7 @@ export class ReactLoopAgent implements Agent {
       })
       const sections = renderContextSections(
         currentContext,
-        this.loopCtx.get('feature')?.isEnabled('systemReminderFence') === true,
+        this.loopCtx.get(FEATURE_SERVICE)?.isEnabled('systemReminderFence') === true,
       )
       const context = this.runtimeContext.project(sections)
       signal.throwIfAborted()
@@ -761,7 +762,7 @@ export class ReactLoopAgent implements Agent {
     // its window, and strict providers reject the whole request with an error the Session cannot
     // recover from. The repair is request-local — the log and derived history keep the truth.
     // The feature switch restores upstream behavior: the derived messages reach the provider unfiltered.
-    const paired = this.loopCtx.get('feature')?.isEnabled('toolPairRepair') === true
+    const paired = this.loopCtx.get(FEATURE_SERVICE)?.isEnabled('toolPairRepair') === true
       ? this.toolPairing.pair(boundaryMessages, surfaceGeneration)
       : undefined
     if (paired !== undefined) {

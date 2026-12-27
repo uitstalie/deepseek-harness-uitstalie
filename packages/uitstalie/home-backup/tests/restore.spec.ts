@@ -2,10 +2,9 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { mkdir, readdir, readFile, rename, rm, symlink, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import {
-  acquireHomeInstanceLease, executeOfflineRestore, executeRestore, executeRestoreWithDigest, planRestore,
-  verifySnapshot,
-} from '../src/index.ts'
+import { acquireHomeInstanceLease } from '../src/home-lease.ts'
+import { executeOfflineRestore, executeRestore, executeRestoreWithDigest, planRestore } from '../src/restore.ts'
+import { verifySnapshot } from '../src/verify.ts'
 import type { RestoreRequest } from '../src/index.ts'
 import { AT, TempRoots, backupFixture, makeFixture, writeSnapshot, type Fixture } from './fixture.ts'
 

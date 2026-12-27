@@ -25,13 +25,13 @@ import {
   planWorkspaceMigration,
   recordsMigrationState,
   rollbackWorkspaceStorage,
-} from '@deepseek-ai/dsh-workspace-storage'
+} from '@deepseek-ai/dsh-workspace-storage/api'
 import {
   readDualWriteCounters,
   recordRollbackDrill,
   verifyWorkspaceStorage,
   windowMaturity,
-} from '@deepseek-ai/dsh-workspace-storage'
+} from '@deepseek-ai/dsh-workspace-storage/api'
 
 /** Print the usage line and exit. */
 function usage(): never {

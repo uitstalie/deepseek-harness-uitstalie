@@ -2916,9 +2916,11 @@ describe('JsonlSessionPersistence: edge cases', () => {
   it('per-id lookup surfaces non-ENOENT storage errors', async () => {
     const blocker = join(root, 'not-a-directory')
     await writeFile(blocker, 'x')
-    const backend = ctx.sessionPersistence as unknown as { exists(path: string): Promise<boolean> }
+    const backend = ctx.sessionPersistence
+    const exists: unknown = Reflect.get(backend, 'exists')
+    if (typeof exists !== 'function') throw new Error('session persistence has no exists method')
 
-    await expect(backend.exists(join(blocker, 'child.jsonl'))).rejects.toThrow(/ENOTDIR/)
+    await expect(Promise.resolve(exists.apply(backend, [join(blocker, 'child.jsonl')]))).rejects.toThrow(/ENOTDIR/)
   })
 
   it('a project-directory storage fault surfaces at the first materializing write', async () => {

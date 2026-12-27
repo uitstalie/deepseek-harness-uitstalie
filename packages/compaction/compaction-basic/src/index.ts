@@ -17,9 +17,9 @@ import { AgentBusyError, type Agent, type ModelSelection, type PreStepDecision }
 import type { CommandId } from '@deepseek-ai/dsh-commands/types'
 // Type-only: makes the optional sibling service available to `ctx.get()`.
 import type {} from '@deepseek-ai/dsh-compaction-tool-result-pruner'
-// Type-only: pulls in the `ctx.feature` declaration so `ctx.get('feature')` is typed.
+// Type-only: pulls in the `ctx.feature` declaration so `ctx.get(FEATURE_SERVICE)` is typed.
 import type {} from '@deepseek-ai/dsh-feature'
-import { WORKSPACE_DECISIONS_SERVICE } from '@deepseek-ai/dsh-feature/constant'
+import { FEATURE_SERVICE, WORKSPACE_DECISIONS_SERVICE } from '@deepseek-ai/dsh-feature/constant'
 import { answeredRouteProjectionDefinition } from './answered-route.ts'
 import type { AnsweredRoute } from './answered-route.ts'
 import {
@@ -215,7 +215,7 @@ export class BasicCompactionEngine extends CompactionEngine {
     if (this.config.auto) this._registerAutomaticCompaction()
     // The feature switch restores upstream behavior: without it the engine registers
     // no unload pass even when the configuration enables tool-result unloading.
-    if (this.config.unload.toolResults && this.ctx.get('feature')?.isEnabled('compactionUnload') === true) {
+    if (this.config.unload.toolResults && this.ctx.get(FEATURE_SERVICE)?.isEnabled('compactionUnload') === true) {
       this.unloadCalls = this._registerUnload()
     }
   }
@@ -264,7 +264,7 @@ export class BasicCompactionEngine extends CompactionEngine {
     const { ctx } = this
     const calls = ctx.sessionProjections.register(toolCallIndexProjectionDefinition)
     const turnStarts = ctx.sessionProjections.register(turnStartIndexProjectionDefinition)
-    const seam = ctx.get('feature')?.isEnabled('workspaceDecisionSeam') === true
+    const seam = ctx.get(FEATURE_SERVICE)?.isEnabled('workspaceDecisionSeam') === true
       ? ctx.get(WORKSPACE_DECISIONS_SERVICE) as DecisionSeam | undefined
       : undefined
     const unload = async (agent: Agent, turn: number, trigger: 'dispatch' | 'turn-end'): Promise<void> => {

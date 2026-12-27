@@ -1,4 +1,5 @@
 import { ToolExecutionPipeline } from '@deepseek-ai/dsh-tools/pipeline'
+import { WORKSPACE_DISPATCH_RELATIONS_SERVICE } from '@deepseek-ai/dsh-feature/constant'
 import { executeToolFixture } from '@deepseek-ai/dsh-tool-testkit'
 import * as NativeToolRegistry from '@deepseek-ai/dsh-tool-registry-native'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -576,7 +577,7 @@ describe('workspace authority and lineage redaction', () => {
       const mounted = await mount({}, '/work', false, { workspaceDispatchRelations: enabled })
       const target = await createSession(mounted.ctx, 'dispatch-target', '/outside', 20)
       openStep(target)
-      mounted.ctx.provide('workspaceDispatchRelations' as never, {
+      mounted.ctx.provide(WORKSPACE_DISPATCH_RELATIONS_SERVICE as never, {
         sentBy: async () => true,
       } as never)
       const result = await mounted.call('session_event_read', { session_id: 'dispatch-target', seq: 0 })
@@ -1234,6 +1235,7 @@ describe('workspace authority and lineage redaction', () => {
     const appendLegacy = mounted.caller.append.bind(mounted.caller) as unknown as (
       type: string,
       data: unknown,
+      opts?: { ignorable?: true },
     ) => SessionEvent
     const secret = appendLegacy(
       'context/message',
@@ -1241,6 +1243,7 @@ describe('workspace authority and lineage redaction', () => {
         content: [{ type: 'text', text: 'same-id moved secret' }],
         source: { kind: 'test' },
       },
+      { ignorable: true },
     )
     const window = await mounted.ctx.sessionQuery.readEvent({
       sessionId: mounted.caller.id,
@@ -2027,10 +2030,12 @@ describe('trace and exact read rendering', () => {
     const appendLegacy = session.append.bind(session) as unknown as (
       type: string,
       data: unknown,
+      opts?: { ignorable?: true },
     ) => SessionEvent
     appendLegacy(
       'context/message',
       { content: [{ type: 'text', text: 'after semantic text' }], source: { kind: 'test' } },
+      { ignorable: true },
     )
     const result = await mounted.call('session_event_read', {
       session_id: session.id,

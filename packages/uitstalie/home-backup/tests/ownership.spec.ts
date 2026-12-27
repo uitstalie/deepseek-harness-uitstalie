@@ -1,9 +1,9 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { mkdir, readFile, readdir, rm, symlink, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import {
-  listSnapshots, pruneSnapshots, scanOwnedSnapshots, verifySnapshot,
-} from '../src/index.ts'
+import { pruneSnapshots } from '../src/backup.ts'
+import { scanOwnedSnapshots } from '../src/ownership.ts'
+import { listSnapshots, verifySnapshot } from '../src/verify.ts'
 import { TempRoots, backupFixture, makeFixture, readManifest, sha256, writeSnapshot } from './fixture.ts'
 
 const roots = new TempRoots()
