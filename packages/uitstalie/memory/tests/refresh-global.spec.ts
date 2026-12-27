@@ -13,7 +13,7 @@ import { SessionId } from '@deepseek-ai/dsh-session'
 import type { Agent } from '@deepseek-ai/dsh-agent'
 import type { ToolExecutionResult } from '@deepseek-ai/dsh-tools'
 import type { RefreshApplyValue, RefreshProposeValue, RefreshScanValue } from '@deepseek-ai/dsh-refresh-core'
-import { WorkspaceId } from '@deepseek-ai/dsh-workspace'
+import { WorkspaceId, type EnvironmentId } from '@deepseek-ai/dsh-workspace'
 import {
   createRoot,
   mountMemory,
@@ -34,7 +34,10 @@ class TestWorkspace {
   readonly title = 'fixture'
   readonly role = 'agent' as const
   readonly updatedAt = this.createdAt
-  constructor(readonly id: ReturnType<typeof WorkspaceId>, readonly path: string, readonly sessionIds: string[]) {}
+  readonly defaultEnvironmentId: EnvironmentId
+  constructor(readonly id: ReturnType<typeof WorkspaceId>, readonly path: string, readonly sessionIds: string[]) {
+    this.defaultEnvironmentId = path as EnvironmentId
+  }
   async setTitle() {}
   async setRole() {}
   async attachSession(sessionId: string) { this.sessionIds.push(sessionId) }
@@ -85,6 +88,7 @@ async function mount(): Promise<void> {
   sessions.push(String(root.id))
   const registry = {
     archivedSessionIds: [] as string[],
+    environments: { mainDirectory: (environmentId: unknown) => String(environmentId) },
     list: () => [new TestWorkspace(WorkspaceId('ws-memory'), project, sessions)],
     archiveSession: async () => {},
   }
