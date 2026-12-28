@@ -3,23 +3,23 @@
 # After editing either side, bring the other along and re-record with:
 #   pnpm run verify-translation-pairing --write packages/uitstalie/personality/README.md
 /:
-  en: 1f40536d45d12e05
-  zh: 326ae618c268bb30
+  en: 00fc8f4962a3d92e
+  zh: d5555ad6c711c934
 /deepseek-ai-dsh-personality:
   en: ad977fbc16ef41cc
   zh: 7bef7af091f1a40e
 /deepseek-ai-dsh-personality/summary:
-  en: 3627fc80d15bc780
-  zh: 17b23a1d15f35a07
+  en: b4fe1ce1440ef21a
+  zh: 3e4e8f98f41d8c8a
 /deepseek-ai-dsh-personality/table-of-contents:
   en: cbfb676bb9a7a2de
   zh: 528864635b577290
 /deepseek-ai-dsh-personality/use-this-package:
-  en: 1690d58514544284
-  zh: ba37125fe6cdffef
+  en: 4576c4033ac9e69e
+  zh: af0b14062e7515d5
 /deepseek-ai-dsh-personality/understand-the-implementation:
-  en: 5635a53003e87726
-  zh: 12f9936831b0af60
+  en: 6dd8f9f620a3b0c2
+  zh: 3aeb904bbd9d15d8
 /deepseek-ai-dsh-personality/model-experience:
   en: 215e7ba838619b7b
   zh: a311da3843709f90
@@ -27,8 +27,8 @@
   en: 93e0ea385cecfc90
   zh: 4389ad569fe430bd
 /deepseek-ai-dsh-personality/model-experience/the-personality-system-prompt-sections/what-the-model-sees:
-  en: 629baaf132a88a6e
-  zh: 804c8bd6e8f90287
+  en: 541449cc1b8daf95
+  zh: 72fc7c45538eb356
 /deepseek-ai-dsh-personality/model-experience/the-personality-system-prompt-sections/what-the-model-sees/profile-section-order-100:
   en: e91c68aecdd4cb3d
   zh: 9f0b97ccfea6cc25

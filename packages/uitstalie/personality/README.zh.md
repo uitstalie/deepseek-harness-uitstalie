@@ -1,5 +1,5 @@
 ---
-description: "personality 能力提供者：全局 PERSONALITY.md 档案、OUTPUT_STYLE.yaml 与 WRITING_RULES.yaml、三个稳定系统提示词段，以及只读的 personality_analyze 和仅 root 可用、同时拥有两个全局文件的 personality_apply 工具。"
+description: "personality 能力提供者：全局 PERSONALITY.md 档案、OUTPUT_STYLE.yaml 与 WRITING_RULES.yaml、五个稳定系统提示词段，以及只读的 personality_analyze 和仅 root 可用、同时拥有两个全局文件的 personality_apply 工具。"
 kind: "package-reference"
 ---
 
@@ -9,7 +9,7 @@ kind: "package-reference"
 
 ## 概述
 
-`dsh-personality` 让每个 agent 在 harness home 下拥有一份稳定、由用户拥有的档案。它读取四个全局文件（`PERSONALITY.md`、`OUTPUT_STYLE.yaml`、`SUPERAGENT_OUTPUT_STYLE.yaml`、`WRITING_RULES.yaml`），并按座位（seat）决定贡献哪些提示词段：对话座位收到档案与按 link 选择的输出风格，任务座位收到席位简报，两者都收到工作纪律与已启用写作规则。`personality_analyze` 以服务端持有的不透明令牌签发带证据的候选且不写文件；`personality_apply(candidates)` 只准备或读取待确认提案，必须由真实用户通过 `/personality approve <proposalId>` 确认。`personality_apply(writingRules)` 保持其规则动作与字面量 `confirm: true`。personality bundle 把本提供者与 `ui-personality`、`persona-card` 一起挂载；其页面承载输出风格、写作规则、角色卡配置与角色卡导入/删除。
+`dsh-personality` 让每个 agent 在 harness home 下拥有一份稳定、由用户拥有的档案。它读取四个全局文件（`PERSONALITY.md`、`OUTPUT_STYLE.yaml`、`SUPERAGENT_OUTPUT_STYLE.yaml`、`WRITING_RULES.yaml`），并注册五个稳定提示词段；与座位相关的文本在每次组装时从实时 Session preset 投影求值：对话座位收到档案与按 link 选择的输出风格，任务座位收到席位简报，两者都收到工作纪律与已启用写作规则。`personality_analyze` 以服务端持有的不透明令牌签发带证据的候选且不写文件；`personality_apply(candidates)` 只准备或读取待确认提案，必须由真实用户通过 `/personality approve <proposalId>` 确认。`personality_apply(writingRules)` 保持其规则动作与字面量 `confirm: true`。personality bundle 把本提供者与 `ui-personality`、`persona-card` 一起挂载；其页面承载输出风格、写作规则、角色卡配置与角色卡导入/删除。
 
 ## 目录
 
@@ -30,7 +30,7 @@ kind: "package-reference"
   name: '@deepseek-ai/dsh-personality'
 ```
 
-提供者的配置项是 `name`（身份模板里 `{{name}}` 的主体，缺省 `大肥鱼`）与 `outputStyleLinks`（显式的角色 → 槽位表）；省略的角色保持默认映射（super → super 槽，agent 与 subagent → ordinary 槽），未知角色或槽位在加载时失败。其余上限与路径都由设计固定。座位（seat）读取会话记录的 agent preset：`commander`、`cordis`、`allround` 与 `chat` 是对话座位（完整档案、完整输出风格）；`actor`、`reviewer`、`subagent-slim`、`minimal`、`standard`、`ptc` 是任务座位（两行身份，不渲染档案与输出风格）；未登记或缺失的 preset 回落到对话座位 `general-purpose`，没有记录 preset 的 subagent 按任务座位处理。它是硬组合依赖，需要 `ctx.dafeiyu`（组织者）、`ctx.dshStore`（全局 scope）、`ctx.fs`（旧档案备份移动）、`ctx.sessionQuery`（分析）与 `ctx.systemPrompt`（段序）；`name` 变量通过组织者的 `promptVariables` 接口点贡献在各 agent 作用域中，组织者的中性 `name` 兜底覆盖本能力停用、卸载或重载期间。组织后的贡献是 `scope: 'all'`；subagent 得到任务座位身份、工作纪律、写作规则和 `personality_analyze`，但收不到输出风格，也没有 `personality_apply`。对话 root 从角色 link 指向的槽位取 690：缺省普通 root 读 `OUTPUT_STYLE.yaml`，super root 读 `SUPERAGENT_OUTPUT_STYLE.yaml`。两个槽位相互独立；缺失槽位按该槽自己的默认值处理，不回退另一个文件。
+提供者的配置项是 `name`（身份模板里 `{{name}}` 的主体，缺省 `大肥鱼`）与 `outputStyleLinks`（显式的角色 → 槽位表）；省略的角色保持默认映射（super → super 槽，agent 与 subagent → ordinary 槽），未知角色或槽位在加载时失败。其余上限与路径都由设计固定。座位（seat）在每次组装时通过 `currentPresetId(ctx, session)` 读取：挂载 agent-preset registry 时以其实时投影为准，只有在未挂载 registry 时才使用创建时的 Session header。各档案为：`commander`、`cordis`、`allround` 与 `chat` 是对话座位（完整档案、完整输出风格）；`actor`、`reviewer`、`subagent-slim`、`minimal`、`standard`、`ptc` 是任务座位（两行身份，不渲染档案与输出风格）；未登记或缺失的 preset 回落到对话座位 `general-purpose`，没有记录 preset 的 subagent 按任务座位处理。它是硬组合依赖，需要 `ctx.dafeiyu`（组织者）、`ctx.dshStore`（全局 scope）、`ctx.fs`（旧档案备份移动）、`ctx.sessionQuery`（分析）与 `ctx.systemPrompt`（段序）；`name` 变量通过组织者的 `promptVariables` 接口点贡献在各 agent 作用域中，组织者的中性 `name` 兜底覆盖本能力停用、卸载或重载期间。组织后的贡献是 `scope: 'all'`；subagent 得到任务座位身份、工作纪律、写作规则和 `personality_analyze`，但收不到输出风格，也没有 `personality_apply`。对话 root 从角色 link 指向的槽位取 690：缺省普通 root 读 `OUTPUT_STYLE.yaml`，super root 读 `SUPERAGENT_OUTPUT_STYLE.yaml`。两个槽位相互独立；缺失槽位按该槽自己的默认值处理，不回退另一个文件。
 
 所有数据都在 `<DSH_HOME>/personality/` 下，`$DSH_HOME` 默认是 `~/.dsh`：
 
@@ -61,6 +61,7 @@ kind: "package-reference"
 - `src/agent-tools.ts` 定义两个模型面工具。`personality_apply` 只接受 `candidates`（对象，`action: 'prepare' | 'status'`；模型传入的布尔值或重新填写的 `kind`/`name`/`text`/`evidence` 永不作为权威）或 `writingRules` 其中之一，且仅限 root。candidates 路径从不批准或安装提案。
 - `src/writing-tool.ts` 支撑 `writingRules` 分支：校验 action，经 `writing-rules.ts` 修改文档，通过 store 的版本守卫写入并在 stale 时重试一次；失败返回可读的 `ok: false` 结果而不是抛栈。stale 冲突后会基于新读取的文档重新应用修改。
 - `src/defaults.ts` 保存首次激活的 seed 文本。`src/profile-prompt.ts` 渲染档案段。
+- 五个段始终按稳定名称注册。与座位相关的段在每次组装时读取实时 preset 投影，当前座位不使用该段时返回空文本；因此对空白 Session 切换 preset 会让下一次组装得到新的变量、非空段集合与工具面，无需重新注册段。
 
 提示词文本按 agent 缓存在 `WeakMap` 里。`onAgentCreated` 为该 agent 读取四个文件；`/personality approve` 成功写入提案后刷新调用会话所在的 agent，`personality_apply(writingRules)` 成功写入规则后刷新调用方。全局写入只保证调用方立即生效，其他活跃 agent 保留旧缓存，直到重新装配（新建会话或重启）；没有文件 watcher，所以在工具之外改文件只会到达之后新建的 agent，不会影响运行中的 agent。
 
@@ -72,7 +73,7 @@ kind: "package-reference"
 
 #### 模型看到什么
 
-对话座位收到四个段，order 为 100、300、690、695；任务座位收到 `harness:seat-brief`（order 100）、300、695，都通过 `getSectionOrder` 和中央 `SECTION_ORDERS` 表解析。第 690 段包含用户字段、固定的 `Write for the reader` 段，以及任何具体 style 条目。数据为空时该段渲染为空，所以在用户写入之前装配后的提示词不变。
+始终注册五个段：`personality` 与 `harness:seat-brief`（order 100）、`harness:working-discipline`（300）、`personality:output-style`（690）与 `personality:writing-rules`（695），都通过 `getSectionOrder` 和中央 `SECTION_ORDERS` 表解析。对话座位渲染档案、输出风格、工作纪律与写作规则；任务座位渲染座位 brief、工作纪律与写作规则。另一个座位的段文本为空，因此只有非空段进入模型提示词。第 690 段包含用户字段、固定的 `Write for the reader` 段，以及任何具体 style 条目。数据为空时该段渲染为空，所以在用户写入之前装配后的提示词不变。
 
 ##### 档案段（order 100）
 

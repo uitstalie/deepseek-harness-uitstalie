@@ -36,6 +36,7 @@ export type * from './projection.ts'
 export * from './consumed-work.ts'
 export { agentEvents, assembleContextFor, emitAgentEvent } from './dispatch.ts'
 export type { AgentEventDispatch, AgentSubjectEvent } from './dispatch.ts'
+export { currentPresetId } from './preset.ts'
 
 declare module '@deepseek-ai/cordis' {
   interface Context {

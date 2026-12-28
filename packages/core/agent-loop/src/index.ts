@@ -21,7 +21,7 @@ import type {
   ModelSelection,
   ModelSelectionProjectionState,
 } from '@deepseek-ai/dsh-agent'
-import { modelSelectionProjectionDefinition } from '@deepseek-ai/dsh-agent'
+import { currentPresetId, modelSelectionProjectionDefinition } from '@deepseek-ai/dsh-agent'
 import { errorChain, type ReasoningEffortId } from '@deepseek-ai/dsh-llm'
 import type { Session, SessionHeader, SessionId } from '@deepseek-ai/dsh-session'
 import type { SessionData } from '@deepseek-ai/dsh-session-data'
@@ -78,8 +78,9 @@ const DEFAULT_SEAT_IDENTITY: SeatIdentity = Object.freeze({
  * @param context - assembly context; diagnostics without a session use the default seat.
  * @returns the registered identity, or the default for an absent or unregistered preset.
  */
-function seatIdentityOf(context: AssembleContext): SeatIdentity {
-  const presetId = context.session?.header.agentPreset ?? context.agent?.session.header.agentPreset
+function seatIdentityOf(ctx: Context, context: AssembleContext): SeatIdentity {
+  const session = context.session ?? context.agent?.session
+  const presetId = session === undefined ? undefined : currentPresetId(ctx, session)
   return (presetId === undefined ? undefined : SEAT_IDENTITIES[presetId]) ?? DEFAULT_SEAT_IDENTITY
 }
 
@@ -382,8 +383,8 @@ export class AgentLoop extends Service {
     ctx.effect(() => ctx.agents.setFactory(this.factory), 'agentLoop.setFactory()')
     ctx.systemPrompt.variable('provider', context => context.modelSelection?.provider ?? context.agent?.options.provider)
     ctx.systemPrompt.variable('model', context => context.modelSelection?.model ?? context.agent?.options.model)
-    ctx.systemPrompt.variable('seat', context => seatIdentityOf(context).seat)
-    ctx.systemPrompt.variable('seat_duties', context => seatIdentityOf(context).duties)
+    ctx.systemPrompt.variable('seat', context => seatIdentityOf(ctx, context).seat)
+    ctx.systemPrompt.variable('seat_duties', context => seatIdentityOf(ctx, context).duties)
 
     for (const { id, sessionId, cwd, resumeSessionId, ...options } of this.config.agents) {
       const meta = cwd === undefined ? {} : { cwd }

@@ -19,6 +19,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import type { Context } from '@deepseek-ai/cordis'
+import { assembleContextFor } from '@deepseek-ai/dsh-agent'
 import type { Agent, AgentHandle } from '@deepseek-ai/dsh-agent'
 import type { ProfileContext } from '@deepseek-ai/dsh-app-boot'
 import { brandString } from '@deepseek-ai/dsh-brand'
@@ -285,5 +286,52 @@ describe.skipIf(!existsSync(join(root, 'apps/cli/lib/bin.js')))('Presets under t
       await ctx.loader.await()
       for (const preset of presets) await remountPreset(preset)
     }
+  }, 120_000)
+
+  it('reads the live preset projection for seat variables and tools after a pre-turn select', async () => {
+    const create = async (id: string, header: string | undefined, mounted: string): Promise<Agent> => {
+      const handle = await ctx.agents.create({
+        sessionId: brandString<SessionId>(id),
+        meta: { cwd: workspace, ...(header === undefined ? {} : { agentPreset: header }) },
+        agentOptions: { provider: 'preset-test', model: 'scripted' },
+        setup: scoped => ctx.agentPresets.mount(scoped, mounted).then(() => undefined),
+      })
+      handles.add(handle)
+      return handle.agent
+    }
+    const face = (agent: Agent): string[] => ctx.tools.getAll(agent).map(tool => tool.name).sort()
+    const seat = async (agent: Agent): Promise<string | undefined> =>
+      (await ctx.systemPrompt.assemble(assembleContextFor(agent))).variables.seat
+
+    const directStandard = await create('f5-direct-standard', 'standard', 'standard')
+    const directCordis = await create('f5-direct-cordis', 'cordis', 'cordis')
+    const forward = await create('f5-forward', 'standard', 'standard')
+    await ctx.agentPresets.select(forward, 'cordis')
+    expect(await seat(forward)).toBe('general-purpose')
+    expect(face(forward)).toEqual(face(directCordis))
+
+    const backward = await create('f5-backward', 'cordis', 'cordis')
+    await ctx.agentPresets.select(backward, 'standard')
+    expect(await seat(backward)).toBe('standard')
+    expect(face(backward)).toEqual(face(directStandard))
+
+    const adapter = new ChatFaceModel()
+    const unregister = ctx.llm.registerAdapter(['f5-face'], adapter)
+    onTestFinished(unregister)
+    const headerless = await ctx.agents.create({
+      sessionId: brandString<SessionId>('f5-headerless'),
+      meta: { cwd: workspace },
+      agentOptions: { provider: 'f5-face', model: 'f5-face' },
+      setup: scoped => ctx.agentPresets.mount(scoped, 'standard').then(() => undefined),
+    })
+    handles.add(headerless)
+    headerless.agent.followup(createUserMessage({
+      content: [{ type: 'text', text: 'Reply with Ready.' }],
+      source: { kind: 'user' },
+    }))
+    await headerless.agent.whenIdle()
+    const recorded = headerless.agent.session.snapshotEvents().find(event => event.type === 'agent-preset/selected')
+    expect(recorded?.data).toEqual({ agentPreset: 'standard' })
+    expect(await seat(headerless.agent)).toBe('standard')
   }, 120_000)
 })

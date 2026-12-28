@@ -20,12 +20,12 @@
  * @module @deepseek-ai/dsh-personality
  */
 
-import type { Agent } from '@deepseek-ai/dsh-agent'
+import { currentPresetId, type Agent } from '@deepseek-ai/dsh-agent'
 import { join } from 'node:path'
 import type { Context } from '@deepseek-ai/cordis'
 import z from '@deepseek-ai/schemastery'
 import type { Contribution, ContributionRuntime } from '@deepseek-ai/dsh-dafeiyu'
-import type { PromptSection } from '@deepseek-ai/dsh-system-prompt'
+import type { AssembleContext, PromptSection } from '@deepseek-ai/dsh-system-prompt'
 import { personalityAnalyzeTool, personalityApplyTool } from './agent-tools.ts'
 import { approveAndApplyPersonalityProposal, rejectPersonalityProposal } from './apply.ts'
 import { registerPersonalityCommands } from './commands.ts'
@@ -202,7 +202,9 @@ async function createContribution(
  *
  * A dialogue seat renders the full profile and the output style; a task seat
  * renders the two-line identity instead and no output style. The working
- * discipline and the writing rules render for every seat.
+ * discipline and the writing rules render for every seat. All five sections
+ * stay registered and each seat-dependent text evaluates the live Session
+ * preset projection per assembly; a non-current seat's section text is empty.
  * @param ctx - context supplying the central section orders.
  * @param agent - agent whose Session preset selects the seat.
  * @param promptTexts - per-agent rendered file bundle.
@@ -216,43 +218,41 @@ function sectionsFor(
   fallback: PromptBundle,
 ): readonly PromptSection[] {
   const bundle = (): PromptBundle => promptTexts.get(agent) ?? fallback
-  // A child without a recorded preset is still a task seat: the role names the
-  // narrow face even when no preset header has been written yet.
-  const profile = seatProfileFor(agent.session.header.agentPreset
-    ?? ((agent.role ?? 'agent') === 'subagent' ? 'subagent-slim' : undefined))
-  const sections: PromptSection[] = []
-  if (profile.persona === 'full') {
-    sections.push({
+  const profileFor = (context: AssembleContext) => {
+    const subject = context.agent ?? agent
+    const presetId = currentPresetId(ctx, context.session ?? subject.session)
+    // A child without a recorded preset is still a task seat: the role names
+    // the narrow face even when no preset has been recorded yet.
+    return seatProfileFor(presetId
+      ?? ((subject.role ?? 'agent') === 'subagent' ? 'subagent-slim' : undefined))
+  }
+  return [
+    {
       name: PROFILE_SECTION_NAME,
       order: ctx.systemPrompt.getSectionOrder(PROFILE_ORDER_NAME),
-      text: () => bundle().profile,
-    })
-  }
-  if (profile.persona === 'brief') {
-    sections.push({
+      text: context => profileFor(context).persona === 'full' ? bundle().profile : '',
+    },
+    {
       name: SEAT_BRIEF_SECTION_NAME,
       order: ctx.systemPrompt.getSectionOrder(PROFILE_ORDER_NAME),
-      text: SEAT_BRIEF_TEXT,
-    })
-  }
-  sections.push({
-    name: WORKING_DISCIPLINE_SECTION_NAME,
-    order: ctx.systemPrompt.getSectionOrder(WORKING_DISCIPLINE_ORDER_NAME),
-    text: WORKING_DISCIPLINE_TEXT,
-  })
-  if (profile.style === 'full') {
-    sections.push({
+      text: context => profileFor(context).persona === 'brief' ? SEAT_BRIEF_TEXT : '',
+    },
+    {
+      name: WORKING_DISCIPLINE_SECTION_NAME,
+      order: ctx.systemPrompt.getSectionOrder(WORKING_DISCIPLINE_ORDER_NAME),
+      text: WORKING_DISCIPLINE_TEXT,
+    },
+    {
       name: OUTPUT_STYLE_SECTION_NAME,
       order: ctx.systemPrompt.getSectionOrder(OUTPUT_STYLE_ORDER_NAME),
-      text: () => bundle().outputStyle,
-    })
-  }
-  sections.push({
-    name: WRITING_RULES_SECTION_NAME,
-    order: ctx.systemPrompt.getSectionOrder(WRITING_RULES_ORDER_NAME),
-    text: () => bundle().writingRules,
-  })
-  return sections
+      text: context => profileFor(context).style === 'full' ? bundle().outputStyle : '',
+    },
+    {
+      name: WRITING_RULES_SECTION_NAME,
+      order: ctx.systemPrompt.getSectionOrder(WRITING_RULES_ORDER_NAME),
+      text: () => bundle().writingRules,
+    },
+  ]
 }
 
 /** Section text when a configuration file exists but cannot be read. */

@@ -151,7 +151,7 @@ loop 在发布工厂前等待必需的注册完成。它对模型选择和 inbox
 
 #### 模型看到什么
 
-模型收到派生消息（含初始系统指令和追加段更新）及可见工具 schema。循环提供 `provider`、`model` 以及座位变量 `seat` 与 `seat_duties`（由会话记录的 agent preset 解析；缺失或未登记的 preset 读作 `general-purpose`）；working-directory-context 提供必需的用户上下文。请求头记录活跃工具，名称变化独立于模型能力发出 `developer/message`。请求携带 `Session.toolHistory()`，用于适配器拥有的声明。
+模型收到派生消息（含初始系统指令和追加段更新）及可见工具 schema。循环提供 `provider`、`model` 以及座位变量 `seat` 与 `seat_duties`（每次组装通过 `currentPresetId(ctx, session)` 解析：挂载 registry 时使用实时 agent-preset 投影，否则使用 Session header；缺失或未登记的 preset 读作 `general-purpose`）；working-directory-context 提供必需的用户上下文。请求头记录活跃工具，名称变化独立于模型能力发出 `developer/message`。请求携带 `Session.toolHistory()`，用于适配器拥有的声明。
 
 #### Token 影响
 

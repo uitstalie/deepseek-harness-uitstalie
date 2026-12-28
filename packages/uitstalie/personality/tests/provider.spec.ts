@@ -8,6 +8,7 @@ import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { Context } from '@deepseek-ai/cordis'
+import Loader from '@deepseek-ai/cordis-plugin-loader'
 import FeatureService from '@deepseek-ai/dsh-feature'
 import type { Fiber } from '@deepseek-ai/cordis'
 import type { Agent } from '@deepseek-ai/dsh-agent'
@@ -19,6 +20,7 @@ import { SessionId } from '@deepseek-ai/dsh-session'
 import { renderPrompt } from '@deepseek-ai/dsh-system-prompt'
 import SessionQuery from '@deepseek-ai/dsh-session-query'
 import { createDshStore } from '@deepseek-ai/dsh-store-atom/src/api.ts'
+import AgentPresetRegistry from '@deepseek-ai/dsh-agent-preset-registry'
 import {
   mountAgentLoopTestDependencies,
   mountAgentLoopTestHarness,
@@ -40,6 +42,7 @@ import { DEFAULT_OUTPUT_STYLE } from '../src/defaults.ts'
 import { analyzePersonality } from '../src/analyze.ts'
 import { WRITING_RULES_SECTION_NAME, writingRulesPath } from '../src/writing-rules.ts'
 import { WORKING_DISCIPLINE_TEXT } from '../src/working-discipline.ts'
+import { MockAdapter, textResponse } from '../../../core/agent-loop/tests/mock-adapter.ts'
 
 const signal = new AbortController().signal
 
@@ -379,8 +382,8 @@ test('child agents get the task-seat identity and analyze, but not apply or outp
   await until(() => mounted.ctx.tools.get('personality_analyze', child.agent) !== undefined)
 
   expect(await sectionText(mounted.ctx, child.agent, SEAT_BRIEF_SECTION_NAME)).toBe(SEAT_BRIEF_TEXT)
-  expect(await sectionText(mounted.ctx, child.agent, 'personality')).toBeUndefined()
-  expect(await sectionText(mounted.ctx, child.agent, 'personality:output-style')).toBeUndefined()
+  expect(await sectionText(mounted.ctx, child.agent, 'personality')).toBe('')
+  expect(await sectionText(mounted.ctx, child.agent, 'personality:output-style')).toBe('')
   expect(await sectionText(mounted.ctx, child.agent, 'personality:writing-rules')).toBeDefined()
   expect(mounted.ctx.tools.schemas(child.agent).map(schema => schema.name)).not.toContain('personality_apply')
   expect(mounted.ctx.tools.get('write_like_human', child.agent)).toBeUndefined()
@@ -412,13 +415,13 @@ test('the recorded preset selects the seat sections', async () => {
   await settle()
 
   expect(await sectionText(mounted.ctx, actor, SEAT_BRIEF_SECTION_NAME)).toBe(SEAT_BRIEF_TEXT)
-  expect(await sectionText(mounted.ctx, actor, 'personality')).toBeUndefined()
-  expect(await sectionText(mounted.ctx, actor, 'personality:output-style')).toBeUndefined()
+  expect(await sectionText(mounted.ctx, actor, 'personality')).toBe('')
+  expect(await sectionText(mounted.ctx, actor, 'personality:output-style')).toBe('')
   expect(await sectionText(mounted.ctx, actor, 'personality:writing-rules')).toBeDefined()
 
   expect(await sectionText(mounted.ctx, commander, 'personality')).toBe(renderPersonalitySection(entries))
   expect(await sectionText(mounted.ctx, commander, 'personality:output-style')).toBeDefined()
-  expect(await sectionText(mounted.ctx, commander, SEAT_BRIEF_SECTION_NAME)).toBeUndefined()
+  expect(await sectionText(mounted.ctx, commander, SEAT_BRIEF_SECTION_NAME)).toBe('')
   const discipline = await sectionText(mounted.ctx, commander, 'harness:working-discipline')
   expect(discipline).toContain('Object discipline:')
   expect(discipline).toContain(WORKING_DISCIPLINE_TEXT)
@@ -428,6 +431,90 @@ test('the recorded preset selects the seat sections', async () => {
   expect(discipline).toContain('Record discipline:')
   await actorHandle.dispose()
   await commanderHandle.dispose()
+})
+
+test('a preset selected before the first turn changes live seat sections and variables in both directions', async () => {
+  await seedGlobal([entry('identity', 'role', '独立开发者。'), entry('style', 'language', '用中文回答。')])
+  const mounted = await mount()
+  await mounted.ctx.plugin(Loader)
+  await mounted.ctx.plugin(AgentPresetRegistry, { default: 'standard' })
+  await mounted.ctx.agentPresets.register({ id: 'standard', plugins: [] })
+  await mounted.ctx.agentPresets.register({ id: 'cordis', plugins: [] })
+
+  const create = async (id: string, header: 'standard' | 'cordis') => {
+    const handle = await mounted.ctx.agents.create({
+      sessionId: SessionId(id),
+      meta: { agentPreset: header, cwd: project },
+      setup: async (agentCtx) => { await mounted.ctx.agentPresets.mount(agentCtx, header) },
+    })
+    await until(() => mounted.ctx.tools.get('personality_analyze', handle.agent) !== undefined)
+    await settle()
+    return handle
+  }
+  const inspect = async (agent: Agent) => {
+    const assembly = await mounted.ctx.systemPrompt.assemble(assembleContextFor(agent))
+    return {
+      seat: assembly.variables.seat,
+      duties: assembly.variables.seat_duties,
+      visible: assembly.sections.filter(section => section.text !== '').map(section => section.name),
+      text: (name: string) => assembly.sections.find(section => section.name === name)?.text ?? '',
+    }
+  }
+
+  const forward = await create('f5-forward', 'standard')
+  await mounted.ctx.agentPresets.select(forward.agent, 'cordis')
+  const f = await inspect(forward.agent)
+  expect(f.seat).toBe('general-purpose')
+  expect(f.duties).toContain('open-ended tasks')
+  expect(f.visible).toEqual(expect.arrayContaining([
+    'personality', 'personality:output-style', 'harness:working-discipline',
+  ]))
+  expect(f.visible).not.toContain('harness:seat-brief')
+  expect(f.text('personality')).toContain('独立开发者')
+
+  const backward = await create('f5-backward', 'cordis')
+  await mounted.ctx.agentPresets.select(backward.agent, 'standard')
+  const b = await inspect(backward.agent)
+  expect(b.seat).toBe('standard')
+  expect(b.duties).toContain('one task with the standard tool set')
+  expect(b.visible).toEqual(expect.arrayContaining([
+    'harness:seat-brief', 'harness:working-discipline',
+  ]))
+  expect(b.visible).not.toContain('personality')
+  expect(b.visible).not.toContain('personality:output-style')
+
+  await forward.dispose()
+  await backward.dispose()
+})
+
+test('a headerless session records its composed preset before its first turn and renders that seat', async () => {
+  const mounted = await mount()
+  await mounted.ctx.plugin(Loader)
+  await mounted.ctx.plugin(AgentPresetRegistry, { default: 'standard' })
+  await mounted.ctx.agentPresets.register({ id: 'standard', plugins: [] })
+  const adapter = new MockAdapter([textResponse('ok')])
+  const unregister = mounted.ctx.llm.registerAdapter(['mock'], adapter)
+  const handle = await mounted.ctx.agents.create({
+    sessionId: SessionId('f5-headerless'),
+    meta: { cwd: project },
+    agentOptions: { provider: 'mock', model: 'mock' },
+    setup: async (agentCtx) => { await mounted.ctx.agentPresets.mount(agentCtx, 'standard') },
+  })
+  handle.agent.followup(createUserMessage({
+    content: [{ type: 'text', text: 'hello' }],
+    source: { kind: 'user' },
+  }))
+  await handle.agent.whenIdle()
+
+  const recorded = handle.agent.session.snapshotEvents().find(event => event.type === 'agent-preset/selected')
+  expect(recorded?.data).toEqual({ agentPreset: 'standard' })
+  const assembly = await mounted.ctx.systemPrompt.assemble(assembleContextFor(handle.agent))
+  expect(assembly.variables.seat).toBe('standard')
+  const visible = assembly.sections.filter(section => section.text !== '').map(section => section.name)
+  expect(visible).toContain('harness:seat-brief')
+  expect(visible).not.toContain('personality')
+  unregister()
+  await handle.dispose()
 })
 
 test('role selects an independent output-style slot for ordinary and super roots', async () => {
@@ -516,7 +603,7 @@ test('the fixed reader paragraph renders for dialogue seats only', async () => {
     const rendered = sections.map(section => section.text).join('\n')
     const style = sections.find(section => section.name === 'personality:output-style')?.text
     if (taskSeats.includes(preset)) {
-      expect(style, preset).toBeUndefined()
+      expect(style, preset).toBe('')
       expect(rendered, preset).not.toContain('Write for the reader')
     } else {
       expect(style, preset).toContain('Write for the reader')
