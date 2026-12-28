@@ -14,6 +14,8 @@ English | [中文](README.zh.md)
 
 > 2026-12-26 (investigation recorded): the instrumented investigation of the packaged smoke `/desktop-smoke-install` 120-second timeout is recorded: investigation/diagnosis complete, evidence only; no code, timeout-threshold, or delivered-artifact change; pending decisions not approved; incidental defects await user decision. Investigation completion does not mean a product fix or passing acceptance. Document: [Packaged smoke `/desktop-smoke-install` 120-second timeout: instrumented investigation](packaged-smoke-install-timeout-investigation.md).
 
+> 2026-12-28 (design recorded): the code_lint rules and tool design is recorded to carry code conventions uniformly, covering architecture and evolution discipline that compilers, type checking, formatting, existing linters, and tests do not catch. This is design only: no tool, plugin, or rule code is implemented, and the rules and phases await review. Document: [code_lint rules and tool](code-lint-rules-and-tool.md).
+
 ## Optimization items
 
 Items carried into v4.5 for evaluation. Recording an item here neither changes the v4 conclusions nor, unless its status entry records delivered work, changes the current tool face or installed build.
@@ -76,6 +78,13 @@ Items carried into v4.5 for evaluation. Recording an item here neither changes t
 - Direction: the 2026-12-25 user instruction says dispatch capability and big-picture awareness have become poor and dev needs improvement.
 - Scope: one dispatch-level write reservation per workspace root, a read-only overview across registered workspaces, and supervision discipline. The draft records the relationship to the per-call write lease, completion notices, memory scoping, the 2026-12-24 audit status, and the boundary from `.dsh` workspace indexes and workspace records; open points a–f are user-confirmed and g keeps the audit status.
 - Document: [Dispatch control and operating overview](dispatch-control-and-overview.md). The document records the problem and evidence, write reservation, operating overview, supervision discipline, resolved open points, and verification status with remaining validation.
+
+### code_lint rules and tool
+
+- Status: design only; not implemented | 2026-12-28 | No `code_lint` tool, plugin, rule, adapter, CLI, or CI integration exists; the design records the rules, tool and CLI/CI architecture, workflow, and phases awaiting review.
+- Direction: the 2026-12-28 user instruction adds a `code_lint` design to v4.5 to carry code conventions uniformly, including the "patch on patch" kind of non-compliance.
+- Scope: unify code-convention checks for architecture and evolution discipline that the compiler, type checking, formatting, existing linter, duplication check, and tests do not catch; `writing_lint` continues to own non-code documents. Deterministic violations and semantic leads are separate, findings carry evidence, and uncovered checks are reported instead of passing silently.
+- Document: [code_lint rules and tool](code-lint-rules-and-tool.md). The document records the rule groups and stable IDs, rule metadata and single authority, tool and shared-engine architecture, output and blocking semantics, workflow and governance, and the staged MVP.
 
 ## Review items
 

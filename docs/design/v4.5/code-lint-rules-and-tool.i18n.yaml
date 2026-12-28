@@ -1,0 +1,64 @@
+# Bilingual-pair consistency record for code-lint-rules-and-tool.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write docs/design/v4.5/code-lint-rules-and-tool.md
+/code-lint-unified-code-convention-tool-and-rules:
+  en: 3f69e9bb1835987e
+  zh: 306dd88bd1233d0d
+/code-lint-unified-code-convention-tool-and-rules/conclusion:
+  en: aff1b7da2aad1f19
+  zh: 5b8ced7b5196b48f
+/code-lint-unified-code-convention-tool-and-rules/first-rule-sources-f1-f7-remediation-cases:
+  en: 0f30b3861298bc1d
+  zh: 2b90a96b501a9a42
+/code-lint-unified-code-convention-tool-and-rules/rule-groups-and-stable-rule-ids:
+  en: b0dd9e8a8edbef64
+  zh: 3fbb0de9b17cdad8
+/code-lint-unified-code-convention-tool-and-rules/not-every-multi-condition-compatibility-layer-or-validation-is-a-smell:
+  en: 434ea328b201018f
+  zh: ea12b6cf12d7b6da
+/code-lint-unified-code-convention-tool-and-rules/rule-model-and-single-authority:
+  en: 4d022d1fbd305f38
+  zh: 121fe7b7833bd648
+/code-lint-unified-code-convention-tool-and-rules/tool-and-execution-architecture:
+  en: 9cec1c02ba08e929
+  zh: f3d166b8973fcd01
+/code-lint-unified-code-convention-tool-and-rules/tool-and-execution-architecture/shared-engine-and-entries:
+  en: e0e741e87e9ff93f
+  zh: 60d116d849dac127
+/code-lint-unified-code-convention-tool-and-rules/tool-and-execution-architecture/input-contract:
+  en: f6cdc3afa75577b6
+  zh: 360601d7bd14c1f9
+/code-lint-unified-code-convention-tool-and-rules/tool-and-execution-architecture/output-and-evidence:
+  en: b356e88189346c64
+  zh: 69afd3edfdc4e966
+/code-lint-unified-code-convention-tool-and-rules/tool-and-execution-architecture/diff-checks-and-whole-repository-audit:
+  en: df913c0ddebad024
+  zh: 6a8d0f07a4210fb0
+/code-lint-unified-code-convention-tool-and-rules/tool-and-execution-architecture/exit-and-blocking:
+  en: 757ce2f8e028a39d
+  zh: e51bc2c55a995f0b
+/code-lint-unified-code-convention-tool-and-rules/tool-and-execution-architecture/detection-layers:
+  en: 0b78d0809d3c1eb0
+  zh: e8329ac6dcfb4cbc
+/code-lint-unified-code-convention-tool-and-rules/tool-and-execution-architecture/the-tool-itself-must-not-skip-silently:
+  en: d6bbb1218f55275a
+  zh: c1cd95da16966003
+/code-lint-unified-code-convention-tool-and-rules/workflow-and-governance:
+  en: da6857c986d8de4c
+  zh: 9ef26001f876b52b
+/code-lint-unified-code-convention-tool-and-rules/workflow-and-governance/workflow-and-division-of-labor:
+  en: eea12f26734cc239
+  zh: 55aeba74dd0bdd52
+/code-lint-unified-code-convention-tool-and-rules/workflow-and-governance/rule-lifecycle-and-preventing-patch-accretion:
+  en: 2f6a3301f727970b
+  zh: c011b04f4b1f74fc
+/code-lint-unified-code-convention-tool-and-rules/workflow-and-governance/suppression-and-exceptions:
+  en: 083339f73edaff88
+  zh: cd6f7ad93783ba76
+/code-lint-unified-code-convention-tool-and-rules/workflow-and-governance/mvp-and-later-phases:
+  en: 4c7cd4160de70fcd
+  zh: 787f38e70a92537c
+/code-lint-unified-code-convention-tool-and-rules/design-status-and-verification-boundary:
+  en: b38cb3453339b1e5
+  zh: 7152dff082055b67
