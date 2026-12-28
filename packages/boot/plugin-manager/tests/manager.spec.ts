@@ -17,7 +17,8 @@ import {
   reconcileProfilePatches, PluginPackages, readPluginMeta, getDshRuntimeVersion,
   type ProfileContext, type RuntimeResolution,
 } from '@deepseek-ai/dsh-app-boot'
-import { OPTIONAL_BUNDLES, OFFICIAL_ON_DEMAND_CATALOG } from '@deepseek-ai/dsh-official-bundles'
+import { OPTIONAL_BUNDLES, OFFICIAL_ON_DEMAND_CATALOG, PROFILE_TEMPLATES } from '@deepseek-ai/dsh-official-bundles'
+import FeatureService from '@deepseek-ai/dsh-feature'
 import PluginManager, { type Config, type PluginChange, type PluginInstallLogChunk, type PluginInstallProgress, type PluginInstallRequestId } from '../src/index.ts'
 import type { PluginEntryId, PluginOperation } from '../src/types.ts'
 import Hmr from '@deepseek-ai/dsh-hmr'
@@ -1679,6 +1680,20 @@ it.each(OPTIONAL_BUNDLES)('offers %s switched off and never removable', async (o
   expect((await manager.listBundles()).find(row => row.name === offered))
     .toMatchObject({ enabled: true, optional: true, selectedByDefault: false, removable: false })
   expect(await manager.removeBundle(offered)).toMatchObject({ changed: false, application: 'failed' })
+})
+
+it('derives selectedByDefault from the shipped template with or without a feature service', async () => {
+  const { ctx, manager, dir, profile } = await fixture()
+  const sessionSearch = '@deepseek-ai/dsh-experimental-session-search'
+  const manifest = readProfileManifest('test', dir)
+  manifest.dsh = { profile: { bundles: [...PROFILE_TEMPLATES.web.bundles] } }
+  writeFileSync(join(dir, 'package.json'), JSON.stringify(manifest))
+  profile.name = 'web'
+  expect((await manager.listBundles()).find(row => row.name === sessionSearch))
+    .toMatchObject({ enabled: true, selectedByDefault: true })
+  await ctx.plugin(FeatureService, {})
+  expect((await manager.listBundles()).find(row => row.name === sessionSearch))
+    .toMatchObject({ enabled: true, selectedByDefault: true })
 })
 
 it('removes a selected bundle no dependency holds by deselecting it without pnpm', async () => {

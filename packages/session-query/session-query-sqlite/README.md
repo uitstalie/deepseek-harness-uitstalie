@@ -9,7 +9,7 @@ English | [中文](README.zh.md)
 
 ## Summary
 
-Use this package to add ranked SQLite FTS5 search across session history, across sessions or within one session, with cursor pagination. It indexes live and persisted history in a separate derived database, so searches never modify the session-persistence store; exact reads, filters, and traces stay available through the same query API. Search is opt-in; configure `openAt` to open the index at startup, on first search, or never. The durable index survives restarts, and `indexAt: startup` builds missing rows in the background while searches report progress. Results match tokens and phrases, not arbitrary substrings. <!-- uitstalie-deepseek-flash, 2026/12/05, P26, 记录落盘索引与后台建库 -->
+Use this package to add ranked SQLite FTS5 search across session history, across sessions or within one session, with cursor pagination. It indexes live and persisted history in a separate derived database, so searches never modify the session-persistence store; exact reads, filters, and traces stay available through the same query API. Search is opt-in; configure `openAt` to open the index at startup, on first search, or never. The durable index survives restarts, and `indexAt: startup` builds missing rows in the background while searches report progress. The plugin's own `openAt` and `indexAt` configuration is the only owner of opening the index and scheduling its background build. Results match tokens and phrases, not arbitrary substrings. <!-- uitstalie-deepseek-flash, 2026/12/05, P26, 记录落盘索引与后台建库 -->
 
 ## Table of Contents
 

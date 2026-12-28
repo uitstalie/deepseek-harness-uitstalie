@@ -38,9 +38,7 @@ test('every defined feature defaults to enabled', async () => {
   expect(service.workspaceDecisionSeam.isEnabled()).toBe(true)
   expect(service.workspaceDispatchRelations.isEnabled()).toBe(true)
   expect(service.workspaceStorageMirror.isEnabled()).toBe(true)
-  expect(service.sessionIndexStatus.isEnabled()).toBe(true)
   expect(service.providerDeveloperInstructions.isEnabled()).toBe(true)
-  expect(service.sessionSearchDefaultBundle.isEnabled()).toBe(true)
   expect(service.systemReminderFence.isEnabled()).toBe(true)
 })
 
@@ -75,6 +73,12 @@ test('the build-time layer wins over the runtime layer', () => {
 test('a non-boolean runtime value is rejected at load', async () => {
   ctx = new Context()
   await expect(ctx.plugin(FeatureService, { softToolPolicy: 'yes' } as never)).rejects.toThrow()
+})
+
+test('an unknown feature switch is rejected at load with the available names', async () => {
+  ctx = new Context()
+  await expect(ctx.plugin(FeatureService, { sessionIndexStatus: true } as never))
+    .rejects.toThrow(`feature: unknown switch sessionIndexStatus; available switches: ${FEATURE_NAMES.join(', ')}`)
 })
 
 test('the helper reads disabled while no feature entry is composed', async () => {

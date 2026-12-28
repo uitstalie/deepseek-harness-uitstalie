@@ -43,12 +43,8 @@ export interface Config {
   workspaceDispatchRelations?: boolean
   /** The per-domain storage mirror seam for the workspace storage dual write. Defaults to `true`. */
   workspaceStorageMirror?: boolean
-  /** The background session-search index build and the index build status report. Defaults to `true`. */
-  sessionIndexStatus?: boolean
   /** Keeping non-tool developer instructions on routes without tool updates. Defaults to `true`. */
   providerDeveloperInstructions?: boolean
-  /** The session-search optional bundle selected by default in shipped profile templates. Defaults to `true`. */
-  sessionSearchDefaultBundle?: boolean
   /** Neutralizing system-reminder delimiters in contributed runtime-context text. Defaults to `true`. */
   systemReminderFence?: boolean
 }
@@ -90,9 +86,7 @@ export class FeatureService extends Service {
     workspaceDecisionSeam: z.boolean().default(FEATURES.workspaceDecisionSeam.runtimeDefault),
     workspaceDispatchRelations: z.boolean().default(FEATURES.workspaceDispatchRelations.runtimeDefault),
     workspaceStorageMirror: z.boolean().default(FEATURES.workspaceStorageMirror.runtimeDefault),
-    sessionIndexStatus: z.boolean().default(FEATURES.sessionIndexStatus.runtimeDefault),
     providerDeveloperInstructions: z.boolean().default(FEATURES.providerDeveloperInstructions.runtimeDefault),
-    sessionSearchDefaultBundle: z.boolean().default(FEATURES.sessionSearchDefaultBundle.runtimeDefault),
     systemReminderFence: z.boolean().default(FEATURES.systemReminderFence.runtimeDefault),
   })
 
@@ -101,6 +95,10 @@ export class FeatureService extends Service {
 
   constructor(ctx: Context, config: Config) {
     super(ctx, FEATURE_SERVICE)
+    const unknown = Object.keys(config).filter(key => !Object.hasOwn(FEATURES, key))
+    if (unknown.length > 0) {
+      throw new Error(`feature: unknown switch ${unknown.join(', ')}; available switches: ${FEATURE_NAMES.join(', ')}`)
+    }
     this.values = Object.freeze(Object.fromEntries(
       FEATURE_NAMES.map(name => [name, config[name] ?? FEATURES[name].runtimeDefault]),
     ) as Record<FeatureName, boolean>)
@@ -156,12 +154,8 @@ export class FeatureService extends Service {
   get workspaceDispatchRelations(): FeatureHandle { return this.handles.workspaceDispatchRelations }
   /** The per-domain storage mirror seam for the workspace storage dual write. */
   get workspaceStorageMirror(): FeatureHandle { return this.handles.workspaceStorageMirror }
-  /** The background session-search index build and the index build status report. */
-  get sessionIndexStatus(): FeatureHandle { return this.handles.sessionIndexStatus }
   /** Keeping non-tool developer instructions on routes without tool updates. */
   get providerDeveloperInstructions(): FeatureHandle { return this.handles.providerDeveloperInstructions }
-  /** The session-search optional bundle selected by default in shipped profile templates. */
-  get sessionSearchDefaultBundle(): FeatureHandle { return this.handles.sessionSearchDefaultBundle }
   /** Neutralizing system-reminder delimiters in contributed runtime-context text. */
   get systemReminderFence(): FeatureHandle { return this.handles.systemReminderFence }
 }

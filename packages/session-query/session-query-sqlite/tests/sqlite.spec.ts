@@ -3,7 +3,6 @@ import type { ContextFormed } from '@deepseek-ai/dsh-llm'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { Context, type Fiber } from '@deepseek-ai/cordis'
 import { brandString } from '@deepseek-ai/dsh-brand'
-import FeatureService from '@deepseek-ai/dsh-feature'
 import { DatabaseSync } from 'node:sqlite'
 import { chmod, mkdir, mkdtemp, rm, stat, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -2149,7 +2148,6 @@ describe('session search index build lifecycle', () => {
     config: ConstructorParameters<typeof SqliteSessionQueryEngine>[1],
   ): Promise<Context> => {
     const ctx = new Context()
-    await ctx.plugin(FeatureService, {})
     await ctx.plugin(MemorySessionDataService)
     await ctx.plugin(SessionStore)
     await ctx.plugin(SessionProjectionRegistry)
@@ -2158,22 +2156,7 @@ describe('session search index build lifecycle', () => {
     return ctx
   }
 
-  it('skips the startup build and reports ready when feature.sessionIndexStatus is disabled', async () => {
-    const path = await temporaryPath('disabled-build.db')
-    TestPersistence.reset([{ meta: header('disabled-build'), events: messageEvents('needle') }])
-    const ctx = new Context()
-    await ctx.plugin(FeatureService, { sessionIndexStatus: false })
-    await ctx.plugin(MemorySessionDataService)
-    await ctx.plugin(SessionStore)
-    await ctx.plugin(SessionProjectionRegistry)
-    await ctx.plugin(TestPersistence)
-    await ctx.plugin(SqliteSessionQueryEngine, { path, openAt: 'startup', indexAt: 'startup' })
-    expect(ctx.sessionQuery.searchIndexStatus()).toEqual({ state: 'ready' })
-    expect(TestPersistence.reads.size).toBe(0)
-    await ctx.fiber.dispose()
-  })
-
-  it('builds at startup without a caller signal and reports progress while refusing searches', async () => {
+  it('builds at startup without a feature service or caller signal and reports progress while refusing searches', async () => {
     TestPersistence.reset([
       { meta: header('build-progress-a'), events: messageEvents('alpha needle') },
       { meta: header('build-progress-b'), events: messageEvents('beta needle') },
@@ -2187,6 +2170,7 @@ describe('session search index build lifecycle', () => {
     const ctx = await mountEngine({ path: ':memory:', openAt: 'startup', indexAt: 'startup' })
 
     await reading.promise
+    expect(ctx.get('feature')).toBeUndefined()
     expect(ctx.sessionQuery.searchIndexStatus()).toEqual({
       state: 'building',
       path: ':memory:',

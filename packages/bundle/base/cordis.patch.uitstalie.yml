@@ -49,7 +49,5 @@
         workspaceDecisionSeam: true
         workspaceDispatchRelations: true
         workspaceStorageMirror: true
-        sessionIndexStatus: true
         providerDeveloperInstructions: true
-        sessionSearchDefaultBundle: true
         systemReminderFence: true

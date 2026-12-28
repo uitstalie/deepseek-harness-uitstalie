@@ -26,9 +26,7 @@ const FEATURE_SWITCHES = [
   'workspaceDecisionSeam',
   'workspaceDispatchRelations',
   'workspaceStorageMirror',
-  'sessionIndexStatus',
   'providerDeveloperInstructions',
-  'sessionSearchDefaultBundle',
   'systemReminderFence',
 ] as const
 

@@ -150,13 +150,11 @@ export const DEFAULTED_OPTIONAL_BUNDLES: readonly string[] = [
  * The optional bundles one shipped profile's template selects by default: the declared defaults that this template
  * lists. A profile without a shipped template, and one whose template lists no default, select none.
  * @param profile - Shipped profile template name.
- * @param enabled - whether the branch defaults are active; `false` selects none.
  * @returns Those bundle names, in declaration order.
  *
  * The name avoids `default` so a library entry stays a plain-module re-export (`doc-standard`).
  */
-export function profileSelectedOptionalBundles(profile: string, enabled = true): readonly string[] {
-  if (!enabled) return []
+export function profileSelectedOptionalBundles(profile: string): readonly string[] {
   const template = Object.hasOwn(PROFILE_TEMPLATES, profile)
     ? PROFILE_TEMPLATES[profile as keyof typeof PROFILE_TEMPLATES]
     : undefined

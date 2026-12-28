@@ -7,8 +7,7 @@ import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { withFileLock, writeFileAtomic } from '@deepseek-ai/dsh-atomic-write'
 import { Context } from '@deepseek-ai/cordis'
-import type {} from '@deepseek-ai/dsh-feature'
-import { FEATURE_SERVICE, SYSTEM_ENVIRONMENT_SERVICE } from '@deepseek-ai/dsh-feature/constant'
+import { SYSTEM_ENVIRONMENT_SERVICE } from '@deepseek-ai/dsh-feature/constant'
 import type { EntryOptions } from '@deepseek-ai/cordis-plugin-loader'
 import type { PatchOptions } from '@deepseek-ai/cordis-plugin-include'
 import z from '@deepseek-ai/schemastery'
@@ -653,12 +652,7 @@ export class PluginManager extends TypertRemoteService {
     const recorded = manifest.dependencies ?? {}
     const dependencies = Object.keys(recorded)
     const catalog = new Map(OFFICIAL_ON_DEMAND_CATALOG.map(entry => [entry.packageName, entry]))
-    // BEGIN uitstalie-deepseek-flash, 2026/12/27, feature gate: the default optional bundle is branch behavior
-    const defaulted = new Set(profileSelectedOptionalBundles(
-      this.profile.name,
-      this.ownerContext.get(FEATURE_SERVICE)?.isEnabled('sessionSearchDefaultBundle') === true,
-    ))
-    // END uitstalie-deepseek-flash
+    const defaulted = new Set(profileSelectedOptionalBundles(this.profile.name))
     let bundledArtifacts: ReturnType<typeof readBundledPluginArtifacts>
     let bundledError: string | undefined
     try { bundledArtifacts = readBundledPluginArtifacts(this.profile.installAnchor) } catch (error) {

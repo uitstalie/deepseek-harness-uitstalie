@@ -24,9 +24,7 @@ export const FEATURE_NAMES = [
   'workspaceDecisionSeam',
   'workspaceDispatchRelations',
   'workspaceStorageMirror',
-  'sessionIndexStatus',
   'providerDeveloperInstructions',
-  'sessionSearchDefaultBundle',
   'systemReminderFence',
 ] as const
 
@@ -133,23 +131,11 @@ export const FEATURES: Readonly<Record<FeatureName, FeatureDefinition>> = Object
     settingsKey: 'feature.workspaceStorageMirror',
     summary: 'The per-domain storage mirror seam for the workspace storage dual write.',
   }),
-  sessionIndexStatus: Object.freeze({
-    built: true,
-    runtimeDefault: true,
-    settingsKey: 'feature.sessionIndexStatus',
-    summary: 'The background session-search index build and the index build status report.',
-  }),
   providerDeveloperInstructions: Object.freeze({
     built: true,
     runtimeDefault: true,
     settingsKey: 'feature.providerDeveloperInstructions',
     summary: 'Keeping non-tool developer instructions on routes without tool updates.',
-  }),
-  sessionSearchDefaultBundle: Object.freeze({
-    built: true,
-    runtimeDefault: true,
-    settingsKey: 'feature.sessionSearchDefaultBundle',
-    summary: 'The session-search optional bundle selected by default in shipped profile templates.',
   }),
   systemReminderFence: Object.freeze({
     built: true,
