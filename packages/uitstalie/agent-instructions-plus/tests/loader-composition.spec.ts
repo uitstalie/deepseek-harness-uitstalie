@@ -33,6 +33,14 @@ import * as PlusPlugin from '../src/api.ts'
 let context: Context | undefined
 let root: string | undefined
 
+interface NativeConfig {
+  maxBytes: number
+  projectRootMarkers?: string[]
+  maxSourceBytes?: number
+  instructionFileCandidates?: string[]
+  localInstructionFileCandidates?: string[]
+}
+
 afterEach(async () => {
   await context?.fiber.dispose()
   context = undefined
@@ -41,10 +49,17 @@ afterEach(async () => {
 })
 
 /** Boot the fixture composition through the real Loader. */
-async function boot(project: string): Promise<Context> {
+async function boot(project: string, native: NativeConfig = { maxBytes: 65536 }): Promise<Context> {
   const fixture = await readFile(new URL('./fixtures/loader-composition/cordis.yml', import.meta.url), 'utf8')
   const configPath = join(project, 'cordis.yml')
-  await writeFile(configPath, fixture.replace('{{project}}', project.replaceAll('\\', '/')))
+  const nativeConfig = Object.entries(native)
+    .filter(([, value]) => value !== undefined)
+    .map(([key, value]) => `    ${key}: ${JSON.stringify(value)}`)
+    .join('\n')
+  const config = fixture
+    .replace('{{project}}', project.replaceAll('\\', '/'))
+    .replace('{{nativeConfig}}', nativeConfig)
+  await writeFile(configPath, config)
   const ctx = new Context()
   context = ctx
   ctx.baseUrl = pathToFileURL(project).href + '/'
@@ -84,6 +99,25 @@ async function boot(project: string): Promise<Context> {
   return ctx
 }
 
+/** Drive one pre-step and return the pending instruction messages. */
+async function preStep(ctx: Context, agent: Agent): Promise<UserMessage[]> {
+  await agentEvents(ctx, agent).waterfall(
+    'agent/pre-step',
+    { messages: [], turn: 1, step: 1, signal: new AbortController().signal, modelSelection: { provider: 'test', model: 'test' } },
+    async () => ({ kind: 'enter' as const, messages: [] }),
+  )
+  return agent.inbox.nextStep.filter(message => message.source.kind === 'agent-instructions')
+}
+
+/** Admit the pending instruction messages into the session surface, as a turn would. */
+function admitPending(ctx: Context, agent: Agent): void {
+  for (const message of agent.inbox.nextStep.slice()) {
+    const event = agent.session.append('user/message', message, { surfaceOp: 'append' })
+    ctx.emit('session/event', agent.session, event)
+    agent.inbox.remove(message.id)
+  }
+}
+
 /** Text of every text block in one message. */
 function messageText(message: UserMessage): string {
   return message.content.map(block => block.type === 'text' ? block.text : '').join('\n')
@@ -98,13 +132,7 @@ test('the composed row delivers the native chain and the rules in one message', 
   const ctx = await boot(project)
 
   const agent: Agent = (await ctx.agents.create({ sessionId: SessionId('plus-loader-1'), agentOptions: {}, meta: { cwd: project } })).agent
-  await agentEvents(ctx, agent).waterfall(
-    'agent/pre-step',
-    { messages: [], turn: 1, step: 1, signal: new AbortController().signal, modelSelection: { provider: 'test', model: 'test' } },
-    async () => ({ kind: 'enter' as const, messages: [] }),
-  )
-
-  const pending = agent.inbox.nextStep.filter(message => message.source.kind === 'agent-instructions')
+  const pending = await preStep(ctx, agent)
   expect(pending).toHaveLength(1)
   const text = messageText(pending[0]!)
   expect(text).toContain('Instructions from: AGENTS.md')
@@ -167,16 +195,99 @@ test('the shipped web composition keeps the native loader enabled under the plus
   const ctx = await boot(project)
 
   const agent: Agent = (await ctx.agents.create({ sessionId: SessionId('plus-bundle-1'), agentOptions: {}, meta: { cwd: project } })).agent
-  await agentEvents(ctx, agent).waterfall(
-    'agent/pre-step',
-    { messages: [], turn: 1, step: 1, signal: new AbortController().signal, modelSelection: { provider: 'test', model: 'test' } },
-    async () => ({ kind: 'enter' as const, messages: [] }),
-  )
-
-  const pending = agent.inbox.nextStep.filter(message => message.source.kind === 'agent-instructions')
+  const pending = await preStep(ctx, agent)
   expect(pending).toHaveLength(1)
   const text = messageText(pending[0]!)
   expect(text).toContain('Instructions from: AGENTS.md')
   expect(text).toContain('Instructions from: .dsh/rules/api.md')
   expect(text).toContain('Always document public APIs.')
+})
+
+const RULES_PATH = ['.dsh', 'rules'].join('/')
+
+test('native markers, candidates, and budgets govern both the baseline and the rules root', async () => {
+  root = await mkdtemp(join(tmpdir(), 'plus-native-config-'))
+  const project = root
+  const packageDir = join(project, 'package')
+  await mkdir(join(packageDir, '.git'), { recursive: true })
+  await mkdir(join(project, '.dsh', 'rules'), { recursive: true })
+  await writeFile(join(project, 'pnpm-workspace.yaml'), 'packages:\n  - package\n')
+  await writeFile(join(project, 'AGENTS.md'), '# Root rules\n\nUse the workspace root.')
+  await writeFile(join(packageDir, 'AGENTS.md'), '# Package rules\n\nScope: package.')
+  await writeFile(join(project, '.dsh', 'rules', 'api.md'), 'Always document public APIs.')
+  const native: NativeConfig = {
+    maxBytes: 1024,
+    maxSourceBytes: 2048,
+    projectRootMarkers: ['pnpm-workspace.yaml'],
+    instructionFileCandidates: ['AGENTS.md'],
+    localInstructionFileCandidates: [],
+  }
+  const ctx = await boot(project, native)
+  const api = ctx.get('agentInstructionsApi')!
+  expect(api.resolved).toMatchObject({
+    maxBytes: 1024,
+    maxSourceBytes: 2048,
+    projectRootMarkers: ['pnpm-workspace.yaml'],
+    instructionFileCandidates: ['AGENTS.md'],
+    localInstructionFileCandidates: [],
+  })
+
+  const agent: Agent = (await ctx.agents.create({ sessionId: SessionId('plus-native-config-1'), agentOptions: {}, meta: { cwd: packageDir } })).agent
+  const pending = await preStep(ctx, agent)
+  expect(pending).toHaveLength(1)
+  const text = messageText(pending[0]!)
+  expect(text).toContain('Instructions from: AGENTS.md')
+  expect(text).toContain('Use the workspace root.')
+  expect(text).toContain(`Instructions from: ${RULES_PATH}/api.md`)
+  expect(text).toContain('Always document public APIs.')
+  const source = pending[0]!.source
+  if (source.kind !== 'agent-instructions') throw new Error('expected an agent-instructions source')
+  expect(source.baselineIdentity).toBe(api.workspaceBaselineIdentity(api.resolved, packageDir, project))
+
+  admitPending(ctx, agent)
+  await writeFile(join(project, '.dsh', 'rules', 'api.md'), 'Document every public API.')
+  const replacement = await preStep(ctx, agent)
+  expect(replacement).toHaveLength(1)
+  const replacementSource = replacement[0]!.source
+  if (replacementSource.kind !== 'agent-instructions') throw new Error('expected an agent-instructions source')
+  expect(messageText(replacement[0]!)).toContain('Document every public API.')
+  expect(replacementSource.baselineIdentity).toBe(api.workspaceBaselineIdentity(api.resolved, packageDir, project))
+})
+
+test('a native config reload changes the next pre-step without a stale cached snapshot', async () => {
+  root = await mkdtemp(join(tmpdir(), 'plus-native-reload-'))
+  const project = root
+  const packageDir = join(project, 'package')
+  await mkdir(join(packageDir, '.git'), { recursive: true })
+  await mkdir(join(project, '.dsh', 'rules'), { recursive: true })
+  await writeFile(join(project, 'pnpm-workspace.yaml'), 'packages:\n  - package\n')
+  await writeFile(join(project, 'AGENTS.md'), '# Root rules\n\nUse the workspace root.')
+  await writeFile(join(project, '.dsh', 'rules', 'api.md'), 'Always document public APIs.')
+  const ctx = await boot(project)
+  const entry = [...ctx.loader.entries()].find(candidate =>
+    candidate.options.name === '@deepseek-ai/dsh-agent-instructions')
+  if (entry === undefined) throw new Error('expected the native agent-instructions Loader entry')
+
+  await entry.update({
+    config: {
+      maxBytes: 1024,
+      maxSourceBytes: 2048,
+      projectRootMarkers: ['pnpm-workspace.yaml'],
+      instructionFileCandidates: ['AGENTS.md'],
+      localInstructionFileCandidates: [],
+    },
+  })
+  await ctx.loader.await()
+  const api = ctx.get('agentInstructionsApi')!
+  expect(api.resolved).toMatchObject({ maxBytes: 1024, projectRootMarkers: ['pnpm-workspace.yaml'] })
+
+  const agent: Agent = (await ctx.agents.create({ sessionId: SessionId('plus-native-reload-1'), agentOptions: {}, meta: { cwd: packageDir } })).agent
+  const pending = await preStep(ctx, agent)
+  expect(pending).toHaveLength(1)
+  const text = messageText(pending[0]!)
+  expect(text).toContain('Use the workspace root.')
+  expect(text).toContain(`Instructions from: ${RULES_PATH}/api.md`)
+  const source = pending[0]!.source
+  if (source.kind !== 'agent-instructions') throw new Error('expected an agent-instructions source')
+  expect(source.baselineIdentity).toBe(api.workspaceBaselineIdentity(api.resolved, packageDir, project))
 })

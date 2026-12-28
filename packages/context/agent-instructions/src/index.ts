@@ -76,8 +76,8 @@ export interface AgentInstructionsApi {
   readonly baselineInstructionState: typeof baselineInstructionState
   /** Locate the project root for the current working directory. */
   readonly findProjectRoot: typeof findProjectRoot
-  /** Resolve the native loader's configuration for the plus preset. */
-  readonly resolveConfig: typeof resolveConfig
+  /** The native loader's resolved configuration; the only source for a decorator's discovery and budget values. */
+  readonly resolved: ResolvedConfig
   /** Identify the baseline this loader publishes for one workspace. */
   readonly workspaceBaselineIdentity: typeof workspaceBaselineIdentity
 }
@@ -204,18 +204,18 @@ function filePathFromExecution(exec: ToolExecution): string | undefined {
 }
 
 export function apply(ctx: Context, config: Config): void {
+  const resolved: ResolvedConfig = resolveConfig(config)
   // BEGIN uitstalie-deepseek-flash, 2026/12/27, feature gate: the plus-loader API is branch code
   const featureEnabled = ctx.get(FEATURE_SERVICE)?.isEnabled('agentInstructions') === true
   if (featureEnabled) {
     ctx.provide(AGENT_INSTRUCTIONS_API_SERVICE, Object.freeze({
       baselineInstructionState,
       findProjectRoot,
-      resolveConfig,
+      resolved,
       workspaceBaselineIdentity,
     }))
   }
   // END uitstalie-deepseek-flash
-  const resolved: ResolvedConfig = resolveConfig(config)
   const instructionVersions: InstructionVersionCache = new WeakMap()
   const baselinePreparations = new WeakMap<Session, BaselinePreparation>()
   const projectionLifecycle = new AbortController()

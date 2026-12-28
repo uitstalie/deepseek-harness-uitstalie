@@ -6744,7 +6744,9 @@ describe('native loader API feature gate', () => {
     const enabled = new Context()
     await enabled.plugin(FeatureService, {})
     await mountAgentInstructions(enabled, { maxBytes: 65536 })
-    expect(enabled.get('agentInstructionsApi')).toBeDefined()
+    const api = enabled.get('agentInstructionsApi')!
+    expect(api.resolved.maxBytes).toBe(65536)
+    expect('resolveConfig' in api).toBe(false)
     await enabled.fiber.dispose()
   })
 })

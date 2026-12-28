@@ -30,7 +30,7 @@ kind: "package-reference"
 
 ### 配置
 
-原生加载器保留自己的行与 schema；本包只配置它贡献的来源。
+原生加载器保留自己的行与 schema；本包只配置它贡献的来源。每次 pre-step 读取 `ctx.agentInstructionsApi.resolved`，因此原生行的 `projectRootMarkers`、`instructionFileCandidates`、`localInstructionFileCandidates`、`maxBytes` 与 `maxSourceBytes` 同时决定原生基线、规则的项目根与基线 identity。重载原生行后，下一次 pre-step 即采用新值。
 
 ```yaml
 - id: agent-instructions-plus

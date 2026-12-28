@@ -33,9 +33,6 @@ import type { ResolvedRulesConfig } from './config.ts'
 import { createRulesSource } from './rules-source.ts'
 import { createAgentContextSources } from './sources.ts'
 
-/** Baseline identity fields the shipped presets configure for the native loader. */
-const NATIVE_BASELINE_MAX_BYTES = 65536
-
 export const name = 'agent-instructions-plus'
 /**
  * Same projection and directory dependencies as the native loader: the turn
@@ -73,8 +70,6 @@ export function apply(ctx: Context, config: Config): void {
   if (ctx.get(FEATURE_SERVICE)?.isEnabled('agentInstructions') !== true) return
   // END uitstalie-deepseek-flash
   const rules: ResolvedRulesConfig = resolveRulesConfig(config.rules)
-  const nativeLoader = ctx.agentInstructionsApi
-  const native: ResolvedConfig = nativeLoader.resolveConfig({ maxBytes: NATIVE_BASELINE_MAX_BYTES })
   const sources = createAgentContextSources()
   ctx.provide('agentContextSources', sources)
   sources.register(createRulesSource(rules, ctx.dshStore))
@@ -88,6 +83,8 @@ export function apply(ctx: Context, config: Config): void {
    * @returns the joined segment and its set digest, or undefined when no source applies.
    */
   const renderSources = async (
+    nativeLoader: Context['agentInstructionsApi'],
+    native: ResolvedConfig,
     agent: Agent,
     fileSystem: FileSystem,
     signal: AbortSignal,
@@ -127,6 +124,8 @@ export function apply(ctx: Context, config: Config): void {
    * Used only when the sources changed while the native loader had nothing to say.
    */
   const replacementBaseline = async (
+    nativeLoader: Context['agentInstructionsApi'],
+    native: ResolvedConfig,
     agent: Agent,
     fileSystem: FileSystem,
     signal: AbortSignal,
@@ -157,7 +156,9 @@ export function apply(ctx: Context, config: Config): void {
     if (decision.kind !== 'enter') return decision
     const fileSystem = ctx.get('fs')
     if (fileSystem === undefined) return decision
-    const segment = await renderSources(agent, fileSystem, signal)
+    const nativeLoader = ctx.agentInstructionsApi
+    const native = nativeLoader.resolved
+    const segment = await renderSources(nativeLoader, native, agent, fileSystem, signal)
     if (segment === undefined) return decision
     const attachment = attachments.get(agent.session)
 
@@ -181,7 +182,7 @@ export function apply(ctx: Context, config: Config): void {
     }
 
     if (attachment !== undefined && attachment.digest === segment.digest) return decision
-    const replacement = await replacementBaseline(agent, fileSystem, signal, segment.text)
+    const replacement = await replacementBaseline(nativeLoader, native, agent, fileSystem, signal, segment.text)
     if (replacement === undefined) return decision
     attachments.set(agent.session, { digest: segment.digest })
     if (decision.messages.length === 0) {

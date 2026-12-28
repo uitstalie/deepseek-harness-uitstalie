@@ -30,7 +30,7 @@ The native chain — `$DSH_HOME/AGENTS.md` plus the project chain of `AGENTS.md`
 
 ### Configuration
 
-The native loader keeps its own row and schema; this package configures only the sources it contributes.
+The native loader keeps its own row and schema; this package configures only the sources it contributes. Each pre-step reads `ctx.agentInstructionsApi.resolved`, so the native row's `projectRootMarkers`, `instructionFileCandidates`, `localInstructionFileCandidates`, `maxBytes`, and `maxSourceBytes` select both the native baseline and the rules project root, and produce the baseline identity. Reloading the native row takes effect on the next pre-step.
 
 ```yaml
 - id: agent-instructions-plus
