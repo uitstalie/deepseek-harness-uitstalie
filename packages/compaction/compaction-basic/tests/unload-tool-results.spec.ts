@@ -24,7 +24,7 @@ const SIGNAL = new AbortController().signal
 
 async function harness(config: BasicCompactionConfig = {}, feature = true): Promise<Context> {
   const ctx = new Context()
-  await ctx.plugin(FeatureService, { compactionUnload: feature })
+  await ctx.plugin(FeatureService, { compactionUnload: feature, compactionWholeTurnUnload: feature })
   await ctx.plugin(LlmRuntime)
   await ctx.plugin(SessionStore)
   await ctx.plugin(PersistedSessionDataService)
@@ -380,6 +380,21 @@ describe('closed-turn tool-result unloading', () => {
       .toThrow('maxBatchTokens (0) must be a positive integer')
     expect(() => resolveConfig({ unload: { toolResults: true, probeTools: [''] } }))
       .toThrow('probeTools[0] must be a non-empty string')
+    expect(() => resolveConfig({ unload: { wholeTurns: true } as never }))
+      .toThrow('BasicCompactionConfig.unload: unknown key "wholeTurns"')
     expect(resolveConfig().unload).toMatchObject({ toolResults: true, maxBatchTokens: 20_000, minPendingTokens: 10_000 })
+  })
+
+  it('rejects the removed unload.wholeTurns key at plugin load', async () => {
+    const ctx = new Context()
+    await ctx.plugin(FeatureService, {})
+    await ctx.plugin(LlmRuntime)
+    await ctx.plugin(SessionStore)
+    await ctx.plugin(PersistedSessionDataService)
+    await ctx.plugin(SessionProjectionRegistry)
+    await ctx.plugin(TokenMeter)
+    onTestFinished(() => ctx.fiber.dispose())
+    await expect(ctx.plugin(BasicCompactionEngine, { auto: false, unload: { wholeTurns: true } } as never))
+      .rejects.toThrow('BasicCompactionConfig.unload: unknown key "wholeTurns"')
   })
 })

@@ -173,8 +173,8 @@ export const SERVICE_API: readonly ServiceApiEntry[] = [
         parameters: [],
       },
       {
-        signature: 'readonly resolveConfig: typeof resolveConfig',
-        description: 'Resolve the native loader\'s configuration for the plus preset.',
+        signature: 'readonly resolved: ResolvedConfig',
+        description: 'The native loader\'s resolved configuration; the only source for a decorator\'s discovery and budget values.',
         parameters: [],
       },
       {
@@ -6721,10 +6721,17 @@ export const SERVICE_API: readonly ServiceApiEntry[] = [
       },
       {
         signature: 'restrict(filter: ToolRestriction): () => void',
-        description: 'Restrict inherited tools for the calling scope. Restrictions intersect; the scope\'s own registrations and inclusions stay visible. `allow` names must be ones an inherited registration or inclusion can offer; an inclusion contributes its unscoped entries, so a tool a provider adds to Agents later can be allowed in advance. `deny` accepts any name, so a scope can deny a tool before anything offers it.',
+        description: 'Restrict inherited tools and descendant own contributions for the calling scope. Restrictions intersect; the restricting scope\'s own registrations and inclusions stay visible, while a descendant\'s own registrations still pass their ancestors\' restrictions. `allow` names must be ones an inherited registration or inclusion can offer; an inclusion contributes its unscoped entries, so a tool a provider adds to Agents later can be allowed in advance. `deny` accepts any name, so a scope can deny a tool before anything offers it.',
         parameters: [{ name: 'filter', description: 'inherited-tool mask: `allow` (keep only) and/or `deny` (remove).' }],
         returns: 'the exact disposer that lifts this restriction.',
         throws: ['Error when the context is unscoped, the filter is empty, a name is `run_code`, or an `allow` name is not inherited.'],
+      },
+      {
+        signature: 'restrictTo(names: readonly string[]): () => void',
+        description: 'Restrict this scope and every descendant to a complete visible-name set.\n\nUnlike `allow`, names need not exist yet and the restricting scope\'s own registrations stay visible to itself; every inherited tool and every contribution a descendant registers itself must be in the set.',
+        parameters: [{ name: 'names', description: 'complete tool names visible to descendants.' }],
+        returns: 'the exact disposer that lifts this restriction.',
+        throws: ['Error when the context is unscoped, the list is empty, or it names `run_code`.'],
       },
       {
         signature: 'defer(names: readonly string[]): () => void',
@@ -13224,10 +13231,6 @@ export const TYPE_API: readonly TypeApiEntry[] = [
     declaration: 'export interface ResolvedAlwaysRetryPolicy extends ResolvedRetryBackoff {\n    readonly mode: \'always\';\n}',
   },
   {
-    name: 'ResolvedConfig',
-    declaration: 'export interface ResolvedConfig {\n    readonly thresholdChars: number;\n    readonly headChars: number;\n    readonly tailChars: number;\n}',
-  },
-  {
     name: 'ResolvedCredential',
     declaration: 'export interface ResolvedCredential {\n    value: string;\n    source: string;\n}',
   },
@@ -15541,7 +15544,7 @@ export const TYPE_API: readonly TypeApiEntry[] = [
   },
   {
     name: 'ToolsService',
-    declaration: 'export class ToolsService extends Service implements ToolRegistry {\n    static inject;\n    static Config;\n    constructor(ctx: Context);\n    register(tool: ToolDefinition): () => void;\n    include(registry: Pick<ToolRegistry, \'get\' | \'getAll\'>): () => void;\n    restrict(filter: ToolRestriction): () => void;\n    defer(names: readonly string[]): () => void;\n    activate(names: readonly string[]): () => void;\n    getRegistration(name: string, scope?: ScopeKey): ToolDefinition | undefined;\n    get(name: string, scope?: ScopeKey): ToolDefinition | undefined;\n    getAll(scope?: ScopeKey): readonly ToolDefinition[];\n    schemas(scope?: ScopeKey): readonly import(\'@deepseek-ai/dsh-llm\').ToolSchema[];\n    setRoot(registry: ToolRegistry): () => void;\n    setHosts(registry: ToolRegistry): () => void;\n    async execute(input: ToolBatchInput): Promise<ToolBatchResult>;\n    guard(guard: ToolGuard): () => void;\n    checkGuards(exec: ToolExecution): ToolGuardDenial | undefined;\n}',
+    declaration: 'export class ToolsService extends Service implements ToolRegistry {\n    static inject;\n    static Config;\n    constructor(ctx: Context);\n    register(tool: ToolDefinition): () => void;\n    include(registry: Pick<ToolRegistry, \'get\' | \'getAll\'>): () => void;\n    restrict(filter: ToolRestriction): () => void;\n    restrictTo(names: readonly string[]): () => void;\n    defer(names: readonly string[]): () => void;\n    activate(names: readonly string[]): () => void;\n    getRegistration(name: string, scope?: ScopeKey): ToolDefinition | undefined;\n    get(name: string, scope?: ScopeKey): ToolDefinition | undefined;\n    getAll(scope?: ScopeKey): readonly ToolDefinition[];\n    schemas(scope?: ScopeKey): readonly import(\'@deepseek-ai/dsh-llm\').ToolSchema[];\n    setRoot(registry: ToolRegistry): () => void;\n    setHosts(registry: ToolRegistry): () => void;\n    async execute(input: ToolBatchInput): Promise<ToolBatchResult>;\n    guard(guard: ToolGuard): () => void;\n    checkGuards(exec: ToolExecution): ToolGuardDenial | undefined;\n}',
   },
   {
     name: 'ToolStep',

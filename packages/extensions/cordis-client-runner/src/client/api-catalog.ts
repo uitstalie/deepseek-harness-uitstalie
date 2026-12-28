@@ -1125,7 +1125,7 @@ export const TYPE_API: readonly TypeApiEntry[] = [
   },
   {
     name: 'WorkspaceView',
-    declaration: 'export interface WorkspaceView {\n    readonly workspaceId: WorkspaceId;\n    readonly defaultEnvironmentId: EnvironmentId;\n    readonly path: string;\n    readonly title: string;\n    readonly role: \'agent\' | \'super\';\n    readonly sessionIds: readonly SessionId[];\n    readonly createdAt: string;\n    readonly updatedAt: string;\n}',
+    declaration: 'export interface WorkspaceView {\n    readonly workspaceId: WorkspaceId;\n    readonly defaultEnvironmentId: EnvironmentId;\n    readonly path: string;\n    readonly title: string;\n    readonly role: typeof WORKSPACE_ROLE_AGENT | typeof WORKSPACE_ROLE_SUPER;\n    readonly sessionIds: readonly SessionId[];\n    readonly createdAt: string;\n    readonly updatedAt: string;\n}',
   },
 ]
 

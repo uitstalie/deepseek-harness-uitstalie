@@ -45,7 +45,10 @@ async function fixture(withSeam: boolean, featureEnabled = true) {
     await ctx.fiber.dispose()
     await rm(root, { recursive: true, force: true })
   })
-  await ctx.plugin(FeatureService, { workspaceDecisionSeam: featureEnabled })
+  await ctx.plugin(FeatureService, {
+    workspaceDecisionSeam: featureEnabled,
+    compactionWholeTurnUnload: featureEnabled,
+  })
   await mountAgentLoopTestDependencies(ctx, { workingDirectory: true })
   await ctx.plugin(AgentLoop, { agents: [] })
   await ctx.plugin(JsonlSessionPersistence, { root: join(root, 'sessions') })

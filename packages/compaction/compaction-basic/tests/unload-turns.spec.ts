@@ -1,6 +1,7 @@
 import { describe, expect, it, onTestFinished } from 'vitest'
 import { WORKSPACE_DECISIONS_SERVICE } from '@deepseek-ai/dsh-feature/constant'
 import { Context } from '@deepseek-ai/cordis'
+import type { Fiber } from '@deepseek-ai/cordis'
 import FeatureService from '@deepseek-ai/dsh-feature'
 import BasicCompactionEngine from '@deepseek-ai/dsh-compaction-basic'
 import type { BasicCompactionConfig } from '@deepseek-ai/dsh-compaction-basic'
@@ -35,9 +36,12 @@ interface DecisionQuery {
 async function harness(
   config: BasicCompactionConfig = {},
   answer?: DecisionAnswer | ((query: DecisionQuery) => DecisionAnswer) | 'throws',
+  features: Record<string, boolean> = { compactionUnload: true },
+  onFeature?: (fiber: Fiber) => void,
 ): Promise<Context> {
   const ctx = new Context()
-  await ctx.plugin(FeatureService, { compactionUnload: true })
+  const featureFiber = await ctx.plugin(FeatureService, features)
+  onFeature?.(featureFiber)
   await ctx.plugin(LlmRuntime)
   await ctx.plugin(SessionStore)
   await ctx.plugin(PersistedSessionDataService)
@@ -320,5 +324,80 @@ describe('whole-turn unloading', () => {
 
     expect(turnPointers(session)).toEqual([])
     expect(prunes(session)).toEqual([])
+  })
+
+  it('keeps whole-turn unloading off when feature.compactionWholeTurnUnload is disabled, while tool results still unload', async () => {
+    const queries: DecisionQuery[] = []
+    const ctx = await harness(
+      { unload: { minPendingTokens: 0 } },
+      (query) => {
+        queries.push(query)
+        return { registered: true, turns: [], unknownTurnRows: 0 }
+      },
+      { compactionUnload: true, compactionWholeTurnUnload: false },
+    )
+    const session = workSession(2)
+
+    await turnStopping(ctx, agent(session), 3)
+
+    expect(queries).toEqual([])
+    expect(turnPointers(session)).toEqual([])
+    expect(resultPointers(session)).toHaveLength(2)
+  })
+
+  it('keeps whole-turn unloading off when feature.workspaceDecisionSeam is disabled, while tool results still unload', async () => {
+    const queries: DecisionQuery[] = []
+    const ctx = await harness(
+      { unload: { minPendingTokens: 0 } },
+      (query) => {
+        queries.push(query)
+        return { registered: true, turns: [], unknownTurnRows: 0 }
+      },
+      { compactionUnload: true, compactionWholeTurnUnload: false, workspaceDecisionSeam: false },
+    )
+    const session = workSession(2)
+
+    await turnStopping(ctx, agent(session), 3)
+
+    expect(queries).toEqual([])
+    expect(turnPointers(session)).toEqual([])
+    expect(resultPointers(session)).toHaveLength(2)
+  })
+
+  it('keeps whole-turn unloading off when the workspaceDecisions service is absent', async () => {
+    const ctx = await harness({ unload: { minPendingTokens: 0 } })
+    const session = workSession(2)
+
+    await turnStopping(ctx, agent(session), 3)
+
+    expect(turnPointers(session)).toEqual([])
+    expect(resultPointers(session)).toHaveLength(2)
+  })
+
+  it('reads the feature switches on every pass so a settings replay changes the next unload', async () => {
+    let featureFiber: Fiber | undefined
+    const ctx = await harness(
+      { unload: { minPendingTokens: 0 } },
+      { registered: true, turns: [], unknownTurnRows: 0 },
+      { compactionUnload: true },
+      (fiber) => { featureFiber = fiber },
+    )
+    const offSession = workSession(1)
+
+    await featureFiber!.dispose()
+    const offFiber = await ctx.plugin(FeatureService, {
+      compactionUnload: true,
+      compactionWholeTurnUnload: false,
+      workspaceDecisionSeam: true,
+    })
+    await turnStopping(ctx, agent(offSession), 2)
+    expect(turnPointers(offSession)).toEqual([])
+    expect(resultPointers(offSession)).toHaveLength(1)
+
+    const onSession = workSession(1)
+    await offFiber.dispose()
+    await ctx.plugin(FeatureService, { compactionUnload: true, workspaceDecisionSeam: true })
+    await turnStopping(ctx, agent(onSession), 2)
+    expect(turnPointers(onSession)).toHaveLength(1)
   })
 })

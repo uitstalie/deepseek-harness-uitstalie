@@ -301,7 +301,7 @@ export function selectUnloadBatch(
   currentTurn: number,
   decisions?: DecisionTurnInput,
 ): { readonly turns: readonly UnloadTurnSelection[]; readonly selections: readonly UnloadSelection[]; readonly remaining: number } {
-  const turnCandidates = selectTurnCandidates(session, policy, meter, currentTurn, decisions)
+  const turnCandidates = selectTurnCandidates(session, meter, currentTurn, decisions)
   const inTurn = new Set<number>()
   for (const candidate of turnCandidates) for (const seq of candidate.seqs) inTurn.add(seq)
 
@@ -379,20 +379,18 @@ export interface DecisionTurnInput {
  * first `turn/start` have no boundary and are never candidates, and a turn with
  * a single node carries no work to unload — its one node is the request itself.
  * @param session - session whose surface is inspected.
- * @param policy - resolved unloading policy.
  * @param meter - token meter pricing each node.
  * @param currentTurn - turn in progress; turns from this one on stay.
- * @param decisions - boundaries and deciding turns; absent disables whole-turn unloading.
+ * @param decisions - boundaries and deciding turns; absent disables whole-turn unloading because the decision answer is unknown.
  * @returns eligible turns in surface order.
  */
 function selectTurnCandidates(
   session: Session,
-  policy: ResolvedUnloadConfig,
   meter: TokenMeter,
   currentTurn: number,
   decisions: DecisionTurnInput | undefined,
 ): readonly UnloadTurnSelection[] {
-  if (!policy.wholeTurns || decisions === undefined) return []
+  if (decisions === undefined) return []
   const surface = session.surface.nodes
   const byTurn = new Map<number, { position: number; seq: SessionSeq; message: Message }[]>()
   for (const [position, seq] of surface.entries()) {

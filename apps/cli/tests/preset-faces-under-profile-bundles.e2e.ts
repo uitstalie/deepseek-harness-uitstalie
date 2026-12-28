@@ -288,6 +288,32 @@ describe.skipIf(!existsSync(join(root, 'apps/cli/lib/bin.js')))('Presets under t
     }
   }, 120_000)
 
+  it('replays feature.compactionWholeTurnUnload through the profile Loader and rejects an illegal dependency combination', async () => {
+    const featureEntry = [...ctx.loader.entries()].find(entry =>
+      entry.options.name === '@deepseek-ai/dsh-feature')
+    if (featureEntry === undefined) throw new Error('expected the feature Loader entry')
+    const original = { ...(featureEntry.options.config as Record<string, unknown>) }
+    const read = (): { isEnabled(name: string): boolean } | undefined => ctx.get('feature')
+    const invalidMessage = new RegExp(
+      'feature\\.compactionWholeTurnUnload is enabled but requires feature\\.compactionUnload '
+      + 'and feature\\.workspaceDecisionSeam.*disable feature\\.compactionWholeTurnUnload',
+    )
+
+    expect(read()?.isEnabled('compactionWholeTurnUnload')).toBe(true)
+    try {
+      await featureEntry.update({ config: { ...original, compactionWholeTurnUnload: false } })
+      await ctx.loader.await()
+      expect(read()?.isEnabled('compactionWholeTurnUnload')).toBe(false)
+      await expect(featureEntry.update({
+        config: { ...original, compactionWholeTurnUnload: true, compactionUnload: false },
+      })).rejects.toThrow(invalidMessage)
+    } finally {
+      await featureEntry.update({ config: original })
+      await ctx.loader.await()
+    }
+    expect(read()?.isEnabled('compactionWholeTurnUnload')).toBe(true)
+  }, 120_000)
+
   it('reads the live preset projection for seat variables and tools after a pre-turn select', async () => {
     const create = async (id: string, header: string | undefined, mounted: string): Promise<Agent> => {
       const handle = await ctx.agents.create({

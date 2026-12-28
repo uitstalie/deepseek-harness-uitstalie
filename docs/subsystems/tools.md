@@ -937,9 +937,11 @@ register(tool: ToolDefinition): () => void
 include(registry: Pick<ToolRegistry, 'get' | 'getAll'>): () => void
 
 /**
- * Restrict inherited tools for the calling scope. Restrictions intersect;
- * the scope's own registrations and inclusions stay visible. `allow` names
- * must be ones an inherited registration or inclusion can offer; an
+ * Restrict inherited tools and descendant own contributions for the calling scope.
+ * Restrictions intersect; the restricting scope's own registrations and
+ * inclusions stay visible, while a descendant's own registrations still pass
+ * their ancestors' restrictions. `allow` names must be ones an inherited
+ * registration or inclusion can offer; an
  * inclusion contributes its unscoped entries, so a tool a provider adds to
  * Agents later can be allowed in advance. `deny` accepts any name, so a
  * scope can deny a tool before anything offers it.
@@ -948,6 +950,18 @@ include(registry: Pick<ToolRegistry, 'get' | 'getAll'>): () => void
  * @throws Error when the context is unscoped, the filter is empty, a name is `run_code`, or an `allow` name is not inherited.
  */
 restrict(filter: ToolRestriction): () => void
+
+/**
+ * Restrict this scope and every descendant to a complete visible-name set.
+ *
+ * Unlike `allow`, names need not exist yet and the restricting scope's own
+ * registrations stay visible to itself; every inherited tool and every
+ * contribution a descendant registers itself must be in the set.
+ * @param names - complete tool names visible to descendants.
+ * @returns the exact disposer that lifts this restriction.
+ * @throws Error when the context is unscoped, the list is empty, or it names `run_code`.
+ */
+restrictTo(names: readonly string[]): () => void
 
 /**
  * Mark tools for deferred definition loading in the calling scope. The marker

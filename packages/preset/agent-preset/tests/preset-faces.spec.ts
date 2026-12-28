@@ -66,7 +66,7 @@ function shippedPresets(): PresetDeclaration[] {
       ])
       const face = flattenRows(rowsOf).find(row => row.name === '@deepseek-ai/dsh-agent-preset/tool-face')
       const faceConfig = face?.config
-      const allow = faceConfig !== undefined && !Array.isArray(faceConfig)
+      const allow = faceConfig !== undefined && !Array.isArray(faceConfig) && 'allow' in faceConfig
         ? faceConfig.allow ?? []
         : []
       return {

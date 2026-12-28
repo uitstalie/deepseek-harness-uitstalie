@@ -146,7 +146,7 @@ describe('spawn preset selection', () => {
     { enabled: false, config: {}, independent: true, expected: undefined },
     { enabled: false, config: {}, independent: false, expected: undefined },
     { enabled: false, config: { allowedAgentPresets: ['writer'] }, independent: true, expected: undefined },
-  ] as const)('resolves the omitted preset by feature and provider: %j', ({ enabled, config, independent, expected }) => {
+  ])('resolves the omitted preset by feature and provider: %j', ({ enabled, config, independent, expected }) => {
     const selection = new SubagentPresetSelection(config, enabled)
     expect(selection.resolve({}, independent)).toBe(expected)
     expect(selection.description).toContain(enabled && config.allowedAgentPresets === undefined

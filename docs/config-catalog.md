@@ -1172,17 +1172,6 @@ export interface UnloadToolResultConfig {
    * event at all. Defaults to `10000`; `0` unloads whenever a candidate exists.
    */
   minPendingTokens?: number
-  /**
-   * Replace a closed turn that recorded no decision as one whole segment.
-   *
-   * A turn is a candidate only when the workspace decision ledger answers that
-   * none of its rows belongs to it: no `dispatcherSessionId`/`dispatcherTurn`
-   * pair names the turn, no row of this Session lacks a turn, and no row lacks a
-   * dispatcher at all. A Session outside every workspace, and any ledger that
-   * cannot attribute a row to a turn, disables whole-turn unloading for that
-   * Session instead of guessing. Defaults to `true`.
-   */
-  wholeTurns?: boolean
   /** Tool names whose results may be unloaded. Defaults to the read-only probe tools. */
   probeTools?: string[]
   /** Tool names whose completion counts as a dispatch boundary. Defaults to the workspace dispatch tools. */
@@ -2469,15 +2458,17 @@ export interface Config {
   toolPairRepair?: boolean
   /** The closed-turn tool-result unloading pass in basic compaction. Defaults to `true`. */
   compactionUnload?: boolean
+  /** The whole-turn unloading tier of basic compaction. Requires `compactionUnload` and `workspaceDecisionSeam`. Defaults to `true`. */
+  compactionWholeTurnUnload?: boolean
   /** The harness-owned hard-boundary and signal-discipline prompt sections. Defaults to `true`. */
   signalDiscipline?: boolean
   /** The durable Workspace role driving Agent role, presets, and the client projection. Defaults to `true`. */
   workspaceRole?: boolean
-  /** The subagent-slim default and empty-allowlist selection in the delegated-agent tool. Defaults to `true`. */
+  /** The subagent-slim default for an unconfigured independent spawn child in the delegated-agent tool. Defaults to `true`. */
   subagentPresetDefault?: boolean
   /** The headless `--policy` flag and config field. Defaults to `true`. */
   headlessPolicy?: boolean
-  /** The always-visible tool baseline every preset face adds. Defaults to `true`. */
+  /** Whether each preset tool-face appends the ALWAYS_VISIBLE baseline to its allow list. Defaults to `true`. */
   alwaysVisibleTools?: boolean
   /** The workspace decision-ledger seam consulted by delegated Agents and closed-turn unloading. Defaults to `true`. */
   workspaceDecisionSeam?: boolean
@@ -2485,12 +2476,8 @@ export interface Config {
   workspaceDispatchRelations?: boolean
   /** The per-domain storage mirror seam for the workspace storage dual write. Defaults to `true`. */
   workspaceStorageMirror?: boolean
-  /** The background session-search index build and the index build status report. Defaults to `true`. */
-  sessionIndexStatus?: boolean
   /** Keeping non-tool developer instructions on routes without tool updates. Defaults to `true`. */
   providerDeveloperInstructions?: boolean
-  /** The session-search optional bundle selected by default in shipped profile templates. Defaults to `true`. */
-  sessionSearchDefaultBundle?: boolean
   /** Neutralizing system-reminder delimiters in contributed runtime-context text. Defaults to `true`. */
   systemReminderFence?: boolean
 }
@@ -6822,13 +6809,15 @@ export interface Config extends PresetSelectionConfig {
 export interface PresetSelectionConfig {
   /**
    * Default independent preset for a fresh child. Omission selects
-   * {@link DEFAULT_AGENT_PRESET} once the deployment configures an allowlist.
+   * {@link DEFAULT_AGENT_PRESET} when the preset default feature is enabled;
+   * otherwise omission inherits the parent's current preset.
    */
   agentPreset?: string
   /**
    * Preset ids the model may choose through `agent_preset`. Omission disables
    * the parameter; an empty list enables the deployment default while offering
-   * the model no expert choice.
+   * the model no expert choice and is rejected when the preset default feature
+   * is disabled.
    */
   allowedAgentPresets?: string[] | undefined
 }

@@ -191,7 +191,6 @@ export class BasicCompactionEngine extends CompactionEngine {
       toolResults: z.boolean().default(true),
       maxBatchTokens: z.number().step(1).min(1).default(DEFAULT_UNLOAD_MAX_BATCH_TOKENS),
       minPendingTokens: z.number().step(1).min(0).default(DEFAULT_UNLOAD_MIN_PENDING_TOKENS),
-      wholeTurns: z.boolean().default(true),
       probeTools: z.array(z.string()).default([...DEFAULT_PROBE_TOOLS]),
       dispatchTools: z.array(z.string()).default([...DEFAULT_DISPATCH_TOOLS]),
     }),
@@ -213,11 +212,9 @@ export class BasicCompactionEngine extends CompactionEngine {
     this.config = resolveConfig(config)
     this.answeredRoute = this.ctx.sessionProjections.register(answeredRouteProjectionDefinition)
     if (this.config.auto) this._registerAutomaticCompaction()
-    // The feature switch restores upstream behavior: without it the engine registers
-    // no unload pass even when the configuration enables tool-result unloading.
-    if (this.config.unload.toolResults && this.ctx.get(FEATURE_SERVICE)?.isEnabled('compactionUnload') === true) {
-      this.unloadCalls = this._registerUnload()
-    }
+    // The feature switches are read on every pass, so editing the composed
+    // feature entry reaches an already registered unload pass.
+    if (this.config.unload.toolResults) this.unloadCalls = this._registerUnload()
   }
 
   /** Fail plugin activation when a projection this engine reads cannot register. */
@@ -226,7 +223,7 @@ export class BasicCompactionEngine extends CompactionEngine {
     await this.unloadCalls
   }
 
-  /** Registered at construction only when closed-turn tool-result unloading is enabled. */
+  /** Registered at construction when `unload.toolResults` is enabled. */
   private readonly unloadCalls: Promise<UnloadProjections> | undefined
 
   /**
@@ -264,13 +261,15 @@ export class BasicCompactionEngine extends CompactionEngine {
     const { ctx } = this
     const calls = ctx.sessionProjections.register(toolCallIndexProjectionDefinition)
     const turnStarts = ctx.sessionProjections.register(turnStartIndexProjectionDefinition)
-    const seam = ctx.get(FEATURE_SERVICE)?.isEnabled('workspaceDecisionSeam') === true
-      ? ctx.get(WORKSPACE_DECISIONS_SERVICE) as DecisionSeam | undefined
-      : undefined
     const unload = async (agent: Agent, turn: number, trigger: 'dispatch' | 'turn-end'): Promise<void> => {
+      const feature = ctx.get(FEATURE_SERVICE)
+      if (feature?.isEnabled('compactionUnload') !== true) return
       const handle = await calls
       const starts = await turnStarts
-      const decided = await this.decidedTurns(seam, agent.session)
+      const wholeTurns = feature.isEnabled('compactionWholeTurnUnload')
+        && feature.isEnabled('workspaceDecisionSeam')
+      const seam = wholeTurns ? ctx.get(WORKSPACE_DECISIONS_SERVICE) as DecisionSeam | undefined : undefined
+      const decided = wholeTurns ? await this.decidedTurns(seam, agent.session) : undefined
       const { turns, selections, remaining } = selectUnloadBatch(
         agent.session,
         handle.stateOf(agent.session),

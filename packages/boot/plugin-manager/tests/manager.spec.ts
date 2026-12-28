@@ -1688,7 +1688,7 @@ it('derives selectedByDefault from the shipped template with or without a featur
   const manifest = readProfileManifest('test', dir)
   manifest.dsh = { profile: { bundles: [...PROFILE_TEMPLATES.web.bundles] } }
   writeFileSync(join(dir, 'package.json'), JSON.stringify(manifest))
-  profile.name = 'web'
+  Object.assign(profile, { name: 'web' })
   expect((await manager.listBundles()).find(row => row.name === sessionSearch))
     .toMatchObject({ enabled: true, selectedByDefault: true })
   await ctx.plugin(FeatureService, {})

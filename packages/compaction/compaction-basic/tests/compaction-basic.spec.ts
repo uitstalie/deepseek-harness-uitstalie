@@ -378,7 +378,6 @@ describe('compact configuration and defaults', () => {
           'workspace_tasks_receipt',
           'workspace_message_send', 'workspace_message_read', 'workspace_message_status', 'workspace_message_retry',
         ]),
-        wholeTurns: true,
       },
     })
     expect(Object.isFrozen(resolved)).toBe(true)
