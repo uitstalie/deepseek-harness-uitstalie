@@ -180,9 +180,10 @@ describe('cordis agent preset', () => {
     expect(preset.config.role).toBe('super')
   })
 
-  it('keeps the model-facing expert preset allowlist empty on the spawn tool', () => {
+  it('omits the spawn preset allowlist so feature.subagentPresetDefault owns the default', () => {
     expect(spawn).toBeDefined()
-    expect(rowConfig(spawn)?.allowedAgentPresets).toEqual([])
+    expect(rowConfig(spawn)?.agentPreset).toBeUndefined()
+    expect(rowConfig(spawn)?.allowedAgentPresets).toBeUndefined()
   })
 
   it('defers the low-frequency governance and measurement rows last', () => {

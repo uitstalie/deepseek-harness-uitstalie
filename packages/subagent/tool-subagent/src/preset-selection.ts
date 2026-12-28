@@ -9,13 +9,15 @@ export { DEFAULT_AGENT_PRESET } from '@deepseek-ai/dsh-feature/constant'
 export interface PresetSelectionConfig {
   /**
    * Default independent preset for a fresh child. Omission selects
-   * {@link DEFAULT_AGENT_PRESET} once the deployment configures an allowlist.
+   * {@link DEFAULT_AGENT_PRESET} when the preset default feature is enabled;
+   * otherwise omission inherits the parent's current preset.
    */
   agentPreset?: string
   /**
    * Preset ids the model may choose through `agent_preset`. Omission disables
    * the parameter; an empty list enables the deployment default while offering
-   * the model no expert choice.
+   * the model no expert choice and is rejected when the preset default feature
+   * is disabled.
    */
   allowedAgentPresets?: string[] | undefined
 }
@@ -31,7 +33,7 @@ export class SubagentPresetSelection {
    * @param config - deployment choices for this tool instance.
    * @param defaultSelection - whether the empty-allowlist default selection
    *   (`feature.subagentPresetDefault`) is active; omitted keeps the upstream
-   *   inheritance/default rules.
+   *   inheritance rules.
    */
   constructor(private readonly config: PresetSelectionConfig, private readonly defaultSelection = false) {
     const { agentPreset, allowedAgentPresets } = config
@@ -109,7 +111,7 @@ export class SubagentPresetSelection {
     if (id === undefined) {
       if (this.config.agentPreset !== undefined) return this.config.agentPreset
       if (!this.defaultSelection) return undefined
-      return independent && this.config.allowedAgentPresets !== undefined ? DEFAULT_AGENT_PRESET : undefined
+      return independent ? DEFAULT_AGENT_PRESET : undefined
     }
     if (this.choices === undefined) {
       throw new SubagentError('agent_preset selection is disabled for this tool instance', 'PRESET_SELECTION_DISABLED')

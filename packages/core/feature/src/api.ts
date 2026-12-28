@@ -31,7 +31,7 @@ export interface Config {
   signalDiscipline?: boolean
   /** The durable Workspace role driving Agent role, presets, and the client projection. Defaults to `true`. */
   workspaceRole?: boolean
-  /** The subagent-slim default and empty-allowlist selection in the delegated-agent tool. Defaults to `true`. */
+  /** The subagent-slim default for an unconfigured independent spawn child in the delegated-agent tool. Defaults to `true`. */
   subagentPresetDefault?: boolean
   /** The headless `--policy` flag and config field. Defaults to `true`. */
   headlessPolicy?: boolean
@@ -142,7 +142,7 @@ export class FeatureService extends Service {
   get signalDiscipline(): FeatureHandle { return this.handles.signalDiscipline }
   /** The durable Workspace role driving Agent role, presets, and the client projection. */
   get workspaceRole(): FeatureHandle { return this.handles.workspaceRole }
-  /** The subagent-slim default and empty-allowlist selection in the delegated-agent tool. */
+  /** The subagent-slim default for an unconfigured independent spawn child in the delegated-agent tool. */
   get subagentPresetDefault(): FeatureHandle { return this.handles.subagentPresetDefault }
   /** The headless `--policy` flag and config field. */
   get headlessPolicy(): FeatureHandle { return this.handles.headlessPolicy }

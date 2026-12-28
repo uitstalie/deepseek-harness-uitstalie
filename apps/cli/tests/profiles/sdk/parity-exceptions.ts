@@ -73,8 +73,6 @@ export const parityExceptions: readonly ParityException[] = [
   { kind: 'schema', key: 'subagent:/parameters/properties/reasoning_effort', reason: modelSelection },
   { kind: 'config', key: 'tool-subagent:/config/modelSelection', reason: modelSelection },
   { kind: 'config', key: 'tool-subagent:/config/modelDiscovery', reason: modelSelection },
-  { kind: 'config', key: 'tool-subagent:/config/allowedAgentPresets',
-    reason: 'Desktop standard presets expose no expert agent preset selector; the SDK host subagent row keeps its unconfigured default.' },
   { kind: 'section', key: 'app:web-surface', side: 'desktop', reason: webSurface },
   { kind: 'section', key: 'runtime-context/app:web-surface', side: 'desktop', reason: webSurface },
   { kind: 'section', key: 'harness:source', side: 'desktop', reason: harnessSource },

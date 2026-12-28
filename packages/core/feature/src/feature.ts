@@ -99,7 +99,7 @@ export const FEATURES: Readonly<Record<FeatureName, FeatureDefinition>> = Object
     built: true,
     runtimeDefault: true,
     settingsKey: 'feature.subagentPresetDefault',
-    summary: 'The subagent-slim default and empty-allowlist selection in the delegated-agent tool.',
+    summary: 'The subagent-slim default for an unconfigured independent spawn child in the delegated-agent tool.',
   }),
   headlessPolicy: Object.freeze({
     built: true,

@@ -49,8 +49,8 @@ kind: "package-reference"
 | `modelSelection` | `false` | 公开可选子级路由字段；要求提供方支持 `agentOptions` |
 | `modelDiscovery` | `false` | 注册 `list_subagent_models`；每个工具作用域仅在一个实例上启用 |
 | `agentOptions` | — | 配置的子级 `provider`、`model`、适配器所有的 `reasoningEffort` 与正整数 `maxTokens` 默认值；要求提供方支持 `agentOptions`，并会覆盖提供方持有的路由默认值 |
-| `agentPreset` | — | 独立子级 preset 的默认 id；省略时，已配置 preset 选择的新 spawn 使用 `subagent-slim`，否则继承父方；要求进程内 spawn |
-| `allowedAgentPresets` | — | preset-id 白名单，作为模型可选的 `agent_preset` 枚举；空名单启用默认值但不给模型选择；非空白名单与 `agentPreset` 同时配置时必须包含后者 |
+| `agentPreset` | — | 独立子级 preset 的默认 id；开启 `feature.subagentPresetDefault` 时省略让新 spawn 使用 `subagent-slim`，否则继承父方；要求进程内 spawn |
+| `allowedAgentPresets` | — | preset-id 白名单，作为模型可选的 `agent_preset` 枚举；空名单启用默认值但不给模型选择，并在关闭 `feature.subagentPresetDefault` 时成为加载错误；非空白名单与 `agentPreset` 同时配置时必须包含后者 |
 | `maxDepth` | Host 设置（`1`） | 绝对委派深度上限（`0` 禁止委派）；`'provider-managed'` 不向进程外提供方发送上限 |
 
 生成的[配置目录](../../../docs/config-catalog.zh.md#deepseek-aidsh-tool-subagent)是每个受支持字段及其 JSDoc 的穷尽式真源。
@@ -66,9 +66,9 @@ kind: "package-reference"
 <a id="selecting-a-child-preset"></a>
 ### 选择子级 preset
 
-设置 `agentPreset`，为每个子级指定默认的独立 preset。设置 `allowedAgentPresets`，允许模型通过 `agent_preset` 选择 id；没有此白名单时，模型不能覆盖配置中的选择。空名单让 `agent_preset` 不进入 schema，同时启用部署默认值。白名单非空时，`agent_preset` 参数与工具说明让模型在某个允许的 preset 比默认值更适合任务时考虑指定它，每个可见的此类工具还会贡献一个带同样提示的 `tool:subagent:preset:<toolName>` 提示词段。白名单缺席或为空时不添加这些文本。只有进程内 spawn 支持这些选项；fork 与外部后端会拒绝它们。
+设置 `agentPreset`，为每个子级指定默认的独立 preset。设置 `allowedAgentPresets`，允许模型通过 `agent_preset` 选择 id；没有此白名单时，模型不能覆盖配置中的选择。空名单让 `agent_preset` 不进入 schema，同时启用部署默认值；关闭 `feature.subagentPresetDefault` 时它是加载错误。白名单非空时，`agent_preset` 参数与工具说明让模型在某个允许的 preset 比默认值更适合任务时考虑指定它，每个可见的此类工具还会贡献一个带同样提示的 `tool:subagent:preset:<toolName>` 提示词段。白名单缺席或为空时不添加这些文本。只有进程内 spawn 支持这些选项；fork 与外部后端会拒绝它们。
 
-重复或空 preset id 在加载时被拒绝。调用启动子级时解析选中的 preset；未知或无法加载的 preset 返回出错的工具结果，不会启动子级。创建父 Agent 或切换其 preset 时不解析子级引用。两个选择字段都省略时，工具不要求 preset 服务，子级加入父方当前 preset 代际。已配置 preset 选择且没有 `agentPreset` 时，新 spawn 子级使用 `subagent-slim`；显式 `agentPreset` 覆盖该默认值。模型省略选择时使用得到的默认值；显式 id 挂载当前可用代际，即使与父方 id 相同。非空白名单之外的模型 `agent_preset` 返回 `PRESET_NOT_ALLOWED`；空名单以 `PRESET_SELECTION_DISABLED` 拒绝每个显式 id。
+重复或空 preset id 在加载时被拒绝。调用启动子级时解析选中的 preset；未知或无法加载的 preset 返回出错的工具结果，不会启动子级。创建父 Agent 或切换其 preset 时不解析子级引用。两个选择字段都省略时，工具不要求 preset 服务。启用 `feature.subagentPresetDefault`（默认）时，新独立 spawn 子级使用 `subagent-slim`；关闭时，或对于 fork，子级加入父方当前 preset 代际。显式 `agentPreset` 覆盖该默认值。模型省略选择时使用得到的默认值；显式 id 挂载当前可用代际，即使与父方 id 相同。非空白名单之外的模型 `agent_preset` 返回 `PRESET_NOT_ALLOWED`；空名单以 `PRESET_SELECTION_DISABLED` 拒绝每个显式 id。
 
 在 [preset 插件列表](../../preset/agent-preset-registry/README.zh.md)中配置 persona 与工具。包含 `persona` 或 `toolFilter` 的工具配置在加载时会报迁移错误。本地子级采用共享的 [preset 恢复规则](../subagent/README.zh.md#restoring-child-composition)。
 

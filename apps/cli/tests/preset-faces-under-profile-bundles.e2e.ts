@@ -147,6 +147,17 @@ describe.skipIf(!existsSync(join(root, 'apps/cli/lib/bin.js')))('Presets under t
   /** Tool names one Agent's next step can call. */
   const names = (owner: Agent): string[] => ctx.tools.getAll(owner).map(tool => tool.name).sort()
 
+  /** Reload one preset declaration so its next mount reads the current feature service. */
+  const remountPreset = async (presetId: string): Promise<void> => {
+    const presetEntry = [...ctx.loader.entries()].find(entry =>
+      entry.options.name === '@deepseek-ai/dsh-agent-preset'
+      && (entry.options.config as { id?: string } | undefined)?.id === presetId)
+    if (presetEntry === undefined) throw new Error(`expected the ${presetId} preset declaration entry`)
+    await presetEntry.update({ disabled: true })
+    await presetEntry.update({ disabled: false })
+    await ctx.loader.await()
+  }
+
   it('mounts every derived face on the shipped bundle selection', async () => {
     for (const preset of ['actor', 'commander', 'reviewer', 'subagent-slim']) {
       const owner = await mount(preset)
@@ -212,16 +223,6 @@ describe.skipIf(!existsSync(join(root, 'apps/cli/lib/bin.js')))('Presets under t
       }
     }
 
-    const remountChat = async (): Promise<void> => {
-      const presetEntry = [...ctx.loader.entries()].find(entry =>
-        entry.options.name === '@deepseek-ai/dsh-agent-preset'
-        && (entry.options.config as { id?: string } | undefined)?.id === 'chat')
-      if (presetEntry === undefined) throw new Error('expected the chat preset declaration entry')
-      await presetEntry.update({ disabled: true })
-      await presetEntry.update({ disabled: false })
-      await ctx.loader.await()
-    }
-
     try {
       expect(await requestTools('chat-face-enabled')).toEqual([
         'web_fetch', 'web_search', 'workspace_message_edit', 'workspace_message_retract',
@@ -231,14 +232,58 @@ describe.skipIf(!existsSync(join(root, 'apps/cli/lib/bin.js')))('Presets under t
         config: { ...(featureEntry.options.config as Record<string, unknown>), alwaysVisibleTools: false },
       })
       await ctx.loader.await()
-      await remountChat()
+      await remountPreset('chat')
       expect(await requestTools('chat-face-disabled')).toEqual(['web_fetch', 'web_search'])
     } finally {
       await featureEntry.update({
         config: { ...(featureEntry.options.config as Record<string, unknown>), alwaysVisibleTools: true },
       })
       await ctx.loader.await()
-      await remountChat()
+      await remountPreset('chat')
+    }
+  }, 120_000)
+
+  it('mounts cordis, standard, commander, and allround with omitted preset selection for both subagentPresetDefault values', async () => {
+    const featureEntry = [...ctx.loader.entries()].find(entry =>
+      entry.options.name === '@deepseek-ai/dsh-feature')
+    if (featureEntry === undefined) throw new Error('expected the feature Loader entry')
+    const presets = ['cordis', 'standard', 'commander', 'allround'] as const
+    const inspect = async (preset: string, suffix: string) => {
+      const handle = await ctx.agents.create({
+        sessionId: brandString<SessionId>(`f4-${preset}-${suffix}`),
+        meta: { cwd: workspace, agentPreset: preset },
+        agentOptions: { provider: 'preset-test', model: 'scripted' },
+        setup: scoped => ctx.agentPresets.mount(scoped, preset).then(() => undefined),
+      })
+      try {
+        const schema = ctx.tools.getAll(handle.agent).find(tool => tool.name === 'subagent')
+        expect(schema, preset).toBeDefined()
+        const properties = schema?.parameters.properties
+        return typeof properties === 'object' && properties !== null
+          && Object.hasOwn(properties, 'agent_preset')
+      } finally {
+        await handle.dispose()
+      }
+    }
+
+    try {
+      for (const preset of presets) {
+        expect(await inspect(preset, 'enabled'), preset).toBe(false)
+      }
+      await featureEntry.update({
+        config: { ...(featureEntry.options.config as Record<string, unknown>), subagentPresetDefault: false },
+      })
+      await ctx.loader.await()
+      for (const preset of presets) await remountPreset(preset)
+      for (const preset of presets) {
+        expect(await inspect(preset, 'disabled'), preset).toBe(false)
+      }
+    } finally {
+      await featureEntry.update({
+        config: { ...(featureEntry.options.config as Record<string, unknown>), subagentPresetDefault: true },
+      })
+      await ctx.loader.await()
+      for (const preset of presets) await remountPreset(preset)
     }
   }, 120_000)
 })

@@ -125,10 +125,34 @@ describe('spawn preset selection', () => {
     expect(onStart).toHaveBeenCalledTimes(1)
   })
 
-  it('preserves inheritance when neither a default nor an allowlist is configured', async () => {
+  it('starts a fresh spawn on subagent-slim when the default feature is enabled and no selection is configured', async () => {
     const { ctx, onStart } = await setup({})
     await callSubagent(ctx, args)
+    expect(onStart).toHaveBeenCalledWith(expect.objectContaining({ agentPreset: 'subagent-slim' }))
+  })
+
+  it('preserves inheritance when the default feature is disabled and no selection is configured', async () => {
+    const { ctx, onStart } = await setup({}, {}, false)
+    await callSubagent(ctx, args)
     expect(onStart.mock.calls[0]?.[0]).not.toHaveProperty('agentPreset')
+  })
+
+  it.each([
+    { enabled: true, config: {}, independent: true, expected: 'subagent-slim' },
+    { enabled: true, config: {}, independent: false, expected: undefined },
+    { enabled: true, config: { allowedAgentPresets: [] }, independent: true, expected: 'subagent-slim' },
+    { enabled: true, config: { allowedAgentPresets: ['writer'] }, independent: true, expected: 'subagent-slim' },
+    { enabled: true, config: { allowedAgentPresets: ['writer'] }, independent: false, expected: undefined },
+    { enabled: false, config: {}, independent: true, expected: undefined },
+    { enabled: false, config: {}, independent: false, expected: undefined },
+    { enabled: false, config: { allowedAgentPresets: ['writer'] }, independent: true, expected: undefined },
+  ] as const)('resolves the omitted preset by feature and provider: %j', ({ enabled, config, independent, expected }) => {
+    const selection = new SubagentPresetSelection(config, enabled)
+    expect(selection.resolve({}, independent)).toBe(expected)
+    expect(selection.description).toContain(enabled && config.allowedAgentPresets === undefined
+      ? 'subagent-slim'
+      : enabled ? 'subagent-slim' : "inherit the parent agent's current preset")
+    if (expected === undefined && !enabled) expect(selection.guidance('subagent')).toBeUndefined()
   })
 
   it('starts a fresh spawn on the default preset when an allowlist omits the default', async () => {
