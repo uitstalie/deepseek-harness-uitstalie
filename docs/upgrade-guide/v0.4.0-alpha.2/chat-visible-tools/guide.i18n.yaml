@@ -1,0 +1,16 @@
+# Bilingual-pair consistency record for guide.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write docs/upgrade-guide/v0.4.0-alpha.2/chat-visible-tools/guide.md
+/:
+  en: 4dc86a50e178f847
+  zh: 98ca3a0439da8cdd
+/chat-preset-gains-the-always-visible-tools:
+  en: c8944a36e3b2c023
+  zh: deab676836eac89e
+/chat-preset-gains-the-always-visible-tools/change:
+  en: 5d3e675a29145cd4
+  zh: a3fd2daf4a93bb61
+/chat-preset-gains-the-always-visible-tools/migration:
+  en: 0570ee4bd6060f82
+  zh: 91bb8e95c1af4d46

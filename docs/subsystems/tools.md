@@ -259,13 +259,15 @@ Registration is a trusted same-process contract. The registry borrows the typed 
 
 ## `ToolRestriction` — one scope's live filter over what it inherits
 
-`ToolRestriction` applies to the tools a scope inherits: the deployment-global layer plus every ancestor scope on its chain, including the entries those scopes include from other registries. The registry compiles readonly names into private sets, intersects multiple restrictions, then overlays the scope's OWN registrations and inclusions, which stay exempt so a delegated child keeps the tools it answers through. A deny-only filter admits later unlisted inherited tools, while an allow-list excludes them. An `allow` name must be one the scope inherits, including a tool listed by the unscoped view before an Agent sees it, so a provider can add the tool later under the restriction; `deny` accepts any name, so a scope can deny a tool before anything offers it.
+`ToolRestriction` applies to the tools a scope inherits: the deployment-global layer plus every ancestor scope on its chain, including the entries those scopes include from other registries. The registry compiles readonly names into private sets, intersects multiple restrictions, then overlays the scope's OWN registrations and inclusions, which stay exempt from that scope's restrictions so a delegated child keeps the tools it answers through; a restriction in an ancestor scope still applies to a descendant's own registrations. A deny-only filter admits later unlisted inherited tools, while an allow-list excludes them. An `allow` name must be one the scope inherits, including a tool listed by the unscoped view before an Agent sees it, so a provider can add the tool later under the restriction; `deny` accepts any name, so a scope can deny a tool before anything offers it. `ctx.tools.restrictTo(names)` applies a complete visible-name set to inherited tools and descendant own registrations; its names need not exist yet.
 
 ```ts type-equiv
 /**
- * Per-scope filter over inherited tools: global and ancestor registrations,
- * including entries an ancestor includes from another registry. Restrictions
- * intersect and do not affect the restricting scope's own contributions.
+ * Per-scope filter over inherited tools and descendant own contributions:
+ * global and ancestor registrations, including entries an ancestor includes
+ * from another registry, plus registrations a descendant scope makes itself.
+ * Restrictions intersect and do not affect the restricting scope's own
+ * contributions.
  */
 interface ToolRestriction {
   /** Inherited tool names that stay visible; every other inherited tool is removed. */

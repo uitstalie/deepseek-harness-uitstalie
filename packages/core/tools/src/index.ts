@@ -43,6 +43,7 @@ declare module '@deepseek-ai/cordis' {
 interface CompiledToolRestriction {
   readonly allow?: ReadonlySet<string>
   readonly deny?: ReadonlySet<string>
+  readonly only?: ReadonlySet<string>
 }
 
 /** Names one scope's contributions can offer before restrictions. */
@@ -77,7 +78,8 @@ class ToolLayer implements ScopeLayer {
   admits(name: string): boolean {
     for (const filter of this.restrictions.values()) {
       if ((filter.allow !== undefined && !filter.allow.has(name))
-        || (filter.deny !== undefined && filter.deny.has(name))) return false
+        || (filter.deny !== undefined && filter.deny.has(name))
+        || (filter.only !== undefined && !filter.only.has(name))) return false
     }
     return true
   }
@@ -269,9 +271,11 @@ export class ToolsService extends Service implements ToolRegistry {
   }
 
   /**
-   * Restrict inherited tools for the calling scope. Restrictions intersect;
-   * the scope's own registrations and inclusions stay visible. `allow` names
-   * must be ones an inherited registration or inclusion can offer; an
+   * Restrict inherited tools and descendant own contributions for the calling scope.
+   * Restrictions intersect; the restricting scope's own registrations and
+   * inclusions stay visible, while a descendant's own registrations still pass
+   * their ancestors' restrictions. `allow` names must be ones an inherited
+   * registration or inclusion can offer; an
    * inclusion contributes its unscoped entries, so a tool a provider adds to
    * Agents later can be allowed in advance. `deny` accepts any name, so a
    * scope can deny a tool before anything offers it.
@@ -302,6 +306,31 @@ export class ToolsService extends Service implements ToolRegistry {
       throw new Error(`tools.restrict() names unknown inherited tool${unknown.length > 1 ? 's' : ''} ${unknown.map(n => `"${n}"`).join(', ')}; known inherited tools: ${[...known].sort().join(', ') || '(none)'}`)
     }
     return this.layers.effect(this.ctx, layer => layer.restrictions.append(compiled), { label: 'tools.restrict()' })
+  }
+
+  /**
+   * Restrict this scope and every descendant to a complete visible-name set.
+   *
+   * Unlike `allow`, names need not exist yet and the restricting scope's own
+   * registrations stay visible to itself; every inherited tool and every
+   * contribution a descendant registers itself must be in the set.
+   * @param names - complete tool names visible to descendants.
+   * @returns the exact disposer that lifts this restriction.
+   * @throws Error when the context is unscoped, the list is empty, or it names `run_code`.
+   */
+  restrictTo(names: readonly string[]): () => void {
+    const scope = scopeOf(this.ctx)
+    if (scope === undefined) {
+      throw new Error('tools.restrictTo() requires a scoped context (agent.ctx): a context-global restriction would mask every agent — deny the tool for the intended agent instead')
+    }
+    if (names.length === 0) {
+      throw new Error('tools.restrictTo([]) is a no-op: name at least one tool to keep')
+    }
+    if (names.includes(RUN_CODE_NAME)) {
+      throw new Error(`tools.restrictTo() cannot name reserved PTC program entry "${RUN_CODE_NAME}"`)
+    }
+    const compiled: CompiledToolRestriction = { only: new Set(names) }
+    return this.layers.effect(this.ctx, layer => layer.restrictions.append(compiled), { label: 'tools.restrictTo()' })
   }
 
   /**
@@ -393,7 +422,7 @@ export class ToolsService extends Service implements ToolRegistry {
   /**
    * Resolve the deciding candidates a scope sees. Restrictions across the scope
    * chain intersect over inherited tools; the viewing scope's own contributions
-   * remain exempt. The nearest place offering a name decides it.
+   * pass only its ancestors' restrictions. The nearest place offering a name decides it.
    * @param scope - the viewing scope, or undefined for the unscoped view.
    * @returns visible candidates by name.
    */
@@ -410,7 +439,10 @@ export class ToolsService extends Service implements ToolRegistry {
       for (const [name, candidate] of inherited) {
         if (layers.every(layer => layer.admits(name))) visible.set(name, candidate)
       }
-      for (const [name, candidate] of own?.candidates(scope) ?? []) visible.set(name, candidate)
+      const ancestors = layers.filter(layer => layer !== own)
+      for (const [name, candidate] of own?.candidates(scope) ?? []) {
+        if (ancestors.every(layer => layer.admits(name))) visible.set(name, candidate)
+      }
       return visible
     })
   }
@@ -446,8 +478,9 @@ export class ToolsService extends Service implements ToolRegistry {
     return resolveToolCandidate(name, this.read(() => {
       const layers = this.layers.chainLayers(scope)
       const own = this.layers.peek(scope)
+      const ancestors = layers.filter(layer => layer !== own)
       const owned = own?.candidate(name, scope)
-      if (owned !== undefined) return owned
+      if (owned !== undefined) return ancestors.every(layer => layer.admits(name)) ? owned : undefined
       if (!layers.every(layer => layer.admits(name))) return undefined
       for (const layer of layers.toReversed()) {
         if (layer === own) continue

@@ -13,7 +13,6 @@ import type { Context } from '@deepseek-ai/cordis'
 import type {} from '@deepseek-ai/dsh-feature'
 import { FEATURE_SERVICE, ALWAYS_VISIBLE, OPTIONAL_TOOL_BUNDLES } from '@deepseek-ai/dsh-feature/constant'
 import { scopeOf } from '@deepseek-ai/dsh-scope'
-import { RUN_CODE_NAME } from '@deepseek-ai/dsh-tools'
 import type {} from '@deepseek-ai/dsh-tools'
 import z from '@deepseek-ai/schemastery'
 
@@ -71,9 +70,9 @@ export function presetToolFace(allow: readonly string[], alwaysVisible: readonly
 /**
  * Deny every tool outside `allow` for the preset's Agent scope.
  *
- * The restriction runs once when the preset mounts and again on each
- * `tools/change`, so a tool a later row registers is denied too. The face
- * {@link presetToolFace} computes is the complete model-visible tool set:
+ * The restriction is a complete name mask installed when the preset mounts, so
+ * a tool a later row or a descendant Agent registers passes only when it is on
+ * the face. The face {@link presetToolFace} computes is the complete model-visible tool set:
  * tools the preset's own rows register are denied as well when outside it,
  * because the preset's rows register on the preset scope and its Agents see
  * them as inherited tools. `run_code` is a registry root rather than an
@@ -95,24 +94,7 @@ export async function apply(ctx: Context, config: Config): Promise<void> {
   // allowed projection is loaded like any other allowed tool. An explicit
   // scope-level `tool-defer` entry still defers it.
   ctx.effect(() => ctx.tools.activate([...allow]))
-  const denied = new Set<string>()
-  const disposers: (() => void)[] = []
-  const sync = (): void => {
-    // Enumerate through the preset scope: an unscoped read sees only the
-    // global layer, so the preset's own row registrations were never denied.
-    const extra = ctx.tools.getAll(scopeOf(ctx))
-      .map(tool => tool.name)
-      .filter(tool => tool !== RUN_CODE_NAME && !allow.has(tool) && !denied.has(tool))
-    if (extra.length === 0) return
-    for (const tool of extra) denied.add(tool)
-    disposers.push(ctx.tools.restrict({ deny: extra }))
-  }
-  sync()
-  ctx.on('tools/change', sync)
-  ctx.effect(() => () => {
-    for (const dispose of disposers) dispose()
-    disposers.length = 0
-  })
+  ctx.effect(() => ctx.tools.restrictTo([...allow]))
   await settleSiblingRows(ctx)
   const visible = new Set(ctx.tools.getAll(scope).map(tool => tool.name))
   // A name an optional bundle owns that no row registered is absent, not fatal:

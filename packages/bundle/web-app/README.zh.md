@@ -50,7 +50,7 @@ dsh --profile web --no-open --port 8080
 
 ### 配置
 
-`chat` 预设通过[原生工具注册表](../../core/tool-registry-native/README.zh.md#use-this-package)将模型可调用的工具限制为 `web_search` 和 `web_fetch`。每个工具仍取决于 [Web 提供方是否可用](../../web/tool-web/README.zh.md)。聊天模式省略[工作目录这一行](../../context/working-directory-context/README.zh.md#use-this-package)，保留日期、星期、平台和语言提醒。
+`chat` 预设工具面的唯一所有者是它的 `tool-face.allow` 列表（`web_search`、`web_fetch`）；其 `tool-registry-native` 行只选择原生 root，不再带第二张 allow 列表。启用 `feature.alwaysVisibleTools`（默认）时，工具面追加 `ALWAYS_VISIBLE`；关闭时只剩这两项允许的工具。每个工具仍取决于 [Web 提供方是否可用](../../web/tool-web/README.zh.md)。聊天模式省略[工作目录这一行](../../context/working-directory-context/README.zh.md#use-this-package)，保留日期、星期、平台和语言提醒。
 
 `minimal` agent preset 使用持久 Shell、`read_image` 工具和固定 persona，支持自动历史压缩以及会话空闲时的 `/compact` 命令。它复用 Host token meter，并拥有隔离的压缩后端。[压缩配置与保留策略](../../compaction/compaction-basic/README.zh.md#use-this-package) 沿用现有后端。图片读取复用 Host 文件系统和附件存储，要求模型支持图片输入；不加载文本读取、写入和编辑工具。
 

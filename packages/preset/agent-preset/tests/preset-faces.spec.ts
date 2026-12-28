@@ -31,6 +31,19 @@ interface PresetDeclaration {
   readonly restricted: boolean
 }
 
+interface PresetRow {
+  readonly name?: string
+  readonly config?: { readonly allow?: readonly string[] } | readonly PresetRow[]
+}
+
+/** Every row in a declaration, descending into `cordis:group` child-row lists. */
+function flattenRows(rows: readonly PresetRow[]): PresetRow[] {
+  return rows.flatMap(row => [
+    row,
+    ...Array.isArray(row.config) ? flattenRows(row.config as readonly PresetRow[]) : [],
+  ])
+}
+
 /** Read every shipped preset file and the tool-face allow list it declares. */
 function shippedPresets(): PresetDeclaration[] {
   return readdirSync(PRESET_DIR)
@@ -39,17 +52,28 @@ function shippedPresets(): PresetDeclaration[] {
       const text = readFileSync(resolve(PRESET_DIR, file), 'utf8')
       const rows = loadPreset(text) as {
         insert?: readonly {
-          config?: { description?: string; add?: readonly { name?: string; config?: { allow?: readonly string[] } }[] }
+          config?: {
+            description?: string
+            add?: readonly PresetRow[]
+            plugins?: readonly PresetRow[]
+          }
         }[]
       }[]
       const declarations = rows.flatMap(row => row.insert ?? [])
-      const add = declarations.flatMap(row => row.config?.add ?? [])
-      const face = add.find(row => row.name === '@deepseek-ai/dsh-agent-preset/tool-face')
+      const rowsOf = declarations.flatMap(row => [
+        ...row.config?.add ?? [],
+        ...row.config?.plugins ?? [],
+      ])
+      const face = flattenRows(rowsOf).find(row => row.name === '@deepseek-ai/dsh-agent-preset/tool-face')
+      const faceConfig = face?.config
+      const allow = faceConfig !== undefined && !Array.isArray(faceConfig)
+        ? faceConfig.allow ?? []
+        : []
       return {
         file,
         text,
         description: declarations[0]?.config?.description ?? '',
-        allow: face?.config?.allow ?? [],
+        allow,
         restricted: face !== undefined,
       }
     })
@@ -59,6 +83,12 @@ const presets = shippedPresets()
 const restricted = presets.filter(preset => preset.restricted)
 
 describe('shipped preset tool faces', () => {
+  it('reads the chat preset from config.plugins as a restricted face', () => {
+    const chat = presets.find(preset => preset.file === 'chat.patch.yml')
+    expect(chat?.restricted).toBe(true)
+    expect(chat?.allow).toEqual(['web_fetch', 'web_search'])
+  })
+
   it('every restricted preset declares a non-empty allow list the face accepts', () => {
     expect(presets).toHaveLength(10)
     expect(restricted.length).toBeGreaterThan(0)

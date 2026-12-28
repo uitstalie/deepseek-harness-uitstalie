@@ -50,7 +50,7 @@ Saved model selections override the composition default. The settings card accep
 
 ### Configuration
 
-The `chat` preset limits model calls to `web_search` and `web_fetch` through its [native tool registry](../../core/tool-registry-native/README.md#use-this-package). Each tool still depends on [Web provider availability](../../web/tool-web/README.md). Chat omits the [working directory line](../../context/working-directory-context/README.md#use-this-package) and keeps the date, weekday, platform and language reminder.
+The `chat` preset's only tool-face owner is its `tool-face.allow` list (`web_search`, `web_fetch`); its `tool-registry-native` row selects the native root without a second allow list. When `feature.alwaysVisibleTools` is enabled (default), the face appends `ALWAYS_VISIBLE`; disabled, only the two allowed tools remain. Each tool still depends on [Web provider availability](../../web/tool-web/README.md). Chat omits the [working directory line](../../context/working-directory-context/README.md#use-this-package) and keeps the date, weekday, platform and language reminder.
 
 The `minimal` agent preset uses a persistent shell, the `read_image` tool, and a fixed persona, with automatic history compaction and the idle-session `/compact` command. It shares the Host token meter and owns an isolated compaction backend. [Compaction configuration and retention](../../compaction/compaction-basic/README.md#use-this-package) follow the existing backend. Image reads reuse the Host filesystem and attachment store and require an image-capable model; text read, write, and edit tools remain excluded.
 

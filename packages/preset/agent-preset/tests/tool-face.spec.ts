@@ -111,6 +111,17 @@ describe('agent-preset tool-face', () => {
     expect(ctx.tools.getAll(agent).map(entry => entry.name)).toEqual(['read'])
   })
 
+  it('denies an agent-scope tool registered after the filter', async () => {
+    const ctx = await mount()
+    ctx.tools.register(tool('read'))
+    const preset = await mintPresetScope(ctx)
+    const { scope: agentScope, agent } = await mintAgent(ctx, preset.key, 'reviewer')
+    await preset.scope.ctx.plugin(toolFace, { allow: ['read'] })
+    agentScope.ctx.tools.register(tool('agent_probe'))
+    expect(ctx.tools.getAll(agent).map(entry => entry.name)).toEqual(['read'])
+    expect(ctx.tools.get('agent_probe', agent)).toBeUndefined()
+  })
+
   it('keeps the always-visible tools when the allow list omits them', async () => {
     const ctx = await mount()
     for (const name of ['read', 'write', 'writing_lint']) ctx.tools.register(tool(name))

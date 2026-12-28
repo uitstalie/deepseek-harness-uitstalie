@@ -220,6 +220,7 @@ describe('restrict()', () => {
     // The scope's own registration stays exempt from its own denial.
     expect(ctx.tools.getAll(key).map(t => t.name)).toEqual(['kept', 'local'])
   })
+
 })
 
 describe('restrict() over an inherited scope layer', () => {
@@ -232,6 +233,29 @@ describe('restrict() over an inherited scope layer', () => {
       { inject: ['tools', 'systemPrompt'] }))
     return { scope, key }
   }
+
+  it('filters inherited tools and descendant own registrations with a complete restrictTo set', async () => {
+    const ctx = await mount()
+    ctx.tools.register(tool('read'))
+    ctx.tools.register(tool('write'))
+    const parent = await mintAgentScope(ctx, 'parent')
+    parent.scope.ctx.tools.register(tool('capture'))
+    parent.scope.ctx.tools.restrictTo(['read', 'future'])
+    const child = await mintChild(ctx, parent.key, 'child')
+    child.scope.ctx.tools.register(tool('report'))
+
+    expect(ctx.tools.getAll(parent.key).map(t => t.name).sort()).toEqual(['capture', 'read'])
+    expect(ctx.tools.getAll(child.key).map(t => t.name)).toEqual(['read'])
+    ctx.tools.register(tool('future'))
+    expect(ctx.tools.getAll(child.key).map(t => t.name).sort()).toEqual(['future', 'read'])
+    expect(ctx.tools.getAll(parent.key).map(t => t.name).sort()).toEqual(['capture', 'future', 'read'])
+    expect(await run(ctx, 'write', child.key)).toBe('Error: unknown tool "write"')
+    expect(await run(ctx, 'report', child.key)).toBe('Error: unknown tool "report"')
+    expect(await run(ctx, 'future', child.key)).toBe('ran:future')
+    expect(() => parent.scope.ctx.tools.restrictTo([])).toThrow('tools.restrictTo([]) is a no-op')
+    expect(() => parent.scope.ctx.tools.restrictTo(['run_code'])).toThrow('reserved PTC program entry')
+    expect(() => ctx.tools.restrictTo(['read'])).toThrow('requires a scoped context')
+  })
 
   it('filters tools the child inherits from an ancestor scope, not only global ones', async () => {
     // The shape every preset deployment has: no model-facing row in the global
@@ -280,6 +304,20 @@ describe('restrict() over an inherited scope layer', () => {
 
     expect(ctx.tools.getAll(child.key).map(t => t.name)).toEqual(['bash'])
     expect(ctx.tools.getAll(parent.key).map(t => t.name)).toEqual(['bash'])
+  })
+
+  it('applies an ancestor restriction to a descendant scope\'s own registrations', async () => {
+    const ctx = await mount()
+    ctx.tools.register(tool('read'))
+    const parent = await mintAgentScope(ctx, 'parent')
+    parent.scope.ctx.tools.register(tool('bash'))
+    const child = await mintChild(ctx, parent.key, 'child')
+    child.scope.ctx.tools.register(tool('report'))
+    parent.scope.ctx.tools.restrict({ allow: ['read'] })
+
+    expect(ctx.tools.getAll(child.key).map(t => t.name)).toEqual(['read'])
+    expect(ctx.tools.getAll(parent.key).map(t => t.name).sort()).toEqual(['bash', 'read'])
+    expect(await run(ctx, 'report', child.key)).toBe('Error: unknown tool "report"')
   })
 })
 

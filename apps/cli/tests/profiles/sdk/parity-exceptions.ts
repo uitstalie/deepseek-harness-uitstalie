@@ -189,7 +189,7 @@ const presetSkills: readonly ParityException[] = [
 export const presetParityExceptions: Readonly<Record<string, readonly ParityException[]>> = {
   standard: [...graphicalContext, ...computerUseTool, ...computerUseGuidance, ...localPresetSections, ...localPresetTools, ...presetSkills],
   chat: [
-    ...desktopTools(workspaceSurface, ['workspace_message_send']),
+    ...desktopTools(workspaceSurface, ['workspace_message_edit', 'workspace_message_retract', 'workspace_message_send']),
     ...desktopTools(writingLint, ['writing_lint']),
   ],
   ptc: [

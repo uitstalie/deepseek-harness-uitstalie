@@ -22,12 +22,13 @@ import type { Context } from '@deepseek-ai/cordis'
 import type { Agent, AgentHandle } from '@deepseek-ai/dsh-agent'
 import type { ProfileContext } from '@deepseek-ai/dsh-app-boot'
 import { brandString } from '@deepseek-ai/dsh-brand'
-import { LlmAdapter, type GenerateOptions, type LlmResolvedModelInfo, type StreamChunk } from '@deepseek-ai/dsh-llm'
+import { createUserMessage, LlmAdapter, type GenerateOptions, type LlmResolvedModelInfo, type StreamChunk } from '@deepseek-ai/dsh-llm'
 import type { SessionId } from '@deepseek-ai/dsh-session'
 import type {} from '@deepseek-ai/dsh-agent-preset-registry'
 import type {} from '@deepseek-ai/dsh-system-prompt'
 import type {} from '@deepseek-ai/dsh-tools'
-import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
+import { defineContentToolFixture } from '@deepseek-ai/dsh-tool-testkit'
+import { afterAll, afterEach, beforeAll, describe, expect, it, onTestFinished } from 'vitest'
 
 const root = fileURLToPath(new URL('../../..', import.meta.url))
 const installAnchor = join(root, 'apps/cli/package.json')
@@ -40,6 +41,22 @@ class ScriptedModel extends LlmAdapter {
 
   override async * stream(_request: GenerateOptions): AsyncIterable<StreamChunk> {
     throw new Error('scripted model: no turn runs in this case')
+  }
+}
+
+/** Records each model request and answers one text step. */
+class ChatFaceModel extends LlmAdapter {
+  readonly requests: GenerateOptions[] = []
+
+  override resolveModel(provider: string, model: string): Promise<LlmResolvedModelInfo> {
+    return Promise.resolve({ provider, id: model, name: model })
+  }
+
+  override async * stream(request: GenerateOptions): AsyncIterable<StreamChunk> {
+    this.requests.push(request)
+    yield { type: 'block-start', index: 0, blockType: 'text' }
+    yield { type: 'block-end', index: 0, block: { type: 'text', text: 'Ready.' } }
+    yield { type: 'finish', reason: { kind: 'stop' } }
   }
 }
 
@@ -72,6 +89,8 @@ describe.skipIf(!existsSync(join(root, 'apps/cli/lib/bin.js')))('Presets under t
     await writeFile(join(directory, 'cordis.yml'), '[]\n')
     await writeFile(join(directory, 'cordis.patch.yml'), JSON.stringify([
       { id: 'agent-default-model', config: { provider: 'preset-test', model: 'scripted' } },
+      { id: 'web', config: { fetchProvider: 'http', searchProvider: 'deepseek-official' } },
+      { id: 'web-search-deepseek', config: { apiKey: 'test-web-search-key' } },
     ]))
     const profile = app.loadProfileDirectory('preset-test', directory, installAnchor)
     const profileContext: ProfileContext = {
@@ -152,5 +171,74 @@ describe.skipIf(!existsSync(join(root, 'apps/cli/lib/bin.js')))('Presets under t
     const section = assembly.sections.find(entry => entry.name === 'harness:intent-contract')
     expect(section?.text).toContain('intent_check')
     expect(section?.text).toContain('intent_heuristic')
+  }, 120_000)
+
+  it('gives chat only its tool-face allow list plus the always-visible baseline toggled by feature.alwaysVisibleTools', async () => {
+    const adapter = new ChatFaceModel()
+    const unregister = ctx.llm.registerAdapter(['chat-face'], adapter)
+    onTestFinished(unregister)
+    const featureEntry = [...ctx.loader.entries()].find(entry =>
+      entry.options.name === '@deepseek-ai/dsh-feature')
+    if (featureEntry === undefined) throw new Error('expected the feature Loader entry')
+    const hostTool = defineContentToolFixture({
+      name: 'host_probe', description: 'Host probe', parameters: {},
+      execute: async () => [],
+    })
+    const removeHostTool = ctx.tools.register(hostTool)
+    onTestFinished(removeHostTool)
+
+    const requestTools = async (id: string): Promise<string[]> => {
+      adapter.requests.length = 0
+      const handle = await ctx.agents.create({
+        sessionId: brandString<SessionId>(id),
+        meta: { cwd: workspace, agentPreset: 'chat' },
+        agentOptions: { provider: 'chat-face', model: 'chat-face' },
+        setup: scoped => ctx.agentPresets.mount(scoped, 'chat').then(() => undefined),
+      })
+      try {
+        handle.agent.ctx.tools.register({ ...hostTool, name: 'agent_probe', description: 'Agent probe' })
+        handle.agent.followup(createUserMessage({
+          content: [{ type: 'text', text: 'Reply with Ready.' }],
+          source: { kind: 'user' },
+        }))
+        await handle.agent.whenIdle()
+        const request = adapter.requests.find(candidate => candidate.purpose === undefined)
+        if (request === undefined) throw new Error(`${id} issued no model request`)
+        const names = request.tools?.map(tool => tool.name) ?? []
+        expect(handle.agent.session.requestHeader()?.tools?.map(tool => tool.name)).toEqual(names)
+        return names
+      } finally {
+        await handle.dispose()
+      }
+    }
+
+    const remountChat = async (): Promise<void> => {
+      const presetEntry = [...ctx.loader.entries()].find(entry =>
+        entry.options.name === '@deepseek-ai/dsh-agent-preset'
+        && (entry.options.config as { id?: string } | undefined)?.id === 'chat')
+      if (presetEntry === undefined) throw new Error('expected the chat preset declaration entry')
+      await presetEntry.update({ disabled: true })
+      await presetEntry.update({ disabled: false })
+      await ctx.loader.await()
+    }
+
+    try {
+      expect(await requestTools('chat-face-enabled')).toEqual([
+        'web_fetch', 'web_search', 'workspace_message_edit', 'workspace_message_retract',
+        'workspace_message_send', 'writing_lint',
+      ])
+      await featureEntry.update({
+        config: { ...(featureEntry.options.config as Record<string, unknown>), alwaysVisibleTools: false },
+      })
+      await ctx.loader.await()
+      await remountChat()
+      expect(await requestTools('chat-face-disabled')).toEqual(['web_fetch', 'web_search'])
+    } finally {
+      await featureEntry.update({
+        config: { ...(featureEntry.options.config as Record<string, unknown>), alwaysVisibleTools: true },
+      })
+      await ctx.loader.await()
+      await remountChat()
+    }
   }, 120_000)
 })

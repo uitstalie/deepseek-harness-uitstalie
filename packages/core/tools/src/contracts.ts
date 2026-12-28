@@ -554,9 +554,11 @@ export type PostToolDecision =
   | { kind: 'block'; feedback: ContentBlock[]; info?: ToolErrorInfo; additionalContexts?: UserMessage[] }
 
 /**
- * Per-scope filter over inherited tools: global and ancestor registrations,
- * including entries an ancestor includes from another registry. Restrictions
- * intersect and do not affect the restricting scope's own contributions.
+ * Per-scope filter over inherited tools and descendant own contributions:
+ * global and ancestor registrations, including entries an ancestor includes
+ * from another registry, plus registrations a descendant scope makes itself.
+ * Restrictions intersect and do not affect the restricting scope's own
+ * contributions.
  */
 export interface ToolRestriction {
   /** Inherited tool names that stay visible; every other inherited tool is removed. */

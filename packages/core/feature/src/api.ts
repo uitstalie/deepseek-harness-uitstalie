@@ -35,7 +35,7 @@ export interface Config {
   subagentPresetDefault?: boolean
   /** The headless `--policy` flag and config field. Defaults to `true`. */
   headlessPolicy?: boolean
-  /** The always-visible tool baseline every preset face adds. Defaults to `true`. */
+  /** Whether each preset tool-face appends the ALWAYS_VISIBLE baseline to its allow list. Defaults to `true`. */
   alwaysVisibleTools?: boolean
   /** The workspace decision-ledger seam consulted by delegated Agents and closed-turn unloading. Defaults to `true`. */
   workspaceDecisionSeam?: boolean
@@ -146,7 +146,7 @@ export class FeatureService extends Service {
   get subagentPresetDefault(): FeatureHandle { return this.handles.subagentPresetDefault }
   /** The headless `--policy` flag and config field. */
   get headlessPolicy(): FeatureHandle { return this.handles.headlessPolicy }
-  /** The always-visible tool baseline every preset face adds. */
+  /** Whether each preset tool-face appends the ALWAYS_VISIBLE baseline to its allow list. */
   get alwaysVisibleTools(): FeatureHandle { return this.handles.alwaysVisibleTools }
   /** The workspace decision-ledger seam consulted by delegated Agents and closed-turn unloading. */
   get workspaceDecisionSeam(): FeatureHandle { return this.handles.workspaceDecisionSeam }

@@ -111,7 +111,7 @@ export const FEATURES: Readonly<Record<FeatureName, FeatureDefinition>> = Object
     built: true,
     runtimeDefault: true,
     settingsKey: 'feature.alwaysVisibleTools',
-    summary: 'The always-visible tool baseline every preset face adds.',
+    summary: 'Whether each preset tool-face appends the ALWAYS_VISIBLE baseline to its allow list.',
   }),
   workspaceDecisionSeam: Object.freeze({
     built: true,

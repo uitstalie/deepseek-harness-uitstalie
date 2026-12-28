@@ -94,6 +94,18 @@ const TASK_PRESETS = ['standard', 'ptc', 'minimal', 'actor', 'reviewer', 'subage
 const TASK_IDENTITY = 'You are {{name}}, running inside DeepSeek Harness on {{model}}, serving as the {{seat}}.'
 const HIDDEN_GOAL_ROWS = ['command-goal', 'tool-goal'] as const
 
+describe('chat agent preset', () => {
+  it('keeps the native root without an allow list and the tool-face allow as the only face', () => {
+    const preset = readPreset('chat.patch.yml')
+    const rows = pluginRows(preset.config.plugins ?? [])
+    const root = rows.find(row => row.id === 'tool-registry-native')
+    expect(root?.name).toBe('@deepseek-ai/dsh-tool-registry-native')
+    expect(root?.config).toBeUndefined()
+    const face = rows.find(row => row.name === '@deepseek-ai/dsh-agent-preset/tool-face')
+    expect(rowConfig(face)?.allow).toEqual(['web_fetch', 'web_search'])
+  })
+})
+
 describe('shipped Goal surface', () => {
   it('keeps the Goal service, driver, and bar rows active while disabling the host command and tool', () => {
     const host = new Map(readHostPatch().map(row => [row.id, row]))
