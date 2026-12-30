@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "Refresh",
-    "description": "Maintains current-workspace rules, skills, and terms by scan, evidence-checked propose, and archive-first conditional retirement."
+    "description": "Reconcile the AGENTS.md guide region, the workspace index, and owner-contributed generated files with the workspace as it is now."
   }
 }

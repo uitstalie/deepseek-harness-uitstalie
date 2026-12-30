@@ -14,7 +14,7 @@ import {
   createRefreshTool,
   errorCodeOf,
   errorMessageOf,
-} from '@deepseek-ai/dsh-refresh-core'
+} from './refresh/index.ts'
 import type {
   RefreshDomainAdapter,
   RefreshDomainReport,
@@ -22,7 +22,7 @@ import type {
   RefreshTargetDetail,
   RefreshToolHandle,
   ResolvedWorkspace,
-} from '@deepseek-ai/dsh-refresh-core'
+} from './refresh/index.ts'
 import {
   appendGlobalArchiveForRefresh,
   isGlobalMemoryTopic,

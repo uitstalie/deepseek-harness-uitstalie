@@ -19,9 +19,6 @@ flowchart LR
   pkg_client_ui_action_cards["client-ui-action-cards"]
   pkg_feature["feature"]
   svc_feature["ctx.feature<br/>Feature switches"]
-  pkg_workspace_tools["workspace-tools"]
-  svc_workspaceTerms["ctx.workspaceTerms<br/>Workspace terms"]
-  pkg_refresh["refresh"]
   pkg_plugin_recommendations["plugin-recommendations"]
   svc_pluginRecommendations["ctx.pluginRecommendations<br/>Explicit-need plugin recommendations"]
   pkg_client_ui_plugin_recommendations["client-ui-plugin-recommendations"]
@@ -409,8 +406,8 @@ flowchart LR
   pkg_cordis_host_runner["cordis-host-runner"]
   svc_dynamicCordisRunner["ctx.dynamicCordisRunner<br/>Dynamic Cordis package host runner"]
   svc_cordisInspect["ctx.cordisInspect<br/>Dynamic Cordis inspect registry"]
-  pkg_agent_instructions_plus["agent-instructions-plus"]
-  svc_agentContextSources["ctx.agentContextSources<br/>Always-on agent context source registry"]
+  pkg_refresh["refresh"]
+  svc_fwkRefresh["ctx.fwkRefresh<br/>FWK refresh owner registry"]
   pkg_dafeiyu["dafeiyu"]
   svc_dafeiyu["ctx.dafeiyu<br/>Capability organizer and enable gate"]
   pkg_memory["memory"]
@@ -419,7 +416,7 @@ flowchart LR
   svc_personaCardAdmin["ctx.personaCardAdmin<br/>Persona card admin"]
   pkg_store_atom["store-atom"]
   svc_dshStore["ctx.dshStore<br/>.dsh store base interface"]
-  pkg_tool_dsh_store["tool-dsh-store"]
+  pkg_workspace_tools["workspace-tools"]
   pkg_system_environment["system-environment"]
   svc_systemEnvironment["ctx.systemEnvironment<br/>Host environment facts"]
   svc_agentInstructionsApi["ctx.agentInstructionsApi<br/>Instruction baseline API"]
@@ -432,7 +429,6 @@ flowchart LR
   pkg_agent --> svc_agents
   pkg_agent_default_model --> svc_agentDefaultModel
   pkg_agent_instructions --> svc_agentInstructionsApi
-  pkg_agent_instructions_plus --> svc_agentContextSources
   pkg_agent_loop --> svc_agentLoop
   pkg_agent_preset_registry --> svc_agentPresets
   pkg_agent_team --> svc_agentTeams
@@ -576,6 +572,7 @@ flowchart LR
   pkg_ptc_runtime_node --> svc_ptcRuntime
   pkg_pwsh_local --> svc_shell
   pkg_read_aloud --> svc_readAloud
+  pkg_refresh --> svc_fwkRefresh
   pkg_remote_config --> svc_remoteConfig
   pkg_sandbox --> svc_sandbox
   pkg_sandbox_local --> svc_sandbox
@@ -654,12 +651,10 @@ flowchart LR
   pkg_workspace --> svc_workspaceRegistry
   pkg_workspace_changes --> svc_workspaceChanges
   pkg_workspace_tools --> svc_workspaceTasks
-  pkg_workspace_tools --> svc_workspaceTerms
   svc_actionCards --> pkg_client_ui_action_cards
   svc_actionCards --> pkg_creation_recommendations
   svc_agentDefaultModel --> pkg_api_session_controller
   svc_agentDefaultModel --> pkg_headless
-  svc_agentInstructionsApi --> pkg_agent_instructions_plus
   svc_agentLoop --> pkg_base
   svc_agentLoop --> pkg_sdk_minimal
   svc_agentTeams --> pkg_tool_agent_team
@@ -715,7 +710,6 @@ flowchart LR
   svc_directoryPicker --> pkg_api_workspace_controller
   svc_dshStore --> pkg_memory
   svc_dshStore --> pkg_personality
-  svc_dshStore --> pkg_tool_dsh_store
   svc_dshStore --> pkg_workspace_tools
   svc_dynamicCordisRunner --> pkg_tool_cordis
   svc_execHostOption --> pkg_client_ui_exec_host
@@ -742,6 +736,7 @@ flowchart LR
   svc_forge_status --> pkg_experimental_forge_session
   svc_forge_viewer --> pkg_experimental_client_ui_forge
   svc_fs --> pkg_tool_fs
+  svc_fwkRefresh --> pkg_refresh
   svc_headlessStartup --> pkg_headless
   svc_hmr --> pkg_app_boot
   svc_im --> pkg_client_ui_im_connector
@@ -887,7 +882,6 @@ flowchart LR
   svc_workingDirectory --> pkg_workspace_changes
   svc_workspaceRegistry --> pkg_api_session_controller
   svc_workspaceRegistry --> pkg_api_workspace_controller
-  svc_workspaceTerms --> pkg_refresh
   svc_worktrees --> pkg_client_ui_worktree
   svc_worktrees --> pkg_experimental_client_ui_forge
   svc_worktrees --> pkg_experimental_tool_worktree
@@ -901,7 +895,6 @@ flowchart LR
 | `ctx.remoteConnection` | `service` | [`client-remote-connection`](../packages/client/remote-connection) | - | - | - | Owns QR invitations, approved pairing requests, Remote browser credentials and the anonymous login document; its Client provides approval controls and an independent Token-link shortcut. |
 | `ctx.actionCards` | `service` | [`action-cards`](../packages/interaction/action-cards) | - | [`creation-recommendations`](../packages/extensions/creation-recommendations), [`client-ui-action-cards`](../packages/client/ui-action-cards) | - | Owns card state, user actions and status notices; card kinds register their actions and handlers. |
 | `ctx.feature` | `service` | [`feature`](../packages/core/feature) | - | - | - | Resolves each experimental feature flag from validated configuration, falls back to its runtime default, and persists a user override through settings. |
-| `ctx.workspaceTerms` | `service` | [`workspace-tools`](../packages/uitstalie/workspace-tools) | - | [`refresh`](../packages/uitstalie/refresh) | - | Lists and reads the current workspace's terms.md entries and conditionally retires one entry for FWK refresh. |
 | `ctx.pluginRecommendations` | `service` | [`plugin-recommendations`](../packages/extensions/plugin-recommendations) | - | [`client-ui-plugin-recommendations`](../packages/client/ui-plugin-recommendations) | - | Reads the current catalog text of an official plugin card and enables the plugin through the profile plugin manager after a click. |
 | `ctx.deepseekChatImport` | `service` | [`deepseek-chat-import`](../packages/account/deepseek-chat-import) | - | - | - | Serves the owner-only routes that import each conversation of a DeepSeek chat export as a Session, from an upload or from the signed-in account, and the limits the browser reads first. |
 | `ctx.sessionAutoResume` | `service` | [`session-auto-resume`](../packages/experimental/session-auto-resume) | - | - | - | Resumes the Sessions the previous Host process interrupted and serves the recovery card view and decisions. |
@@ -1048,12 +1041,12 @@ flowchart LR
 | `ctx.lsp` | `seam` | [`lsp`](../packages/lsp/lsp) | [`lsp-stdio`](../packages/lsp/lsp-stdio) | [`tool-lsp`](../packages/lsp/tool-lsp) | - | Provider registration and selection plus normalized query execution over exactly four operations; the seam offers no protocol escape hatch, so a backend translates into the normalized request and result. |
 | `ctx.dynamicCordisRunner` | `core` | [`cordis-host-runner`](../packages/extensions/cordis-host-runner) | - | [`tool-cordis`](../packages/extensions/tool-cordis) | - | Owns the in-memory definition registry, the vm sandbox for host halves, and the request-run round trip; browser pages reach the same service over the wire through its remote namespace. |
 | `ctx.cordisInspect` | `core` | [`cordis-host-runner`](../packages/extensions/cordis-host-runner) | - | [`tool-cordis`](../packages/extensions/tool-cordis) | - | Registers host inspect providers, mirrors the client provider manifest, and routes client queries through the dynamic Cordis transport. |
-| `ctx.agentContextSources` | `service` | [`agent-instructions-plus`](../packages/uitstalie/agent-instructions-plus) | - | - | - | Collects sources whose rendered text joins the native instruction baseline; registration order and the per-source digest are the contract. |
+| `ctx.fwkRefresh` | `service` | [`refresh`](../packages/uitstalie/refresh) | - | [`refresh`](../packages/uitstalie/refresh) | - | Collects refresh owner contributions with their owned paths, writing prompts, and reconcile callbacks; overlapping claims are refused and unloading an owner leaves its files untouched. |
 | `ctx.dafeiyu` | `service` | [`dafeiyu`](../packages/uitstalie/dafeiyu) | - | [`memory`](../packages/uitstalie/memory), [`personality`](../packages/uitstalie/personality) | - | Registers capability providers, gates their create() calls, and dispatches tools, prompt sections, and turn-end hooks per agent. |
 | `ctx.personaCardAdmin` | `service` | [`persona-card`](../packages/uitstalie/persona-card) | - | [`personality`](../packages/uitstalie/personality) | - | Owns persona card proposals and guarded install/delete operations for the personality Remote. |
-| `ctx.dshStore` | `service` | [`store-atom`](../packages/uitstalie/store-atom) | - | [`memory`](../packages/uitstalie/memory), [`personality`](../packages/uitstalie/personality), [`workspace-tools`](../packages/uitstalie/workspace-tools), [`tool-dsh-store`](../packages/uitstalie/tool-dsh-store) | - | Owns path-confined .dsh store operations and the per-session policy gate; the domain tools, workspace records, and sidebar Remote consume it. |
+| `ctx.dshStore` | `service` | [`store-atom`](../packages/uitstalie/store-atom) | - | [`memory`](../packages/uitstalie/memory), [`personality`](../packages/uitstalie/personality), [`workspace-tools`](../packages/uitstalie/workspace-tools) | - | Owns path-confined .dsh store operations and the per-session policy gate; workspace records and the memory and personality providers consume it. |
 | `ctx.systemEnvironment` | `service` | [`system-environment`](../packages/uitstalie/system-environment) | - | - | - | Owns platform facts, path spelling and comparison, environment lookup, and the user and Harness home directories; branch plugins inject it instead of deciding platform questions a second way. |
-| `ctx.agentInstructionsApi` | `service` | [`agent-instructions`](../packages/context/agent-instructions) | - | [`agent-instructions-plus`](../packages/uitstalie/agent-instructions-plus) | - | Exposes native instruction baseline state, project-root discovery, and config resolution to branch instruction sources. |
+| `ctx.agentInstructionsApi` | `service` | [`agent-instructions`](../packages/context/agent-instructions) | - | - | - | Exposes native instruction baseline state, project-root discovery, and config resolution. |
 | `ctx.workspaceTasks` | `service` | [`workspace-tools`](../packages/uitstalie/workspace-tools) | - | - | - | Creates and cancels dispatch task records through the task brief and idempotency rules; the model-facing tool and the dispatcher share it. |
 | `ctx.modelsDev` | `service` | [`models-dev`](../packages/uitstalie/models-dev) | - | - | - | Serves the models.dev provider and model catalog, route resolution, and harness-shaped model defaults and extra params. |
 | `ctx.liveshareShares` | `service` | [`experimental-liveshare`](../packages/experimental/liveshare) | - | - | - | Publishes the owner share-management operations as one Typert Remote namespace that the owner client face calls; every method delegates to the same operations the same-origin routes used. |

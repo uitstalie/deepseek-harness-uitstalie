@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "FWK core",
-    "description": "FWK core 插件包的配置页，包含 .dsh 规则与存储设置。"
+    "description": "FWK core 插件包的空配置外壳与 Plugins 页目录段。"
   }
 }

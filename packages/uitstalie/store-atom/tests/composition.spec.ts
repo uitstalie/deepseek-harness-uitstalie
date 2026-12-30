@@ -106,10 +106,9 @@ describe('store atom: minimal composition (DH-309)', () => {
     expect(read).toEqual({ path: 'memory/sessions/MEMORY.md', text: 'workspace body', version: written.version })
     expect(await readFile(join(project, '.dsh', 'memory', 'sessions', 'MEMORY.md'), 'utf8')).toBe('workspace body')
 
-    // The rules authoring check is the atom's own scan: the second file duplicates the first.
-    await ctx.dshStore.createFile(session, 'rules/a.md', 'shared rule text')
-    await expect(ctx.dshStore.createFile(session, 'rules/b.md', '  shared rule text '))
-      .rejects.toThrow(/duplicate rule/u)
+    await ctx.dshStore.createFile(session, 'notes/a.md', 'shared note text')
+    await expect(ctx.dshStore.createFile(session, 'notes/a.md', 'other text'))
+      .rejects.toMatchObject({ code: 'FS_ALREADY_EXISTS' })
 
     // Global storage resolves through $DSH_HOME and needs no session.
     await ctx.dshStore.writeObserved(undefined, 'personality/PERSONALITY.md', 'global body', { scope: 'global' })

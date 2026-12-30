@@ -1,26 +1,23 @@
 /**
- * Doctor tests: the shared read-only diagnostic core behind the `doctor` tool
- * and `/doctor`, covering healthy bundles, failed contributions, disabled or
- * missing bundles, dependency blocks, stale legacy configuration, strict
- * read-only behavior, and plugin-row lifecycle.
+ * Doctor tests: the read-only diagnostic core behind the `/doctor` host command,
+ * covering healthy bundles, failed contributions, disabled or missing bundles,
+ * dependency blocks, stale legacy configuration, strict read-only behavior,
+ * and plugin-row lifecycle. The doctor is not a model tool.
  */
 import { afterEach, expect, test, vi } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { Context } from '@deepseek-ai/cordis'
-import type { Agent } from '@deepseek-ai/dsh-agent'
 import CommandRuntime from '@deepseek-ai/dsh-commands'
 import Dafeiyu from '@deepseek-ai/dsh-dafeiyu'
-import { ToolCallId } from '@deepseek-ai/dsh-llm'
 import { SessionId } from '@deepseek-ai/dsh-session'
-import type { ToolExecutionResult } from '@deepseek-ai/dsh-tools'
 import { mountAgentLoopTestDependencies, mountAgentLoopTestHarness } from '@deepseek-ai/dsh-agent-loop-testkit'
 import type { AgentLoopTestHarness } from '@deepseek-ai/dsh-agent-loop-testkit'
 import * as Doctor from '../src/index.ts'
 import {
   SELF_DEVELOPED_BUNDLES,
+  collectDoctorReport,
   formatDoctorReport,
-  type DoctorReport,
 } from '../src/core.ts'
 
 interface FixtureBundle {
@@ -78,14 +75,14 @@ function defaultPlugins(bundles: readonly FixtureBundle[]): FixturePlugin[] {
     }]))
 }
 
-/** Mount the organizer, commands, doctor, and a scripted plugin manager. */
+/** Mount commands, doctor, and a scripted plugin manager. */
 async function mount(options: {
   bundles?: FixtureBundle[]
   plugins?: FixturePlugin[]
   legacy?: Record<string, unknown>
 } = {}): Promise<{
   ctx: Context
-  agent: Agent
+  agent: Awaited<ReturnType<AgentLoopTestHarness['create']>>
   harness: AgentLoopTestHarness
   fiber: Awaited<ReturnType<Context['plugin']>>
   manager: FixtureManager
@@ -105,63 +102,30 @@ async function mount(options: {
   await ctx.plugin(Dafeiyu, options.legacy === undefined ? {} : { capabilities: options.legacy })
   const fiber = await ctx.plugin(Doctor as never, {} as never)
   const harness = await mountAgentLoopTestHarness(ctx)
-  await vi.waitFor(() => { expect(ctx.tools.get('doctor')).toBeDefined() })
   const agent = await harness.create(SessionId(`doctor-${String(++callCounter)}`))
   return { ctx, agent, harness, fiber, manager }
 }
 
-async function callTool(
-  ctx: Context,
-  agent: Agent,
-  name: string,
-  args: Record<string, unknown> = {},
-): Promise<ToolExecutionResult> {
-  const batch = await ctx.tools.execute({
-    signal: new AbortController().signal,
-    calls: [{
-      type: 'tool-call',
-      id: ToolCallId(`doctor-call-${String(++callCounter)}`),
-      name,
-      arguments: JSON.stringify(args),
-    }],
-    agent,
-  })
-  const result = batch.results[0]?.result
-  if (result === undefined) throw new Error('the doctor tool settled no result')
-  return result
-}
-
-function textOf(result: ToolExecutionResult): string {
-  return result.content.filter(block => block.type === 'text').map(block => block.text).join('')
-}
-
-function valueOf(result: ToolExecutionResult): DoctorReport {
-  if (result.isError) throw new Error(`doctor tool failed: ${textOf(result)}`)
-  return JSON.parse(JSON.stringify(result.value)) as DoctorReport
-}
-
-async function runDoctorCommand(ctx: Context, agent: Agent): Promise<{ kind: string; text?: string }> {
+async function runDoctorCommand(ctx: Context, agent: Awaited<ReturnType<AgentLoopTestHarness['create']>>): Promise<{ kind: string; text?: string }> {
   const execution = await ctx.commands.execute(agent, '/doctor', [], new AbortController().signal)
   if (execution === undefined) throw new Error('/doctor did not resolve')
   return execution.result
 }
 
-test('healthy bundles and active contributions report healthy from both entries with the same text', async () => {
+test('healthy bundles and active contributions report healthy through the command only', async () => {
   const { ctx, agent } = await mount()
-  const toolResult = await callTool(ctx, agent, 'doctor')
-  expect(toolResult.isError).toBe(false)
-  const report = valueOf(toolResult)
+  expect(ctx.tools.get('doctor', agent)).toBeUndefined()
+  const report = await collectDoctorReport(ctx)
   expect(report.healthy).toBe(true)
   expect(report.issues).toEqual([])
   expect(report.bundles).toHaveLength(SELF_DEVELOPED_BUNDLES.length)
   expect(report.bundles.every(bundle => bundle.healthy && bundle.installed === 'yes' && bundle.enabled === 'yes')).toBe(true)
-  expect(report.contributions).toEqual([{ id: 'doctor', state: 'active' }])
+  expect(report.contributions.some(contribution => contribution.id === 'doctor')).toBe(false)
 
   const command = await runDoctorCommand(ctx, agent)
   expect(command.kind).toBe('success')
   expect(command.text).toContain('Doctor: healthy')
   expect(command.text).toBe(formatDoctorReport(report))
-  expect(textOf(toolResult)).toBe(command.text)
 })
 
 test('a failed contribution is isolated and reported with its failure summary', async () => {
@@ -172,10 +136,9 @@ test('a failed contribution is isolated and reported with its failure summary', 
   })
   await new Promise<void>((resolve) => { setTimeout(resolve, 0) })
 
-  const report = valueOf(await callTool(ctx, agent, 'doctor'))
+  const report = await collectDoctorReport(ctx)
   expect(report.healthy).toBe(false)
   expect(report.contributions).toContainEqual({ id: 'broken', state: 'failed', failure: 'activation exploded' })
-  expect(report.contributions).toContainEqual({ id: 'doctor', state: 'active' })
   expect(report.issues).toContainEqual(expect.objectContaining({
     severity: 'error',
     code: 'contribution-failed',
@@ -198,7 +161,7 @@ test('a disabled bundle and a missing bundle produce distinct diagnostics', asyn
   const missingName = '@deepseek-ai/dsh-uitstalie-writing-lint'
   const present = bundles.filter(bundle => bundle.name !== missingName)
   const { ctx, agent } = await mount({ bundles: present })
-  const report = valueOf(await callTool(ctx, agent, 'doctor'))
+  const report = await collectDoctorReport(ctx)
 
   expect(report.healthy).toBe(false)
   expect(report.bundles.find(bundle => bundle.name === '@deepseek-ai/dsh-uitstalie-memory')?.selected).toBe('no')
@@ -224,8 +187,8 @@ test('a dependency block reported by the plugin manager is surfaced as an error'
   if (memory !== undefined) {
     memory.error = { code: 'bundle-requires', diagnostic: 'Bundle memory requires fwk-core, which is missing' }
   }
-  const { ctx, agent } = await mount({ bundles })
-  const report = valueOf(await callTool(ctx, agent, 'doctor'))
+  const { ctx } = await mount({ bundles })
+  const report = await collectDoctorReport(ctx)
   expect(report.healthy).toBe(false)
   expect(report.issues).toContainEqual(expect.objectContaining({
     severity: 'error',
@@ -243,17 +206,16 @@ test('stale dafeiyu capability switches are reported by key name without leaking
       tokens: { enabled: false },
     },
   })
-  const report = valueOf(await callTool(ctx, agent, 'doctor'))
+  const report = await collectDoctorReport(ctx)
   expect(report.healthy).toBe(false)
   expect(report.issues.filter(issue => issue.code === 'legacy-capability-config').map(issue => issue.subject))
     .toEqual(['dafeiyu.capabilities.memory', 'dafeiyu.capabilities.tokens'])
-  const serialized = JSON.stringify(report)
-  expect(serialized).not.toContain('TOP_SECRET_VALUE')
-  expect(textOf(await callTool(ctx, agent, 'doctor'))).not.toContain('TOP_SECRET_VALUE')
+  expect(JSON.stringify(report)).not.toContain('TOP_SECRET_VALUE')
 
   const command = await runDoctorCommand(ctx, agent)
   expect(command.kind).toBe('error')
   expect(command.text).toContain('dafeiyu.capabilities.memory')
+  expect(command.text).not.toContain('TOP_SECRET_VALUE')
   expect(command.text).toBe(formatDoctorReport(report))
 })
 
@@ -265,9 +227,9 @@ test('the diagnostic is strictly read-only and never rebuilds contributions', as
   expect(create).toHaveBeenCalledTimes(1)
   const beforeStatus = ctx.dafeiyu.status()
 
-  expect((await callTool(ctx, agent, 'doctor')).isError).toBe(false)
   expect((await runDoctorCommand(ctx, agent)).kind).toBe('success')
-  expect((await callTool(ctx, agent, 'doctor')).isError).toBe(false)
+  expect((await runDoctorCommand(ctx, agent)).kind).toBe('success')
+  expect((await runDoctorCommand(ctx, agent)).kind).toBe('success')
 
   expect(create).toHaveBeenCalledTimes(1)
   expect(ctx.dafeiyu.status()).toEqual(beforeStatus)
@@ -276,22 +238,18 @@ test('the diagnostic is strictly read-only and never rebuilds contributions', as
   expect(manager.setBundleEnabled).not.toHaveBeenCalled()
 })
 
-test('disabling and re-enabling the doctor plugin row withdraws and restores both entries', async () => {
+test('disabling and re-enabling the doctor plugin row withdraws and restores the command', async () => {
   const { ctx, agent, fiber, harness } = await mount()
-  expect(ctx.tools.get('doctor', agent)).toBeDefined()
   expect((await runDoctorCommand(ctx, agent)).kind).toBe('success')
 
   await fiber.dispose()
-  await vi.waitFor(() => { expect(ctx.tools.get('doctor', agent)).toBeUndefined() })
   expect(await ctx.commands.execute(agent, '/doctor', [], new AbortController().signal)).toBeUndefined()
   expect(ctx.dafeiyu.status().some(entry => entry.id === 'doctor')).toBe(false)
 
   await ctx.plugin(Doctor as never, {} as never)
-  await vi.waitFor(() => { expect(ctx.tools.get('doctor')).toBeDefined() })
   const fresh = await harness.create(SessionId(`doctor-reloaded-${String(++callCounter)}`))
-  expect(ctx.tools.get('doctor', fresh)).toBeDefined()
   expect((await runDoctorCommand(ctx, fresh)).kind).toBe('success')
-  expect(ctx.dafeiyu.status()).toContainEqual({ id: 'doctor', state: 'active' })
+  expect(ctx.dafeiyu.status().some(entry => entry.id === 'doctor')).toBe(false)
 })
 
 test('the monitored bundle list matches the self-developed bundles and their fwk-core requirement', () => {

@@ -59,7 +59,7 @@ kind: "package-reference"
 
 **工作区项目记录。** `workspace_records` 读取或维护 `<workspace>/.dsh/projects/` 下的四份项目文档：`terms.md` 是工作区术语的唯一真源，`decisions.md`、`state.md` 与 `outputs.md` 是工具集机器记录的生成投影。`read` 返回一份文档，或把它报告为不存在的 `Not recorded`；`append` 与 `upsert` 向 `terms.md` 写入一条术语行，并强制其固定头、条目行格式与 200 条上限；`sync` 从决策账、案件状态卡、任务回执与产物显式重建三份投影，并报告逐文件结果、`drift`、`.dsh/.gitignore` 结果与 warnings。真源写入从不自动刷新投影。三份投影带固定生成头与一行 `body-sha256` 摘要；`decisions.md` 保留常驻集合加至多 50 条最近闭环行，`state.md` 列出至多 20 个开放案件加当前案件，`outputs.md` 保留至多 50 行，行数超出时各带一行指向真源的溢出说明。`sync` 与术语写入会确保 `<workspace>/.dsh/.gitignore` 含 `projects/`。读取应用与写入相同的命名空间校验，缺失文档如实报告而不以空文档代替；工具要求调用方工作区会话，`workspace` 默认取调用者的工作区。
 
-**只读意图参考。** `read_inputs` 是仅 super 可见的只读工具。它接收 `user_text` 与 `planned_action`（均必填）以及可选的 `workspace` 与 `history_hint`，读取已解析工作区的四类项目记录、工作区规则与根 `AGENTS.md`、`README.md`、`CLAUDE.md`，并返回 `referents`、`scenarios`、`indicators`、`decision`、`ask_if`、`confirmation`、`missing` 与 `problems`。缺失文档进入 `missing`，读不出或校验不过的进入 `problems`，`prior_correction_rate` 取工作区决策账中被否决决策的占比。它不写状态、不改文件、不阻断任何工具。
+**只读意图参考。** `read_inputs` 是仅 super 可见的只读工具。它接收 `user_text` 与 `planned_action`（均必填）以及可选的 `workspace` 与 `history_hint`，读取已解析工作区的四类项目记录、`.dsh/workspace/docs/` 下的 Markdown 工作区文档与根 `AGENTS.md`、`README.md`、`CLAUDE.md`，并返回 `referents`、`scenarios`、`indicators`、`decision`、`ask_if`、`confirmation`、`missing` 与 `problems`。缺失文档进入 `missing`，读不出或校验不过的进入 `problems`，`prior_correction_rate` 取工作区决策账中被否决决策的占比。它不写状态、不改文件、不阻断任何工具。
 
 **决策账与状态卡。** 每次派发向 `<home>/workspaces/<id>/decisions/log.jsonl` 追加一行：`{ id, at, request, judgment, target, result, pointer: { sessionId, seqFrom, seqTo, taskId }, dispatcherSessionId, dispatcherTurn }`。行里记明是谁做的判断：`dispatcherSessionId` 是发出调用的会话，`dispatcherTurn` 是它日志里的轮次，因此 `workspace_tasks` 的 `action: "decisions"` 带 `dispatcherSessionId`（再带 `turn` 就只看某一轮）即可回答该会话在该轮决定了什么，不必重放它的日志。另有三种不是 `workspace_sessions` 的派发也写行：`workspace_message.send` 在把文本交给 host controller 之前写、`workspace_tasks.create` 在指名了将执行该任务的 `targetSessionId` 时写（新任务的 `decisions` 记下该 id）、委派由 subagent 运行时在子代理建立后经 `workspaceDecisions` 服务上报；没有目标会话的 `create` 只是规划没人接手的工作，不写行。消息行或任务行写不进去时该调用被拒（`WORKSPACE_DECISION_UNRECORDED`），不会在没有记录的情况下派发。行也记一种没有派发的判断：`workspace_judgment` 接问题、结论与理由，写下一行 `kind: "judgment"`，并带上派发方与轮次。它由 agent 显式写入：没有任何机制自动记判断，因为把每个闪念都写进账本只会把要紧的那些埋掉：这两类行存在的理由是：自行开工与决定不派发，读者否则只能猜。判断行没有指针，因为它没有把工作交给任何目标；写下的那一刻即闭环，因此和其他已完成的决策一样会老化进归档。`workspace_tasks` 的 `action: "decisions"` 可按 `kind`、`dispatcherSessionId`、`turn` 过滤，而字段出现之前写下的行读作 `dispatch`。`workspace_sessions` 的行由派发方（`run` 与 `start`）在投递文本之前写入，不依赖 executor：写账失败就不投递，报 `WORKSPACE_SESSION_DECISION_UNRECORDED`；投递被 host 拒绝时再追加一条 `result: "failed"` 的行，原 pending 行原样保留。task 只存决策 id（`decisions`）与最新状态卡版本（`stateVersion`），因此任务到决策的索引可由账本与 task 记录重建。状态卡是两个文件：`state/workspace.md`（开放案件索引，每案一行）与 `state/cases/<task-id>.md`（诉求、判断、目标、状态、下一步、decision ids）。每次写入生成 `{ version, hash }`：整数版本加正文 `文档摘要` 的前 12 位；读取时 hash 由正文重算，所以只改正文不改头也能被发现。`workspace_tasks.receipt` 可带上开工时读到的 `stateVersion`；版本或正文 hash 任一不同即把该回执标记为 `stale`（回执照常落盘），task 记 `stateStale`；`run`/`start` 发现 task 记录的 `stateVersion` 已不再描述当前案件卡时也在结果里回 `stale`。`workspace_tasks.get` 返回这两个字段，不新增只读工具。收尾由 `receipt` 自带 `status: done` 完成。`update` 可置 `in_progress`、`waiting_review`、`blocked` 或 `cancelled`，但拒绝 `done`：关闭任务只有 `done` 回执这一条路径。`create` 会写出该任务的状态卡第 1 版，因此本版本建立的任务从存在起就有卡可引；`done` 回执必须带上当前 `stateVersion`（由 `workspace_context` 读取）。状态卡上线前写入的任务记录没有卡：它的 `done` 回执须改为引用该记录的 `updatedAt`（参数名 `taskUpdatedAt`），由该回执生成第 1 版并在结果里返回；引用与记录已不符时把回执标记为 `stale`，但不阻断。
 
@@ -86,7 +86,7 @@ kind: "package-reference"
 - 发现租约被占用的写入进入先进先出队列：每个调用追加一条带单调序号的条目，只有排在队首的调用才能拿到租约，因此到达顺序就是获准顺序，后到的调用绝不会插到先到的调用前面。一个短命的 `lease.lock` 文件让每次“读—判定—写”在共享同一个 home 的所有进程之间保持原子；等待中的调用只是轮询记录与队列，并不占住 checkout。已经持有租约的会话再发起写类调用会立即重入，因此它自己的并行调用不会互相锁死。
 - 等待超过 `queueTimeoutMs`（默认两分钟）的调用会离开队列，并以 `WORKSPACE_LEASE_QUEUE_TIMEOUT` 失败；消息给出持有者、队列位置，以及卡住的记录何时可被回收。`WORKSPACE_LEASE_HELD` 表示没有排队的拒绝，只在关闭排队（`queueTimeoutMs: 0`）时出现。调用被取消、会话结束 turn、或会话销毁时，等待者会离开队列，后面的调用照常推进。租约被别的会话回收后，旧写者以 `WORKSPACE_LEASE_LOST` 拒绝，消息给出当前持有者与记录可被回收的时刻。
 - 租约在工具主体结束、持有者的 turn 结束、会话销毁、以及别的会话归档该持有者时释放；归档释放记为 `operation: "session archived"`，不碰其他租约，该会话不持有租约时也不做事。主体运行很久的持有者每隔几秒续期记录，队列因此不会回收仍在活动的写者；进程已消失、或一个空闲窗口（十分钟）内没有续期的记录会被队首回收，八小时硬上限始终生效。下一个写者回收过期记录，并把该记录的 fencing 代数加一。
-- 类别来自每个工具自己的注册，守卫不再持有会与声明漂移的第二张名称表。`read` 覆盖不改动 checkout 内容的工具（`read`、`glob`、`grep`、会话／记忆／网页／IM 读取、`todo_write`、`present`、`skill`、子代理查询与 `read_inputs`）；`exempt` 覆盖 checkout 之外的控制面写入（`workspace_*` 记录及其投影（含 `workspace_records`）、记忆写入、子代理与 workflow 控制、定时任务、IM 发布、Office 转换）；`write` 覆盖一切改动 checkout 的工具（shell、文件编辑器，以及会把下载媒体写入工作区的 `im_read_file`）。`workspace_sessions`、`persona_state`、`plugin_manager`、`manage_rules`、`manage_skills` 与 `workspace_index` 按调用的 action 解析类别；复合工具的细粒度投影为豁免，`manage_rules`/`manage_skills` 的 `list`/`read` 取读类、`write`/`delete` 取写类，`workspace_index` 的 `status`/`check` 取读类、`refresh` 取写类。
+- 类别来自每个工具自己的注册，守卫不再持有会与声明漂移的第二张名称表。`read` 覆盖不改动 checkout 内容的工具（`read`、`glob`、`grep`、会话／记忆／网页／IM 读取、`todo_write`、`present`、`skill`、子代理查询与 `read_inputs`）；`exempt` 覆盖 checkout 之外的控制面写入（`workspace_*` 记录及其投影（含 `workspace_records`）、记忆写入、子代理与 workflow 控制、定时任务、IM 发布、Office 转换）；`write` 覆盖一切改动 checkout 的工具（shell、文件编辑器，以及会把下载媒体写入工作区的 `im_read_file`）。`workspace_sessions`、`persona_state` 与 `plugin_manager` 按调用的 action 解析类别；复合工具的细粒度投影为豁免。
 - 配置：`mode`（默认 `enforce`；`observe` 只审计冲突、既不拒绝也不排队）、`idleMs`、`maxMs` 与 `queueTimeoutMs`。
 
 <a id="scope"></a>
@@ -111,7 +111,7 @@ kind: "package-reference"
 
 **文档层。** 工作区的 `.dsh/projects/` 目录保存模型读取的四份 Markdown 项目记录文档：`terms.md` 是术语的唯一真源，`decisions.md`、`state.md` 与 `outputs.md` 是生成投影。机器真源仍留在 `unified` 模式的 `$DSH_HOME/workspace/<workspace-id>/` 下与其它模式的 `$DSH_HOME/workspaces/<workspace-id>/` 下：包括决策账、状态卡、任务与回执、产物记录、消息、授权、请求、投递关系与名册。投影只由显式的 `workspace_records sync` 从该真源重建，`<workspace>/.dsh/.gitignore` 含 `projects/`，使这些文档不进入版本控制。
 
-插件提供 `ctx.workspaceTerms`（`src/terms-service.ts`）供 FWK refresh 可选调用：`list`/`read` 报告当前 `terms.md` 快照的文档版本、文档 文档摘要、精确词条行、行摘要、由确认日期得到的生效时间与概要；`retire` 在期望文档版本、文档摘要与行摘要下只删除一个词条行，校验剩余文档，保持文件头与其他行不变，并执行一次无重试的条件替换。当前投影集不从术语派生，因此无需写投影。由 `workspace_message` 或完成通知投递的消息带受信任的进程内来源标记，记录为 `user/message` 且 `source.kind: 'workspace-message'` 并附带消息/发送方细节，绝不作为真实人工 `source.kind: 'user'` 输入；普通用户提示保持原有来源。
+由 `workspace_message` 或完成通知投递的消息带受信任的进程内来源标记，记录为 `user/message` 且 `source.kind: 'workspace-message'` 并附带消息/发送方细节，绝不作为真实人工 `source.kind: 'user'` 输入；普通用户提示保持原有来源。
 
 <a id="workspace-registry-dual-write"></a>
 
@@ -137,7 +137,7 @@ kind: "package-reference"
 
 窗口需同时满足四条才关闭：`dual` 已满七天、每天 verify 均无差异、这七天内没有回退读、副本上的回滚演练成功一次。`status` 逐条报出四条判定与它读到的计数（`windowMaturity`），判定是证据而不是对原始计数的解释；开关本身仍是人的决定，因为计数说明不了人愿意承担多少风险。`scripts/workspace-storage-migrate.ts` 提供 `migrate`、`dry-run`、`rollback`、`verify`、`status`、`drill`（`--home` 缺省 `$DSH_HOME`）；`dry-run` 只读：报出复制会写多少文件与字节、目标根、会被保留而不覆盖的文件、搬不了的条目、按实测读取耗时折算的预计时长，以及这些结构字段的摘要，因此可以安全地对着线上库跑；`drill` 在临时副本上做一次回滚并记录结果，`rollback` 删除两个索引、迁移状态与计数，并按 `archived.json` 恢复 v2 单元的归档集合与置顶顺序。
 
-因为存储组件随 DSH 安装而不再位于这个可移除包内，移除 workspace bundle 会保留现有工作区记录与存储访问。内置组件为 `@deepseek-ai/dsh-uitstalie-workspace` 注册移除保护：工作区会话仍在运行，或当前记录根下存在状态为 `pending`、`in_progress`、`waiting_review`、`blocked` 的派发任务时阻止移除。终态任务不阻止；不可读的任务记录会阻止移除，而不是当作非活动。没有活动工作时 Host 展示清理方案；工作区记录、会话、存储、项目文档、工作区 `.dsh` rules 与 skills、用户文件及其他 bundle 数据始终保留，从不提供删除。只有 profile 自有 tarball 副本与指向本 bundle 自有 `workspace-tools` 行的 profile patch 覆盖是可选项，默认保留。移除 bundle 从不删除数据，之后重装会复用它。
+因为存储组件随 DSH 安装而不再位于这个可移除包内，移除 workspace bundle 会保留现有工作区记录与存储访问。内置组件为 `@deepseek-ai/dsh-uitstalie-workspace` 注册移除保护：工作区会话仍在运行，或当前记录根下存在状态为 `pending`、`in_progress`、`waiting_review`、`blocked` 的派发任务时阻止移除。终态任务不阻止；不可读的任务记录会阻止移除，而不是当作非活动。没有活动工作时 Host 展示清理方案；工作区记录、会话、存储、项目文档、用户文件及其他 bundle 数据始终保留，从不提供删除。只有 profile 自有 tarball 副本与指向本 bundle 自有 `workspace-tools` 行的 profile patch 覆盖是可选项，默认保留。移除 bundle 从不删除数据，之后重装会复用它。
 
 <a id="model-experience"></a>
 
@@ -174,7 +174,7 @@ agent 可见这些工具时，每次请求的固定 schema 成本，加上每次
 - **双写计数是参考值** ： `legacyReadHits` 由单个文件的读改写递增，两个进程同时计数可能丢一次。计数只会偏小；带时间的 `lastVerify` 记录才是窗口的权威依据。
 - **投影只在显式 `sync` 时刷新** ： 真源写入不会改写 `decisions.md`、`state.md` 或 `outputs.md`；在 `workspace_records sync` 运行之前，投影可能落后于机器记录，且 `sync` 会覆盖手改。
 - **`workspace_records` 需要调用方工作区会话** ： 它解析调用会话的工作区、用该会话的沙箱策略写入，并在写入前校验 `terms.md`、投影与 `.dsh/.gitignore`。
-- **`read_inputs` 是仅 super 可见的启发式工具** ： 它只读四类项目记录、工作区规则与根 `AGENTS.md`/`README.md`/`CLAUDE.md`；其决策、指标值与确认要求都来自这份受限材料，缺失或读不出的文档报在 `missing` 与 `problems` 里，而不当作空文档。
+- **`read_inputs` 是仅 super 可见的启发式工具**：它只读四类项目记录、Markdown 工作区文档与根 `AGENTS.md`/`README.md`/`CLAUDE.md`；其决策、指标值与确认要求都来自这份受限材料，缺失或读不出的文档报在 `missing` 与 `problems` 里，而不当作空文档。
 
 <a id="dev-note"></a>
 

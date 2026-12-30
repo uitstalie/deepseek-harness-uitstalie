@@ -12,7 +12,7 @@ import { ToolCallId } from '@deepseek-ai/dsh-llm'
 import { SessionId } from '@deepseek-ai/dsh-session'
 import type { Agent } from '@deepseek-ai/dsh-agent'
 import type { ToolExecutionResult } from '@deepseek-ai/dsh-tools'
-import type { RefreshApplyValue, RefreshProposeValue, RefreshScanValue } from '@deepseek-ai/dsh-refresh-core'
+import type { RefreshApplyValue, RefreshProposeValue, RefreshScanValue } from '../src/refresh/index.ts'
 import { WorkspaceId, type EnvironmentId } from '@deepseek-ai/dsh-workspace'
 import {
   createRoot,

@@ -1,5 +1,5 @@
 ---
-description: "FWK refresh agent 工具：对当前工作区规则、技能与术语执行只读扫描、带证据校验的 propose 与先归档后条件退场。"
+description: "FWK refresh agent 工具：让 AGENTS.md 指南区、工作区索引与所有者子插件生成的 workspace 文件与工作区当前情况保持一致。"
 kind: "package-reference"
 ---
 
@@ -9,64 +9,67 @@ kind: "package-reference"
 
 ## 概述
 
-`dsh-refresh` 是 FWK 拥有的 `refresh` agent 工具。它通过通用 `dafeiyu` 贡献注册唯一一个 `refresh` 工具，动作为 `scan`、`propose` 与 `apply`；没有删除动作、UI、斜杠命令、RPC 或确认卡片。它只管理调用者当前已注册工作区：通过 store-atom 管理 `.dsh/rules` 与 `.dsh/skills`，通过可选 workspace-tools `workspaceTerms` 服务管理当前 `.dsh/projects/terms.md` 词条。它从不读写 `$DSH_HOME/memory`，不以归档或审计文件为目标，不改写文本，也不接受原始路径、通配、`..` 或跨工作区目标。`doctor` 保持不变且只读，不调用 refresh。
+`dsh-refresh` 提供唯一一个无参数的 FWK 模型工具 `refresh`，以及它用来组合提示词的所有者注册表。它解析调用 Agent 的已登记工作区，向每个已挂载所有者询问其所拥有文件的期望内容，校验所有权与工作区收敛，与磁盘内容做确定性比较，并只通过按工作区串行的原子写入提交有变化的生成文件。内置指南和索引所有者更新 `AGENTS.md` 指南区，并从 `.dsh/workspace/docs/` 下的 Markdown 文档渲染 `.dsh/workspace/index.md`。移除生成内容前会归档到 `.dsh/workspace/archive/`；作者文档和 `.dsh/memory` 绝不是目标。
 
 ## 目录
 
-- [使用本包](#use-this-package)
-- [理解实现](#understand-the-implementation)
-- [模型体验](#model-experience)
-- [已知限制与延后工作](#known-limitations-and-deferred-work)
-- [开发备注](#dev-note)
+- [Use this package](#use-this-package)
+- [Understand the implementation](#understand-the-implementation)
+- [Model Experience](#model-experience)
+- [Known Limitations and Deferred Work](#known-limitations-and-deferred-work)
+- [Dev Note](#dev-note)
 
 <a id="use-this-package"></a>
 
 ## 使用本包
 
-FWK core 在 `doctor` 与 `store-atom` 旁插入 `refresh` 行；停用或卸载该插件行会一起撤下工具与内存候选。插件需要 `ctx.dafeiyu` 与 `ctx.tools`；`ctx.dshStore` 与 `ctx.workspaceTerms` 按调用读取，因此 scan 可把未挂载领域报为 `unavailable`，已挂载领域的读取失败报为带诊断的 `failed`。调用者会话必须能解析到已注册工作区；不会回退到其他工作区或全局根。
+FWK core 插入 `refresh` 行；停用或卸载该行会撤下工具、所有者注册表服务和内置所有者。插件注入 `ctx.tools` 与 `ctx.fs`，按调用读取工作区注册表，并在调用会话不属于任何已登记工作区时报告明确错误。
 
-`candidateTtlMs` 以毫秒配置候选寿命（默认十分钟）。重启或卸载使全部候选失效。只读会话的 apply 会被拒绝。
+工具不需要配置。指南和索引所有者在 `apply()` 中通过与外部子插件相同的 `registerOwner()` 路径注册。所有者注册它拥有的工作区内的路径或模式、简短的模型可见写作提示词和一个 `reconcile` 回调。注册拒绝空 id、空拥有文件列表、重复 id 和重叠路径声明。disposer 只移除贡献，不触碰它创建的文件；没有已挂载所有者的现有文件保持原样。
+
+每次 refresh 调用逐项报告所有者、工作区内的路径、结果（`created`、`updated`、`unchanged`、`removed` 或 `blocked`）、来源摘要、受阻原因（如有）以及生成内容被移除时的归档路径。回调失败只阻塞该所有者的条目，保留其现有文件；其他所有者仍独立报告。
 
 <a id="understand-the-implementation"></a>
 
 ## 理解实现
 
-- `src/index.ts` 构造一个共享 `RefreshEngine` 并注册工具贡献；`src/adapter.ts` 实现工作区领域适配器。
-- Scan 列出每个受管规则与技能文件，带观察到的 store 版本、精确文本 内容摘要、生效写入时间与首行摘要；术语来自当前 `terms.md` 快照，带文档版本、文档摘要、行摘要与由确认日期得到的生效时间。Scan 从不创建 `.dsh`、`refresh/`、归档或审计路径。
-- Propose 通过 `@deepseek-ai/dsh-refresh-core` 解析证据：只有 `sessionQuery.readEvent` 读取的宿主记录事件有效。真实人工决定要求 `user/message` 且宿主记录 `source.kind === 'user'`；workspace/agent 投递使用在 dsh-llm 与 dsh-session-controller 中新增的独立 `workspace-message` 来源种类，其他注入 user 角色消息保留各自来源种类。工具观测要求所属 workspace-tools 工具的成功非错误 `tool/result`，且只能退场声明为 `fact` 的术语；规则、技能、约定与偏好拒绝工具观测。证据必须严格晚于目标生效时间，摘录必须逐字出现。
-- Apply 校验整个选中 id 子集（未知、过期、已用、重复、绑定其他用户/会话/工作区或只读均拒绝），同步消费子集，写入不可变 `.dsh/refresh/audit/<runId>/plan.json`，随后逐项重读并复核版本、摘要、证据与更新的现行知识。规则与技能把整份原文存为 `content.md` 并在 `.dsh/refresh/archive/<runId>/<candidateId>/` 下写 `manifest.json`；术语归档整份 `terms.md` 与 `entry.txt`。归档写后读回并校验 内容摘要，之后才以期望版本调用 `deleteRule`、`deleteSkill` 或 `workspaceTerms.retire`。每个归档检查点与结果各是条件创建审计文件。归档失败时活动目标不变；归档成功但退场冲突/失败时报告 `stale`/`failed` 并同时给出归档与活动位置，不盲目重试。
-- 恢复仅由人工执行：规则用 `manage_rules`，技能用 `manage_skills`，术语用 `workspace_records append`；清单与审计记录给出路径、摘要与工具。
+- `src/api.ts` 注册工具、`ctx.fwkRefresh` 所有者注册表与内置所有者。模型可见描述由固定核心指示加每个已挂载所有者的 id、拥有文件与提示词组成，因此接入另一个所有者会改变提示词而不增加第二个工具。
+- `src/workspace.ts` 从调用会话解析已登记工作区并构建只读视图。它拒绝绝对路径、父段、符号链接路径组件和解析后离开工作区根的目标。
+- `src/guide.ts` 在 `<!-- fwk:guide:begin -->` / `<!-- fwk:guide:end -->` 标记下渲染简短指南，保留区外每一个字节，并在旧受管标记或不完整标记对时返回路径与原因受阻。
+- `src/index-owner.ts` 扫描 `.dsh/workspace/docs/` 下的 Markdown 文件，提取标题与首段说明，按标题分组并链接每份文档而不复制其规则正文。空文档区会明确说明。
+- `src/engine.ts` 串行化同一工作区上的调用，校验所有权与路径收敛，创建缺失目录，比较期望与当前字节，通过文件系统服务以 `createIfAbsent` 或 `replaceIfVersion` 写入，并在删除前归档被移除的生成文件。普通 Markdown 不带版本字段、摘要头或伴随状态文件。
+- `src/paths.ts` 规范化工作区路径，并匹配与求交所有者路径模式，包括 `*`、`?` 与 `**` 段。
 
 <a id="model-experience"></a>
 
 ## 模型体验
 
-### The `refresh` tool
+### `refresh` 工具
 
-#### What the model sees
+#### 模型看到什么
 
-模型看到一个 `refresh` 工具，`action: scan | propose | apply`。Scan 返回各领域可用性与稳定引用。Propose 返回一次性不透明候选 id 与精确预览，理由标注 `reasonAuthor: agent judgment`。Apply 返回逐项 `retired`、`stale`、`failed` 或 `not_attempted`，带归档/活动路径、最后完成步骤、恢复细节与计数，不作全有或全无声明。
+模型看到唯一一个无参数 `refresh` 工具。其描述以固定核心指示开头，并为每个已挂载所有者追加一行，包含所有者 id、拥有路径及其写作规则与来源。调用结果先返回结果计数摘要，再逐项返回所有者、路径、结果、来源摘要、受阻原因与归档路径。工具从不接收原始路径、其他工作区或替换正文。
 
-#### Token effect
+#### Token 影响
 
-工具声明为启用 FWK core bundle 的宿主工具面中每个 root agent 增加固定 schema。Scan 输出受受管条目数量约束；propose 与 apply 渲染简洁预览与逐项行，不倾倒无关内容。
+声明为 role 不低于 `agent` 的每个 agent 增加一个小型固定 schema。描述只随已挂载所有者数量增长；每个内置所有者贡献一行简短提示词。结果每个受管文件一行，不转储文档内容。
 
-#### KV Cache effect
+#### KV Cache 影响
 
-工具 schema 稳定，属于工具前缀；结果作为普通工具结果追加在可复用前缀之后，scan、propose 或 apply 不改动任何提示词段。
+工具 schema 在所有者注册变化之间保持稳定，构成工具前缀。所有者挂载或卸载会改变组合描述，因此变化后的模型回合会看到新前缀。refresh 结果作为普通工具结果追加在可复用提示词前缀之后。
 
 ## 已知限制与延后工作
 
 <a id="known-limitations-and-deferred-work"></a>
 
-- 候选仅存在于进程内存并在 `candidateTtlMs` 后过期；重放、未知、过期及跨会话/本地用户/工作区的 id 一律拒绝。
-- 进程启动前已存在的规则与技能在本地后端可报告修改时间时以其为生效时间；时间未知则无法以证据退场。
-- 术语确认时间为日期粒度（UTC 日初）。
-- Refresh 不改写或重排文本，不触碰 AGENTS.md、生成索引、源码、普通文档、历史 decisions/outputs、进行中的 state、会话日志、配置、凭据、归档或审计。
-- 自动清理、UI、斜杠命令、RPC 与删除动作不在首版内。
+- 指南所有者根据工作区根顶层目录与固定指引生成简短指南；工作区特定措辞须由作者在受管指南区之外编写。
+- 索引所有者只索引 `.dsh/workspace/docs/` 下的 Markdown 文档，不重写其他文件类型或作者链接。
+- 生成内容归档保存在 `.dsh/workspace/archive/`，不是通用归档服务，也未提供清理策略。
+- 同工作区串行是进程内的。两个进程同时刷新同一工作区时依赖文件系统版本守卫报告陈旧冲突，而不是静默交错。
+- 设计中的真实工作区单独试用仍留待后续批准步骤。
 
 <a id="dev-note"></a>
 
 ### 开发备注
 
-真实组合测试使用隔离临时工作区与隔离 `$DSH_HOME`，挂载本地文件系统、store-atom、真实 session query 引擎、workspace-tools、dafeiyu 与 refresh 插件。运行 `pnpm exec vitest run packages/uitstalie/refresh/tests`。
+测试在隔离临时工作区上挂载真实插件、本地文件系统、工作区注册表与 agent loop。运行 `pnpm exec vitest run packages/uitstalie/refresh/tests`。

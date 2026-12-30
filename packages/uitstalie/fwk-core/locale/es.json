@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "FWK core",
-    "description": "Lista de capacidades, reglas y configuración de .dsh, y acceso a reglas del espacio de trabajo."
+    "description": "Contribution organizer, the single refresh tool, the .dsh store, the read-only host doctor command, and the plugin page."
   }
 }

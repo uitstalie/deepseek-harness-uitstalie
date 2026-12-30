@@ -1,6 +1,6 @@
 {
   "name": "@deepseek-ai/dsh-doctor",
-  "description": "Read-only doctor diagnostic for the self-developed plugin bundles: shared structured health report behind the doctor agent tool and the /doctor command",
+  "description": "Read-only host doctor diagnostic for the self-developed plugin bundles behind the /doctor command",
   "version": "0.4.1-alpha.1",
   "private": true,
   "type": "module",
@@ -28,8 +28,7 @@
     "@deepseek-ai/dsh-commands": "workspace:*"
   },
   "dependencies": {
-    "@deepseek-ai/dsh-dafeiyu": "workspace:*",
-    "@deepseek-ai/dsh-tools": "workspace:*"
+    "@deepseek-ai/dsh-dafeiyu": "workspace:*"
   },
   "devDependencies": {
     "@deepseek-ai/cordis": "workspace:~",

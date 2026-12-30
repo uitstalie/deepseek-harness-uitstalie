@@ -3,23 +3,23 @@
 # After editing either side, bring the other along and re-record with:
 #   pnpm run verify-translation-pairing --write packages/uitstalie/ui-dafeiyu/README.md
 /:
-  en: 76979f00e073ceab
-  zh: f25d317fb9fa0575
+  en: 86696a4b4be1621f
+  zh: d7cb27a6e8c30067
 /deepseek-ai-dsh-client-ui-dafeiyu:
   en: 5767b17f9b2bc2b1
   zh: b7ca384ff91d36de
 /deepseek-ai-dsh-client-ui-dafeiyu/summary:
-  en: a55a2937a72ed50c
-  zh: 9555074d7c82340d
+  en: da878949eb25db70
+  zh: c8a72d52a55ac036
 /deepseek-ai-dsh-client-ui-dafeiyu/table-of-contents:
   en: fe1ecb09a73d1c7a
   zh: ef86fa54c6b5c25c
 /deepseek-ai-dsh-client-ui-dafeiyu/use-this-package:
-  en: 2d6bf6722605ffb1
-  zh: e5c9516b19784acf
+  en: b03c4b9f3cc815cd
+  zh: e378228e437688a1
 /deepseek-ai-dsh-client-ui-dafeiyu/understand-the-implementation:
-  en: a9c7bfa19f78611d
-  zh: e8b335a88e82c5dd
+  en: 0bfc7468c4d1f4a1
+  zh: 085026623d21dd65
 /deepseek-ai-dsh-client-ui-dafeiyu/model-experience:
   en: 215e7ba838619b7b
   zh: a311da3843709f90
@@ -36,8 +36,8 @@
   en: 9a58bc3ac7f4250a
   zh: 4ba5974ebef58c47
 /deepseek-ai-dsh-client-ui-dafeiyu/known-limitations-and-deferred-work:
-  en: 4fdba14151c08302
-  zh: 1949ee8aeba444e7
+  en: 8e9365bc4b000cf0
+  zh: 8c95a3dcc72c632e
 /deepseek-ai-dsh-client-ui-dafeiyu/known-limitations-and-deferred-work/dev-note:
   en: 04c070cc5a0e7ada
   zh: 5074a5b7223dba44

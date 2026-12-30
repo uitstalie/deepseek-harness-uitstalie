@@ -15,9 +15,7 @@ import PersistedSessionDataService from '@deepseek-ai/dsh-session-data-persisted
 const MATRIX: Readonly<Record<string, AgentRole>> = {
   personality_analyze: 'subagent',
   personality_apply: 'agent',
-  manage_rules: 'agent',
-  manage_skills: 'agent',
-  workspace_index: 'agent',
+  refresh: 'agent',
   workspace_records: 'subagent',
   read_inputs: 'super',
   memory_search: 'subagent',
@@ -87,12 +85,12 @@ test('the registry exposes the approved full matrix for subagent, agent, and sup
   // This spec snapshots the approved matrix, not any one capability's wiring. The JIRA product
   // is retired; `read_inputs` is the remaining super-only tool.
   expect(names('subagent')).toHaveLength(18)
-  expect(names('agent')).toHaveLength(32)
-  expect(names('super')).toHaveLength(33)
+  expect(names('agent')).toHaveLength(30)
+  expect(names('super')).toHaveLength(31)
   expect(names('agent').filter(name => !names('subagent').includes(name))).toEqual([
-    'manage_rules', 'manage_skills', 'memory_forget', 'memory_write', 'personality_apply', 'plugin_manager', 'schedule_create', 'schedule_edit',
+    'memory_forget', 'memory_write', 'personality_apply', 'plugin_manager', 'refresh', 'schedule_create', 'schedule_edit',
     'schedule_list', 'schedule_view', 'subagent', 'subagent_fork',
-    'workflow', 'workspace_index',
+    'workflow',
   ])
   expect(names('super').filter(name => !names('agent').includes(name))).toEqual(['read_inputs'])
   for (const name of Object.keys(MATRIX)) expect(toolMinRole(ctx.tools.get(name)!)).toBe(MATRIX[name])

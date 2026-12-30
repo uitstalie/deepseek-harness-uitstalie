@@ -1,5 +1,5 @@
 ---
-description: "The FWK core bundle page shell hosting the .dsh rules and store configuration section; it renders no capability list, status list, or organizer switch."
+description: "The empty FWK core bundle page shell and Plugins-page catalog sections; no child slot, capability list, status list, or organizer switch."
 kind: "package-reference"
 ---
 
@@ -9,7 +9,7 @@ English | [中文](README.zh.md)
 
 ## Summary
 
-`dsh-client-ui-dafeiyu` contributes the FWK core bundle page to `plugins.bundle.config` and declares its `fwkCore.dsh` child slot. The page renders only that child slot, where `ui-tool-dsh-store` contributes the `.dsh` rules browser and store configuration. It renders no capability list, status list, enable switch, organizer form, or provider settings link: each plugin is enabled and disabled from the Plugins page, and each plugin's own options are on its own plugin page.
+`dsh-client-ui-dafeiyu` contributes the empty FWK core bundle page to `plugins.bundle.config` and the FWK and Dafeiyu Plugins-page catalog sections. The page has no child slot and renders no capability list, status list, enable switch, organizer form, or provider settings link: each plugin is enabled and disabled from the Plugins page, and each plugin's own options are on its own plugin page.
 
 ## Table of Contents
 
@@ -20,11 +20,11 @@ English | [中文](README.zh.md)
 
 ## Use this package
 
-The browser plugin requires `slots` and contributes `CoreBundlePage` under the key `@deepseek-ai/dsh-uitstalie-fwk-core` with the `fwkCore.dsh` child slot. `ui-tool-dsh-store` registers into that slot independently; the page has no runtime import from it and no provider navigation. Disabling or removing the plugin's row withdraws the page registration with the fiber.
+The browser plugin requires `slots` and contributes `CoreBundlePage` under the key `@deepseek-ai/dsh-uitstalie-fwk-core`. Disabling or removing the plugin's row withdraws the page registration with the fiber.
 
 ## Understand the implementation
 
-`src/client/index.ts` registers the `plugins.bundle.config` page through the slot registry and declares the `fwkCore.dsh` child slot. `src/client/CoreBundlePage.tsx` renders the page container and `renderSlot('fwkCore.dsh', {})`. `src/section.ts` holds the shared bundle and slot names. The package has no Remote namespace, no config form, no locale dictionary, and no capability status store.
+`src/client/index.ts` registers the `plugins.bundle.config` page through the slot registry and the Plugins-page catalog sections. `src/client/CoreBundlePage.tsx` renders the empty page container. `src/section.ts` holds the shared bundle name. The package has no Remote namespace, no config form, and no capability status store.
 
 ## Model Experience
 
@@ -44,7 +44,7 @@ No KV-cache prefix effect.
 
 ## Known Limitations and Deferred Work
 
-- **Only the `.dsh` section is hosted** — the page exists for the `.dsh` rules and store configuration; other feature settings live on their own bundle pages, and plugin enablement lives on the Plugins page.
+- **The page is intentionally empty** — the FWK core bundle has no configuration controls; other feature settings live on their own bundle pages, and plugin enablement lives on the Plugins page.
 
 <a id="dev-note"></a>
 ### Dev Note

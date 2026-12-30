@@ -1,26 +1,23 @@
 /**
- * The FWK core plugin page: a shell for the `.dsh` rules and store
- * configuration child slot contributed by `ui-tool-dsh-store`. It renders no
- * capability list, status list, or organizer switch.
+ * The FWK core plugin page: an empty configuration shell. The FWK core bundle
+ * has no configuration controls; plugin enablement stays on the Plugins page.
  *
  * @module @deepseek-ai/dsh-client-ui-dafeiyu/CoreBundlePage
  */
 
-import type { PropsRenderSlots, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/client'
+import type { PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/client'
 import styles from './CoreBundlePage.module.css'
 
 /** Props of the FWK core plugin page. */
-export type CoreBundlePageProps = PropsRuntime<'plugins.bundle.config'> & PropsRenderSlots<'fwkCore.dsh'>
+export type CoreBundlePageProps = PropsRuntime<'plugins.bundle.config'>
 
 /**
- * Render the `.dsh` child slot on the FWK core bundle page.
- * @param props - configuration page owner props and child-slot renderer.
+ * Render the empty FWK core bundle page shell.
+ * @param _props - configuration page owner props.
  * @returns The page content.
  */
-export function CoreBundlePage(props: CoreBundlePageProps) {
+export function CoreBundlePage(_props: CoreBundlePageProps) {
   return (
-    <div className={styles.page} data-fwk-core-page>
-      {props.renderSlot('fwkCore.dsh', {})}
-    </div>
+    <div className={styles.page} data-fwk-core-page />
   )
 }

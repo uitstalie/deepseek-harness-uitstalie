@@ -3,7 +3,6 @@ export { Config, apply, inject, name } from './api.ts'
 // Runtime authoring helpers consumers import from the package entry; the Loader receives the same module.
 export {
   isPathInside,
-  isSkillsPath,
   MAX_TERMS_ENTRIES,
   normalizeStorePath,
   PROJECTS_DIRECTORY,
@@ -17,8 +16,6 @@ export {
 export type {
   DshStore,
   NormalizedStorePath,
-  RulesScan,
-  RulesScanOptions,
   StoreCallOptions,
   StoreCreateResult,
   StoreEntry,

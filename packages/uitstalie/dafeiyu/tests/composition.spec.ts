@@ -34,7 +34,6 @@ import * as SessionStorePlugin from '@deepseek-ai/dsh-session-store'
 import * as PersistedSessionDataPlugin from '@deepseek-ai/dsh-session-data-persisted'
 import * as StoreAtomPlugin from '@deepseek-ai/dsh-store-atom'
 import * as SystemPromptPlugin from '@deepseek-ai/dsh-system-prompt'
-import * as ToolDshStorePlugin from '@deepseek-ai/dsh-tool-dsh-store'
 import * as ToolExecutorNativePlugin from '@deepseek-ai/dsh-tool-registry-native'
 import * as ToolsPlugin from '@deepseek-ai/dsh-tools'
 import * as DafeiyuPlugin from '../src/api.ts'
@@ -46,7 +45,7 @@ const SELF_DEVELOPED_PATCHES = [
 ]
 
 /** The capability rows this test boots, in the order the organizer needs them. */
-const CAPABILITY_ROWS = ['dafeiyu', 'memory', 'personality', 'store-atom', 'tool-dsh-store'] as const
+const CAPABILITY_ROWS = ['dafeiyu', 'memory', 'personality', 'store-atom'] as const
 
 /** The package each capability row must still point at. */
 const EXPECTED_PACKAGES: Readonly<Record<string, string>> = {
@@ -54,7 +53,6 @@ const EXPECTED_PACKAGES: Readonly<Record<string, string>> = {
   memory: '@deepseek-ai/dsh-memory',
   personality: '@deepseek-ai/dsh-personality',
   'store-atom': '@deepseek-ai/dsh-store-atom',
-  'tool-dsh-store': '@deepseek-ai/dsh-tool-dsh-store',
 }
 
 let context: Context | undefined
@@ -133,7 +131,6 @@ async function boot(project: string, rows: ReadonlyMap<string, string>, extra: r
     ['@deepseek-ai/dsh-memory', MemoryPlugin],
     ['@deepseek-ai/dsh-personality', PersonalityPlugin],
     ['@deepseek-ai/dsh-store-atom', StoreAtomPlugin],
-    ['@deepseek-ai/dsh-tool-dsh-store', ToolDshStorePlugin],
     ['@deepseek-ai/dsh-agent-preset', AgentPresetPlugin],
     ['@deepseek-ai/dsh-agent-preset-registry', AgentPresetRegistryPlugin],
     ['@deepseek-ai/dsh-agent-preset/tool-face', ToolFacePlugin],
@@ -167,11 +164,11 @@ test('the branch layer wires the capability providers onto a production agent', 
 
   const ctx = await boot(project, rows)
   await vi.waitFor(() => {
-    expect(ctx.dafeiyu.status().map(entry => entry.state).sort()).toEqual(['active', 'active', 'active', 'active', 'active'])
+    expect(ctx.dafeiyu.status().map(entry => entry.state).sort()).toEqual(['active', 'active'])
   })
   const statuses = ctx.dafeiyu.status()
   // Contribution registration order is not a contract; the set and state are.
-  expect(statuses.map(entry => entry.id).sort()).toEqual(['memory', 'personality', 'store.index', 'store.rules', 'store.skills'])
+  expect(statuses.map(entry => entry.id).sort()).toEqual(['memory', 'personality'])
   expect(statuses.every(entry => entry.state === 'active')).toBe(true)
 
   const agent: Agent = (await ctx.agents.create({ sessionId: SessionId('composition-root'), agentOptions: {}, meta: { cwd: project } })).agent
@@ -179,10 +176,6 @@ test('the branch layer wires the capability providers onto a production agent', 
   expect(ctx.tools.get('personality_analyze', agent)).toBeDefined()
   expect(ctx.tools.get('personality_apply', agent)).toBeDefined()
   expect(ctx.tools.get('write_like_human', agent)).toBeUndefined()
-  expect(ctx.tools.get('manage_rules', agent)).toBeDefined()
-  expect(ctx.tools.get('manage_skills', agent)).toBeDefined()
-  expect(ctx.tools.get('workspace_index', agent)).toBeDefined()
-  expect(ctx.tools.get('tool-dsh-store', agent)).toBeUndefined()
   const assembly = await ctx.systemPrompt.assemble(assembleContextFor(agent))
   expect(assembly.sections.map(section => section.name)).toEqual(expect.arrayContaining(['memory', 'personality']))
   expect(assembly.variables.name).toBe('大肥鱼')
@@ -215,12 +208,12 @@ test('a restricted preset sees exactly its declared tools, not the capability to
     '            - memory_search',
   ])
   await vi.waitFor(() => {
-    expect(ctx.dafeiyu.status().map(entry => entry.state).sort()).toEqual(['active', 'active', 'active', 'active', 'active'])
+    expect(ctx.dafeiyu.status().map(entry => entry.state).sort()).toEqual(['active', 'active'])
   })
 
   const full = await ctx.agents.create({ sessionId: SessionId('preset-face-full') })
   const fullNames = ctx.tools.schemas(full.agent).map(schema => schema.name)
-  expect(fullNames).toEqual(expect.arrayContaining(['memory_search', 'memory_write', 'personality_apply', 'manage_rules', 'manage_skills', 'workspace_index']))
+  expect(fullNames).toEqual(expect.arrayContaining(['memory_search', 'memory_write', 'personality_apply']))
 
   const restricted = await ctx.agents.create({
     sessionId: SessionId('preset-face-restricted'),

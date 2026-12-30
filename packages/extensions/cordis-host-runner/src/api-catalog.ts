@@ -120,25 +120,6 @@ export const SERVICE_API: readonly ServiceApiEntry[] = [
     ],
   },
   {
-    key: 'agentContextSources',
-    summary: 'The source registry provided as `ctx.agentContextSources`.',
-    description: 'The source registry provided as `ctx.agentContextSources`.',
-    methods: [
-      {
-        signature: 'register(source: AgentContextSource): () => void',
-        description: 'Register one source.',
-        parameters: [{ name: 'source', description: 'the source to register.' }],
-        returns: 'the disposer removing it.',
-      },
-      {
-        signature: 'list(): readonly AgentContextSource[]',
-        description: 'List the registered sources in registration order.',
-        parameters: [],
-        returns: 'a detached list.',
-      },
-    ],
-  },
-  {
     key: 'agentDefaultModel',
     summary: 'Owns the default model selection independently of any Host or transport.',
     description: 'Owns the default model selection independently of any Host or transport. Each operation reads the owning Config references.',
@@ -1756,34 +1737,10 @@ export const SERVICE_API: readonly ServiceApiEntry[] = [
         throws: ['{StorePathError} when the path leaves the store root.'],
       },
       {
-        signature: 'isRulesPath(path: string): boolean',
-        description: 'Whether a normalized path belongs to the rules namespace.',
-        parameters: [{ name: 'path', description: 'store-relative display path.' }],
-        returns: '`true` for `rules` itself and every path below it.',
-      },
-      {
         signature: 'isMemoryPath(path: string): boolean',
         description: 'Whether a normalized path belongs to the memory namespace.',
         parameters: [{ name: 'path', description: 'store-relative display path.' }],
         returns: '`true` when the first path segment is `memory`, case-insensitively.',
-      },
-      {
-        signature: 'scanRules(projectRoot: string, options: { readonly maxSourceBytes: number; readonly signal?: AbortSignal }): Promise<RulesScan>',
-        description: 'Scan one workspace root\'s rules with the loader\'s own retention and deduplication rules.',
-        parameters: [{ name: 'projectRoot', description: 'canonical workspace root.' }, { name: 'options', description: 'source byte cap and cancellation.' }],
-        returns: 'the retained rule files and set digest.',
-      },
-      {
-        signature: 'listRules(session: Session, options?: StoreCallOptions): Promise<StoreListedEntry[]>',
-        description: 'List every managed rule file under the caller workspace\'s `.dsh/rules` with observed store versions, exact content SHA-256, and write time. Never writes or creates the store root.',
-        parameters: [{ name: 'session', description: 'calling session whose project owns the store.' }, { name: 'options', description: 'cancellation.' }],
-        returns: 'managed rules in stable path order.',
-      },
-      {
-        signature: 'listSkills(session: Session, options?: StoreCallOptions): Promise<StoreListedEntry[]>',
-        description: 'List every managed skill document under the caller workspace\'s `.dsh/skills` with observed store versions, exact content SHA-256, and write time. Never writes or creates the store root.',
-        parameters: [{ name: 'session', description: 'calling session whose project owns the store.' }, { name: 'options', description: 'cancellation.' }],
-        returns: 'managed skills in stable path order.',
       },
       {
         signature: 'queryAt(projectRoot: string, path: string, options?: { readonly signal?: AbortSignal }): Promise<StoreQueryResult>',
@@ -1811,59 +1768,23 @@ export const SERVICE_API: readonly ServiceApiEntry[] = [
       },
       {
         signature: 'createFile( session: Session | undefined, path: string, content: string, options?: StoreCallOptions, ): Promise<StoreCreateResult & { version?: string }>',
-        description: 'Create one file below the store root with an atomic `createIfAbsent`. An existing target is refused with `FS_ALREADY_EXISTS`; it is never overwritten. Rules and skills pass namespace validation, duplicate refusal, and the per-root domain lock before the guarded create.',
+        description: 'Create one file below the store root with an atomic `createIfAbsent`. An existing target is refused with `FS_ALREADY_EXISTS`; it is never overwritten. Project record paths pass namespace validation before the guarded create.',
         parameters: [{ name: 'session', description: 'session whose policy gates the call; for `global` the root is `$DSH_HOME` and the session supplies only the mode.' }, { name: 'path', description: 'store-relative target path.' }, { name: 'content', description: 'complete file text.' }, { name: 'options', description: 'scope and cancellation.' }],
         returns: 'the created target record with the version after the write.',
         throws: ['FsError `FS_ALREADY_EXISTS` when the target already exists.'],
       },
       {
         signature: 'writeFile(session: Session | undefined, path: string, content: string, options: StoreWriteOptions): Promise<StoreWriteResult>',
-        description: 'Replace one existing file below the store root under an observed version guard. `expected` is required; the write is `replaceIfVersion`. A missing target fails with `FS_NOT_FOUND` and a changed target with `FS_STALE_VERSION`. Rules and skills pass namespace validation, duplicate refusal, and the per-root domain lock before the guarded replace.',
+        description: 'Replace one existing file below the store root under an observed version guard. `expected` is required; the write is `replaceIfVersion`. A missing target fails with `FS_NOT_FOUND` and a changed target with `FS_STALE_VERSION`. Project record paths pass namespace validation before the guarded replace.',
         parameters: [{ name: 'session', description: 'session whose policy gates the call; for `global` the root is `$DSH_HOME` and the session supplies only the mode.' }, { name: 'path', description: 'store-relative target path; the root itself is refused.' }, { name: 'content', description: 'complete file text.' }, { name: 'options', description: 'scope, cancellation, and the required observed version.' }],
         returns: 'the written path and the version a later guarded write can expect.',
         throws: ['Error when `expected` is missing, the path is empty, or `workspace` is requested without a session.', 'StorePathError when the path leaves the store root.', 'FsError `FS_NOT_FOUND` when the target is gone, `FS_STALE_VERSION` when its version moved, or `FS_SANDBOX_DENIED` for a read-only workspace.'],
       },
       {
         signature: 'writeObserved(session: Session | undefined, path: string, content: string, options?: StoreObservedWriteOptions): Promise<StoreWriteResult>',
-        description: 'Persist one file from an observation: an observed version replaces it with `replaceIfVersion`; an observed absence creates it with `createIfAbsent`. There is no unconditional overwrite: an omitted `expected` never replaces an existing file. Rules and skills receive the same domain checks as createFile and writeFile.',
+        description: 'Persist one file from an observation: an observed version replaces it with `replaceIfVersion`; an observed absence creates it with `createIfAbsent`. There is no unconditional overwrite: an omitted `expected` never replaces an existing file. Project record paths receive the same validation as createFile and writeFile.',
         parameters: [{ name: 'session', description: 'session whose policy gates the call.' }, { name: 'path', description: 'store-relative target path.' }, { name: 'content', description: 'complete file text.' }, { name: 'options', description: 'scope, cancellation, and the version observed by a read.' }],
         returns: 'the written path and the version after the write.',
-      },
-      {
-        signature: 'createRule(session: Session, path: string, text: string, options?: StoreCallOptions): Promise<StoreWriteResult>',
-        description: 'Create one rule document with full namespace validation, duplicate refusal, domain serialization, and an atomic `createIfAbsent`.',
-        parameters: [{ name: 'session', description: 'owning session whose project owns the workspace store.' }, { name: 'path', description: 'store-relative rule path, for example `rules/api.md`.' }, { name: 'text', description: 'complete rule text.' }, { name: 'options', description: 'cancellation.' }],
-        returns: 'the created path and its version.',
-      },
-      {
-        signature: 'replaceRule(session: Session, path: string, text: string, options: StoreWriteOptions): Promise<StoreWriteResult>',
-        description: 'Replace one existing rule under the observed version guard, with namespace validation, duplicate refusal, and domain serialization.',
-        parameters: [{ name: 'session', description: 'owning session whose project owns the workspace store.' }, { name: 'path', description: 'store-relative rule path.' }, { name: 'text', description: 'complete replacement rule text.' }, { name: 'options', description: 'cancellation and the required observed version.' }],
-        returns: 'the written path and its version.',
-      },
-      {
-        signature: 'deleteRule(session: Session, path: string, options?: StoreCallOptions & { readonly expected?: string }): Promise<StoreRemoveResult>',
-        description: 'Delete one rule using the version observed by this call\'s own read.',
-        parameters: [{ name: 'session', description: 'owning session.' }, { name: 'path', description: 'store-relative rule path.' }, { name: 'options', description: 'cancellation and an optional version from the caller\'s read.' }],
-        returns: 'the removed path and kind.',
-      },
-      {
-        signature: 'createSkill(session: Session, path: string, text: string, options?: StoreCallOptions): Promise<StoreWriteResult>',
-        description: 'Create one skill document with namespace/frontmatter/path validation, duplicate-name refusal, domain serialization, and an atomic `createIfAbsent`.',
-        parameters: [{ name: 'session', description: 'owning session whose project owns the workspace store.' }, { name: 'path', description: 'store-relative skill path.' }, { name: 'text', description: 'complete skill document.' }, { name: 'options', description: 'cancellation.' }],
-        returns: 'the created path and its version.',
-      },
-      {
-        signature: 'replaceSkill(session: Session, path: string, text: string, options: StoreWriteOptions): Promise<StoreWriteResult>',
-        description: 'Replace one existing skill under the observed version guard, with namespace validation, duplicate-name refusal, and domain serialization.',
-        parameters: [{ name: 'session', description: 'owning session whose project owns the workspace store.' }, { name: 'path', description: 'store-relative skill path.' }, { name: 'text', description: 'complete replacement skill document.' }, { name: 'options', description: 'cancellation and the required observed version.' }],
-        returns: 'the written path and its version.',
-      },
-      {
-        signature: 'deleteSkill(session: Session, path: string, options?: StoreCallOptions & { readonly expected?: string }): Promise<StoreRemoveResult>',
-        description: 'Delete one skill document using the version observed by this call\'s own read.',
-        parameters: [{ name: 'session', description: 'owning session.' }, { name: 'path', description: 'store-relative skill path.' }, { name: 'options', description: 'cancellation and an optional version from the caller\'s read.' }],
-        returns: 'the removed path and kind.',
       },
       {
         signature: 'readFile(session: Session | undefined, path: string, options?: StoreCallOptions): Promise<StoreReadResult>',
@@ -3012,6 +2933,25 @@ export const SERVICE_API: readonly ServiceApiEntry[] = [
         description: 'Publish the source text, optionally patched, at the destination, then remove the source. Both targets stay locked in canonical order. Identical targets report `FS_SAME_TARGET`; the source guard follows `patchText` and the destination guard follows `writeText`. The two effects are separate: a published destination with a retained source is a final outcome reported through `sourceDeleted: false`.',
         parameters: [{ name: 'source', description: 'the resolved regular source; its line-ending style and mode carry over.' }, { name: 'destination', description: 'the resolved destination within the same provider.' }, { name: 'options', description: 'optional hunks and the source/destination guards; an omitted guard is unconditional.' }, { name: 'signal', description: 'checked before destination staging; the commit then completes both effects.' }, { name: 'sandboxPolicy', description: 'the per-call mode and workspace root both paths run under; a sandboxing backend fences them, the bare backend ignores it. Omit to leave the backend its own default.' }],
         returns: 'the bounded LF source basis, the destination outcome, and the source-removal status.',
+      },
+    ],
+  },
+  {
+    key: 'fwkRefresh',
+    summary: 'Owner registry service provided as `ctx.fwkRefresh`.',
+    description: 'Owner registry service provided as `ctx.fwkRefresh`.',
+    methods: [
+      {
+        signature: 'registerOwner(owner: RefreshOwner): () => void',
+        description: 'Register one owner contribution; overlapping path claims are refused.',
+        parameters: [{ name: 'owner', description: 'owner contribution.' }],
+        returns: 'disposer removing the contribution without touching its files.',
+      },
+      {
+        signature: 'listOwners(): readonly RefreshOwner[]',
+        description: 'List registered owners in registration order.',
+        parameters: [],
+        returns: 'a detached list.',
       },
     ],
   },
@@ -7477,31 +7417,6 @@ export const SERVICE_API: readonly ServiceApiEntry[] = [
     ],
   },
   {
-    key: 'workspaceTerms',
-    summary: 'Service provided by workspace-tools for optional FWK refresh consumption.',
-    description: 'Service provided by workspace-tools for optional FWK refresh consumption.',
-    methods: [
-      {
-        signature: 'list(session: Session, signal?: AbortSignal): Promise<WorkspaceTermsSnapshot>',
-        description: 'List active terms with versions and digests without writing.',
-        parameters: [{ name: 'session', description: 'calling session whose workspace owns `terms.md`.' }, { name: 'signal', description: 'cancellation.' }],
-        returns: 'the terms snapshot.',
-      },
-      {
-        signature: 'read(session: Session, term: string, signal?: AbortSignal): Promise<WorkspaceTermState | undefined>',
-        description: 'Re-read one active term by key.',
-        parameters: [{ name: 'session', description: 'calling session.' }, { name: 'term', description: 'term key.' }, { name: 'signal', description: 'cancellation.' }],
-        returns: 'current state, or undefined when absent.',
-      },
-      {
-        signature: 'retire(session: Session, input: WorkspaceTermRetireInput, signal?: AbortSignal): Promise<WorkspaceTermRetireResult>',
-        description: 'Conditionally remove one term line under the expected document version and digests.',
-        parameters: [{ name: 'session', description: 'calling session.' }, { name: 'input', description: 'term key and expected version/digests.' }, { name: 'signal', description: 'cancellation and write policy.' }],
-        returns: 'retired, stale, or failed.',
-      },
-    ],
-  },
-  {
     key: 'worktrees',
     summary: 'Creates retained Git worktrees under the mounted filesystem and sandbox providers, moves Sessions into and out of them, records each creation and entry in the Session log, and reclaims a clean, unreferenced checkout when the Session that created it is archived.',
     description: 'Creates retained Git worktrees under the mounted filesystem and sandbox providers, moves Sessions into and out of them, records each creation and entry in the Session log, and reclaims a clean, unreferenced checkout when the Session that created it is archived. It also keeps the worktree a Session requests before it starts: the request is a log record, the worktree is created while the Session\'s first message waits or at its first step proposal, and a message waits again while that worktree is gone. A worktree is a directory on this machine, so the service refuses with `WORKTREE_HOST_UNSUPPORTED` a creation or entry while the Session\'s tool calls run on an execution host, and the selection of an execution host while the Session\'s directory is in a worktree its log records.',
@@ -8787,18 +8702,6 @@ export const TYPE_API: readonly TypeApiEntry[] = [
   {
     name: 'AgentCancelCause',
     declaration: 'export type AgentCancelCause = {\n    readonly kind: \'user\';\n} | {\n    readonly kind: \'parent\';\n} | {\n    readonly kind: \'hook\';\n    readonly reason: string;\n} | {\n    readonly kind: \'disposed\';\n};',
-  },
-  {
-    name: 'AgentContextContribution',
-    declaration: 'export interface AgentContextContribution {\n    text: string;\n    digest: string;\n}',
-  },
-  {
-    name: 'AgentContextInput',
-    declaration: 'export interface AgentContextInput {\n    agent: Agent;\n    fileSystem: FileSystem;\n    projectRoot: string;\n    signal: AbortSignal;\n}',
-  },
-  {
-    name: 'AgentContextSource',
-    declaration: 'export interface AgentContextSource {\n    readonly name: string;\n    render(input: AgentContextInput): Promise<AgentContextContribution | undefined>;\n}',
   },
   {
     name: 'AgentFactory',
@@ -11601,10 +11504,6 @@ export const TYPE_API: readonly TypeApiEntry[] = [
     declaration: 'export type InstallSpecKind = \'registry\' | \'path\' | \'git\' | \'tarball\';',
   },
   {
-    name: 'InstructionFile',
-    declaration: 'export interface InstructionFile {\n    absolutePath: string;\n    displayPath: string;\n}',
-  },
-  {
     name: 'InvocationDescriptor',
     declaration: 'export interface InvocationDescriptor {\n    readonly id: string;\n    readonly service: string;\n    readonly namespace: string;\n    readonly method: string;\n    readonly implementation?: string;\n    readonly mode?: \'stream\';\n    readonly invocation: {\n        readonly kind: \'direct\';\n    } | {\n        readonly kind: \'context\';\n        readonly context: string;\n        readonly wire: string;\n        readonly codec: TypertCodec;\n    };\n    readonly scope?: {\n        readonly context: string;\n        readonly wire: string;\n    };\n    readonly parameters: readonly InvocationParameterDescriptor[];\n    readonly uplink?: {\n        readonly codec: TypertCodec;\n    };\n    readonly cancellation?: {\n        readonly parameter: \'signal\';\n    };\n    readonly result: TypertCodec;\n    readonly description?: string;\n    readonly sourceLocation?: InvocationSourceLocation;\n}',
   },
@@ -11871,10 +11770,6 @@ export const TYPE_API: readonly TypeApiEntry[] = [
   {
     name: 'LlmTranslationSpec',
     declaration: 'export interface LlmTranslationSpec extends TranslationSpecFields {\n    readonly provider: \'llm\';\n    readonly sessionId: SessionId;\n}',
-  },
-  {
-    name: 'LoadedInstructionFile',
-    declaration: 'export interface LoadedInstructionFile extends InstructionFile {\n    content: string;\n    version?: FsVersion;\n}',
   },
   {
     name: 'LocalAtInput',
@@ -13085,6 +12980,26 @@ export const TYPE_API: readonly TypeApiEntry[] = [
     declaration: 'export interface RedactedSecret {\n    path: string[];\n    set: boolean;\n}',
   },
   {
+    name: 'RefreshDirectoryEntry',
+    declaration: 'export interface RefreshDirectoryEntry {\n    readonly name: string;\n    readonly type: \'file\' | \'directory\' | \'symlink\' | \'other\';\n    readonly relativePath: string;\n}',
+  },
+  {
+    name: 'RefreshFileProposal',
+    declaration: 'export interface RefreshFileProposal {\n    readonly path: string;\n    readonly summary: string;\n    readonly content?: string;\n    readonly remove?: boolean;\n    readonly blocked?: string;\n}',
+  },
+  {
+    name: 'RefreshOwner',
+    declaration: 'export interface RefreshOwner {\n    readonly id: string;\n    readonly ownedFiles: readonly string[];\n    readonly prompt: string;\n    reconcile(context: RefreshWorkspaceContext): Promise<RefreshOwnerResult> | RefreshOwnerResult;\n}',
+  },
+  {
+    name: 'RefreshOwnerResult',
+    declaration: 'export interface RefreshOwnerResult {\n    readonly files: readonly RefreshFileProposal[];\n    readonly directories?: readonly string[];\n}',
+  },
+  {
+    name: 'RefreshWorkspaceContext',
+    declaration: 'export interface RefreshWorkspaceContext {\n    readonly signal: AbortSignal;\n    readText(relativePath: string): Promise<string | undefined>;\n    listDirectory(relativePath?: string): Promise<readonly RefreshDirectoryEntry[]>;\n    pathExists(relativePath: string): Promise<boolean>;\n}',
+  },
+  {
     name: 'Registration',
     declaration: 'export interface Registration {\n    readonly provider: ForgeProvider;\n    readonly lifetime: AbortController;\n    readonly pending: Set<Promise<void>>;\n}',
   },
@@ -13339,10 +13254,6 @@ export const TYPE_API: readonly TypeApiEntry[] = [
   {
     name: 'RRuleScheduleRecord',
     declaration: 'export interface RRuleScheduleRecord {\n    readonly kind: \'rrule\';\n    readonly id: ScheduleId;\n    readonly title: string;\n    readonly prompt: string;\n    readonly rrule: string;\n    readonly scheduledAt: string;\n}',
-  },
-  {
-    name: 'RulesScan',
-    declaration: 'export interface RulesScan {\n    files: LoadedInstructionFile[];\n    digest: string;\n}',
   },
   {
     name: 'RunnerFailureRule',
@@ -14881,10 +14792,6 @@ export const TYPE_API: readonly TypeApiEntry[] = [
     declaration: 'export type StoreEntryKind = \'file\' | \'directory\' | \'other\';',
   },
   {
-    name: 'StoreListedEntry',
-    declaration: 'export interface StoreListedEntry {\n    readonly path: string;\n    readonly version: string;\n    readonly sha256: string;\n    readonly effectiveAt: string | null;\n    readonly summary: string;\n    readonly text: string;\n}',
-  },
-  {
     name: 'StoreObservedWriteOptions',
     declaration: 'export interface StoreObservedWriteOptions extends StoreCallOptions {\n    expected?: string;\n}',
   },
@@ -16203,22 +16110,6 @@ export const TYPE_API: readonly TypeApiEntry[] = [
   {
     name: 'WorkspaceRootBinding',
     declaration: 'export interface WorkspaceRootBinding {\n    readonly host: WorkspaceFileHost;\n    readonly rootDir: string;\n}',
-  },
-  {
-    name: 'WorkspaceTermRetireInput',
-    declaration: 'export interface WorkspaceTermRetireInput {\n    readonly term: string;\n    readonly expectedVersion: string;\n    readonly expectedLineSha256: string;\n    readonly expectedDocumentSha256: string;\n}',
-  },
-  {
-    name: 'WorkspaceTermRetireResult',
-    declaration: 'export interface WorkspaceTermRetireResult {\n    readonly status: \'retired\' | \'stale\' | \'failed\';\n    readonly path: string;\n    readonly detail?: string;\n    readonly code?: string;\n}',
-  },
-  {
-    name: 'WorkspaceTermsSnapshot',
-    declaration: 'export interface WorkspaceTermsSnapshot {\n    readonly exists: boolean;\n    readonly path: string;\n    readonly version?: string;\n    readonly documentSha256?: string;\n    readonly text: string;\n    readonly entries: readonly WorkspaceTermState[];\n}',
-  },
-  {
-    name: 'WorkspaceTermState',
-    declaration: 'export interface WorkspaceTermState {\n    readonly term: string;\n    readonly target: string;\n    readonly evidence: string;\n    readonly confirmed: string;\n    readonly line: string;\n    readonly lineSha256: string;\n    readonly effectiveAt: string | null;\n    readonly summary: string;\n}',
   },
   {
     name: 'WorkspaceUnarchiveSessionRequest',

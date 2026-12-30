@@ -111,33 +111,6 @@ export interface Config {
 ```
 <!-- END GENERATED config-catalog:@deepseek-ai/dsh-agent-instructions -->
 
-<!-- BEGIN GENERATED config-catalog:@deepseek-ai/dsh-agent-instructions-plus -->
-<a id="deepseek-aidsh-agent-instructions-plus"></a>
-
-## `@deepseek-ai/dsh-agent-instructions-plus`
-
-- `inject`: `sessionProjections` · `workingDirectory` · `agentInstructionsApi` · `dshStore`
-- `source`: [`packages/uitstalie/agent-instructions-plus/src/config.ts`](../packages/uitstalie/agent-instructions-plus/src/config.ts)
-
-```ts config-catalog
-/** Plus configuration. */
-export interface Config {
-  /** Always-on workspace rules under `<projectRoot>/.dsh/rules`. */
-  rules?: RulesConfig
-}
-
-/** Workspace-rules source configuration. */
-export interface RulesConfig {
-  /** Load `<projectRoot>/.dsh/rules` at all; `false` drops this source. */
-  enabled?: boolean
-  /** Byte cap for the rendered rules segment, independent of the native chain's `maxBytes`. */
-  maxBytes?: number
-  /** Maximum UTF-8 bytes read from one rule file; larger files are skipped. */
-  maxSourceBytes?: number
-}
-```
-<!-- END GENERATED config-catalog:@deepseek-ai/dsh-agent-instructions-plus -->
-
 <!-- BEGIN GENERATED config-catalog:@deepseek-ai/dsh-agent-loop -->
 <a id="deepseek-aidsh-agent-loop"></a>
 
@@ -4643,23 +4616,6 @@ export interface Config {
 ```
 <!-- END GENERATED config-catalog:@deepseek-ai/dsh-read-aloud -->
 
-<!-- BEGIN GENERATED config-catalog:@deepseek-ai/dsh-refresh -->
-<a id="deepseek-aidsh-refresh"></a>
-
-## `@deepseek-ai/dsh-refresh`
-
-- `inject`: `dafeiyu` · `tools`
-- `source`: [`packages/uitstalie/refresh/src/index.ts`](../packages/uitstalie/refresh/src/index.ts)
-
-```ts config-catalog
-/** Refresh plugin configuration. */
-export interface Config {
-  /** Lifetime of an in-memory candidate in milliseconds; default ten minutes. */
-  candidateTtlMs?: number
-}
-```
-<!-- END GENERATED config-catalog:@deepseek-ai/dsh-refresh -->
-
 <!-- BEGIN GENERATED config-catalog:@deepseek-ai/dsh-remote-config -->
 <a id="deepseek-aidsh-remote-config"></a>
 
@@ -6435,23 +6391,6 @@ export interface Config {
 ```
 <!-- END GENERATED config-catalog:@deepseek-ai/dsh-tool-document -->
 
-<!-- BEGIN GENERATED config-catalog:@deepseek-ai/dsh-tool-dsh-store -->
-<a id="deepseek-aidsh-tool-dsh-store"></a>
-
-## `@deepseek-ai/dsh-tool-dsh-store`
-
-- `inject`: `dafeiyu` · `dshStore` · `tools` · `fs`
-- `source`: [`packages/uitstalie/tool-dsh-store/src/api.ts`](../packages/uitstalie/tool-dsh-store/src/api.ts)
-
-```ts config-catalog
-/** Tool configuration. */
-export interface Config {
-  /** Root holding generated `projects/` files; empty uses `$DSH_HOME`. */
-  indexRoot?: string
-}
-```
-<!-- END GENERATED config-catalog:@deepseek-ai/dsh-tool-dsh-store -->
-
 <!-- BEGIN GENERATED config-catalog:@deepseek-ai/dsh-tool-fs -->
 <a id="deepseek-aidsh-tool-fs"></a>
 
@@ -7548,7 +7487,6 @@ These load from a `cordis.yml` entry with no `config:` block; they declare no co
 | `@deepseek-ai/dsh-client-ui-slots` | — | [`packages/client/ui-slots/src/index.js`](../packages/client/ui-slots/src/index.js) |
 | `@deepseek-ai/dsh-client-ui-subagent` | — | [`packages/client/ui-subagent/src/index.ts`](../packages/client/ui-subagent/src/index.ts) |
 | `@deepseek-ai/dsh-client-ui-tool` | — | [`packages/client/ui-tool/src/index.ts`](../packages/client/ui-tool/src/index.ts) |
-| `@deepseek-ai/dsh-client-ui-tool-dsh-store` | — | [`packages/uitstalie/ui-tool-dsh-store/src/index.ts`](../packages/uitstalie/ui-tool-dsh-store/src/index.ts) |
 | `@deepseek-ai/dsh-client-ui-user-questions` | — | [`packages/client/ui-user-questions/src/index.ts`](../packages/client/ui-user-questions/src/index.ts) |
 | `@deepseek-ai/dsh-client-ui-workspace` | — | [`packages/client/ui-workspace/src/index.ts`](../packages/client/ui-workspace/src/index.ts) |
 | `@deepseek-ai/dsh-client-ui-worktree` | `worktrees` · `workingDirectory` · `agents` | [`packages/experimental/client-ui-worktree/src/index.ts`](../packages/experimental/client-ui-worktree/src/index.ts) |
@@ -7564,7 +7502,7 @@ These load from a `cordis.yml` entry with no `config:` block; they declare no co
 | `@deepseek-ai/dsh-deepseek-auth` | — | [`packages/account/deepseek-auth/src/index.ts`](../packages/account/deepseek-auth/src/index.ts) |
 | `@deepseek-ai/dsh-deepseek-llm-api-extensions` | — | [`packages/llm/deepseek-llm-api-extensions/src/index.ts`](../packages/llm/deepseek-llm-api-extensions/src/index.ts) |
 | `@deepseek-ai/dsh-deliverable-file-references` | `systemPrompt` | [`packages/deliverables/deliverable-file-references/src/index.ts`](../packages/deliverables/deliverable-file-references/src/index.ts) |
-| `@deepseek-ai/dsh-doctor` | `dafeiyu` · `tools` | [`packages/uitstalie/doctor/src/index.ts`](../packages/uitstalie/doctor/src/index.ts) |
+| `@deepseek-ai/dsh-doctor` | `dafeiyu` | [`packages/uitstalie/doctor/src/index.ts`](../packages/uitstalie/doctor/src/index.ts) |
 | `@deepseek-ai/dsh-experimental-client-ui-claude-code-mods` | — | [`packages/experimental/client-ui-claude-code-mods/src/index.ts`](../packages/experimental/client-ui-claude-code-mods/src/index.ts) |
 | `@deepseek-ai/dsh-experimental-client-ui-stats` | — | [`packages/experimental/client-ui-stats/src/index.ts`](../packages/experimental/client-ui-stats/src/index.ts) |
 | `@deepseek-ai/dsh-experimental-client-ui-voice-input` | — | [`packages/experimental/client-ui-voice-input/src/index.ts`](../packages/experimental/client-ui-voice-input/src/index.ts) |
@@ -7589,6 +7527,7 @@ These load from a `cordis.yml` entry with no `config:` block; they declare no co
 | `@deepseek-ai/dsh-message-quotes` | — | [`packages/session/message-quotes/src/index.ts`](../packages/session/message-quotes/src/index.ts) |
 | `@deepseek-ai/dsh-plugin-recommendations` | `pluginManager` · `profileContext` · `agents` · `skills` · `actionCards` | [`packages/extensions/plugin-recommendations/src/index.ts`](../packages/extensions/plugin-recommendations/src/index.ts) |
 | `@deepseek-ai/dsh-progress-updates` | `systemPrompt` | [`packages/context/progress-updates/src/index.ts`](../packages/context/progress-updates/src/index.ts) |
+| `@deepseek-ai/dsh-refresh` | `tools` · `fs` | [`packages/uitstalie/refresh/src/index.ts`](../packages/uitstalie/refresh/src/index.ts) |
 | `@deepseek-ai/dsh-sandbox-policy-git` | `fs` · `sandboxPolicy` · `workingDirectory` | [`packages/experimental/sandbox-policy-git/src/index.ts`](../packages/experimental/sandbox-policy-git/src/index.ts) |
 | `@deepseek-ai/dsh-sandbox-ssh` | `ssh` | [`packages/ssh/sandbox-ssh/src/index.ts`](../packages/ssh/sandbox-ssh/src/index.ts) |
 | `@deepseek-ai/dsh-session-checkpoint-policy` | `llm` · `sessionPersistence` · `sessions` · `tools` | [`packages/session/session-checkpoint-policy/src/index.ts`](../packages/session/session-checkpoint-policy/src/index.ts) |
@@ -7698,7 +7637,6 @@ Imported as libraries by other packages; a `cordis.yml` cannot load them.
 | `@deepseek-ai/dsh-plugin-detail` | — | [`packages/util/plugin-detail/src/index.ts`](../packages/util/plugin-detail/src/index.ts) |
 | `@deepseek-ai/dsh-plugin-market-index` | — | [`packages/util/plugin-market-index/src/index.ts`](../packages/util/plugin-market-index/src/index.ts) |
 | `@deepseek-ai/dsh-read-aloud-bundle` | — | [`packages/experimental/read-aloud-bundle/src/index.ts`](../packages/experimental/read-aloud-bundle/src/index.ts) |
-| `@deepseek-ai/dsh-refresh-core` | — | [`packages/uitstalie/refresh-core/src/index.ts`](../packages/uitstalie/refresh-core/src/index.ts) |
 | `@deepseek-ai/dsh-remote-mock` | — | [`packages/test-support/remote-mock/src/index.ts`](../packages/test-support/remote-mock/src/index.ts) |
 | `@deepseek-ai/dsh-sandbox-windows-acl` | — | [`packages/sandbox/sandbox-windows-acl/src/index.ts`](../packages/sandbox/sandbox-windows-acl/src/index.ts) |
 | `@deepseek-ai/dsh-scope` | — | [`packages/core/scope/src/index.ts`](../packages/core/scope/src/index.ts) |

@@ -3,14 +3,14 @@
 # After editing either side, bring the other along and re-record with:
 #   pnpm run verify-translation-pairing --write docs/subsystems/branch-capabilities.md
 /branch-capabilities:
-  en: e6dc77d396326a54
-  zh: 2975cef2c3e74d22
+  en: f67de58ba5575935
+  zh: aa63a0b4b1220aee
 /branch-capabilities/instruction-sources:
-  en: 401ac4dba120d455
-  zh: d4166bfbf3f9c553
+  en: 8f4414d529527019
+  zh: 729ef95fd45aadd7
 /branch-capabilities/the-dsh-store:
-  en: 5386858389fb1347
-  zh: 9edbcf001d392aab
+  en: 1dff6419478503fd
+  zh: 0e7eb545edaee3bb
 /branch-capabilities/the-models-dev-catalog:
   en: 2186c1e6db1067eb
   zh: 9a32f0f10f52b9e2
@@ -18,8 +18,8 @@
   en: 4662184d4245e011
   zh: 76fba11cf289aa65
 /branch-capabilities/contribution-organizer:
-  en: ea4b07f34e40dc51
-  zh: 49fcb61d3d6b3e24
+  en: 3f2c47cb498f7057
+  zh: ac01ab0b4beb75f1
 /branch-capabilities/workspace-information-toolset:
   en: 69cfdc76f97a20b4
   zh: a7a73e05469a3be5

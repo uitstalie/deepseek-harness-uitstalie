@@ -191,10 +191,10 @@ describe('cordis agent preset', () => {
     expect(preset.config.plugins?.at(-1)?.id).toBe('tool-defer')
     expect([...deferred].sort()).toEqual([
       'ask_user_question_plus', 'cordis_inspect', 'count_tokens',
-      'load_workspace_dependencies', 'manage_rules', 'manage_skills', 'memory_forget', 'memory_search', 'memory_write',
+      'load_workspace_dependencies', 'memory_forget', 'memory_search', 'memory_write',
       'persona_state', 'personality_analyze', 'personality_apply', 'plugin_manager',
       'read_inputs', 'schedule_create', 'schedule_edit', 'schedule_list', 'schedule_view',
-      'workspace_index', 'workspace_records',
+      'workspace_records',
     ])
     expect(new Set(deferred).size).toBe(deferred.length)
     expect(deferred.some(name => name.startsWith('workspace_intents'))).toBe(false)
@@ -224,7 +224,7 @@ describe('reviewer agent preset', () => {
   it('keeps the file-tool and compaction rows and removes the other ptc rows', () => {
     expect(removed.sort()).toEqual([
       'command-goal', 'planning', 'present', 'skill-filesystem',
-      'time-context', 'tool-ask-user', 'tool-bash', 'tool-document', 'tool-goal', 'tool-jobs', 'tool-plugin-manager',
+      'time-context', 'tool-ask-user', 'tool-bash', 'tool-cua', 'tool-document', 'tool-goal', 'tool-jobs', 'tool-plugin-manager',
       'tool-plugin-market', 'tool-pwsh', 'tool-registry-ptc', 'tool-schedule', 'tool-skill', 'tool-todo', 'tool-web',
     ])
     // Compaction stays: it adds no tool and keeps long reviews inside the window.
@@ -266,7 +266,7 @@ describe('commander agent preset', () => {
   it('removes the execution, skill, planning, web, and governance rows', () => {
     expect(removed.sort()).toEqual([
       'command-goal', 'planning', 'skill-filesystem', 'time-context', 'tool-bash',
-      'tool-cordis', 'tool-defer', 'tool-goal', 'tool-jobs', 'tool-plugin-manager', 'tool-plugin-market', 'tool-pwsh',
+      'tool-cordis', 'tool-cua', 'tool-defer', 'tool-goal', 'tool-jobs', 'tool-plugin-manager', 'tool-plugin-market', 'tool-pwsh',
       'tool-schedule', 'tool-skill', 'tool-web',
     ])
     // The rows that supply the allow list, and compaction, stay inherited.
@@ -279,8 +279,8 @@ describe('commander agent preset', () => {
     expect(preset.config.add).toHaveLength(1)
     expect([...allow].sort()).toEqual([
       'ask_user_question', 'edit', 'glob', 'grep', 'intent_check', 'intent_heuristic', 'list_agents',
-      'list_subagent_models', 'present', 'read', 'read_inputs', 'send_message', 'session_event_read', 'subagent', 'subagent_fork', 'todo_write',
-      'workspace_context', 'workspace_index', 'workspace_judgment', 'workspace_message_status', 'workspace_overview', 'workspace_records',
+      'list_subagent_models', 'present', 'read', 'read_inputs', 'refresh', 'send_message', 'session_event_read', 'subagent', 'subagent_fork', 'todo_write',
+      'workspace_context', 'workspace_judgment', 'workspace_message_status', 'workspace_overview', 'workspace_records',
       'workspace_sessions_abort', 'workspace_sessions_compact', 'workspace_sessions_get',
       'workspace_sessions_list', 'workspace_sessions_list_workspaces', 'workspace_sessions_prompt',
       'workspace_sessions_run', 'workspace_tasks_create', 'workspace_tasks_get', 'workspace_tasks_update', 'write',
@@ -334,7 +334,7 @@ describe('actor agent preset', () => {
 
   it('removes the dispatch, governance, human-interaction, and planning rows but keeps compaction', () => {
     expect(removed.sort()).toEqual([
-      'command-goal', 'intent-contract', 'planning', 'time-context', 'tool-ask-user', 'tool-cordis',
+      'command-goal', 'intent-contract', 'planning', 'time-context', 'tool-ask-user', 'tool-cordis', 'tool-cua',
       'tool-goal', 'tool-plugin-manager', 'tool-plugin-market', 'tool-schedule', 'tool-subagent',
       'tool-subagent-control', 'tool-subagent-fork',
     ])
@@ -391,7 +391,7 @@ describe('subagent-slim agent preset', () => {
   it('removes dispatch, planning, delivery, web, and governance rows but keeps compaction', () => {
     expect(removed.sort()).toEqual([
       'command-goal', 'intent-contract', 'plan-mode', 'planning', 'present', 'time-context',
-      'tool-ask-user', 'tool-cordis', 'tool-goal', 'tool-plugin-manager', 'tool-plugin-market', 'tool-schedule',
+      'tool-ask-user', 'tool-cordis', 'tool-cua', 'tool-goal', 'tool-plugin-manager', 'tool-plugin-market', 'tool-schedule',
       'tool-subagent', 'tool-subagent-control', 'tool-subagent-fork', 'tool-web',
     ])
     for (const kept of ['tool-bash', 'tool-pwsh', 'tool-fs', 'tool-fs-search', 'tool-jobs', 'compaction',

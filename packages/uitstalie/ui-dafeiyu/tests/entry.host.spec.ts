@@ -16,7 +16,6 @@ test('the host entry is a loadable, inert plugin body', async () => {
   await ctx.fiber.dispose()
 })
 
-test('publishes the FWK core page and .dsh child-slot identity the browser half registers', () => {
+test('publishes the FWK core page bundle identity the browser half registers', () => {
   expect(section.FWK_CORE_BUNDLE).toBe('@deepseek-ai/dsh-uitstalie-fwk-core')
-  expect(section.FWK_CORE_DSH_SLOT).toBe('fwkCore.dsh')
 })

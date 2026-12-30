@@ -33,7 +33,7 @@ const MODE = webSnapshotMode()
  * forked child keeps the parent's plugin composition, not its authority.
  */
 const ROLE_GATED_TOOL_NAMES: readonly string[] = [
-  'manage_rules', 'manage_skills', 'workspace_index', 'memory_forget', 'memory_write', 'personality_apply', 'plugin_manager',
+  'memory_forget', 'memory_write', 'personality_apply', 'plugin_manager',
   'schedule_create', 'schedule_edit', 'schedule_list', 'schedule_view',
   'subagent', 'subagent_fork',
   'workspace_message_edit', 'workspace_message_retract', 'workspace_message_retry', 'workspace_message_send',

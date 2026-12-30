@@ -3,7 +3,7 @@
  *
  * It judges whether the user's message is grounded and confirmed enough to
  * act, using only read-only material: the four workspace project records
- * (`terms`, `state`, `decisions`, `outputs`), workspace rules, and the root
+ * (`terms`, `state`, `decisions`, `outputs`), workspace documents, and the root
  * guidance documents. It writes nothing, changes no state, blocks no other
  * tool, and always reports how much material was missing.
  * @module @deepseek-ai/dsh-workspace-tools/read-inputs
@@ -122,7 +122,7 @@ async function rootGuidanceLines(
   return lines
 }
 
-/** Collect the term entries and candidate lines from the four records and rules. */
+/** Collect the term entries and candidate lines from the four records and workspace documents. */
 async function readMaterial(
   ctx: Context,
   workspace: Workspace,
@@ -153,17 +153,38 @@ async function readMaterial(
       problems.push(`${name}: ${errorMessage(error)}`)
     }
   }
-  const scan = await ctx.dshStore.scanRules(workspaceMainDirectory(ctx, workspace), {
-    maxSourceBytes: 256 * 1024,
-    signal,
-  })
-  for (const file of scan.files) {
-    for (const line of file.content.split('\n')) {
-      if (line.trim() !== '') lines.push({ source: file.displayPath, text: line.trim() })
-    }
-  }
+  lines.push(...await workspaceDocumentLines(ctx, workspace, signal))
   lines.push(...await rootGuidanceLines(ctx, workspace, signal))
   return { terms, lines, missing, problems }
+}
+
+/** Collect candidate lines from Markdown documents under `.dsh/workspace/docs/`. */
+async function workspaceDocumentLines(
+  ctx: Context,
+  workspace: Workspace,
+  signal: AbortSignal,
+): Promise<MaterialLine[]> {
+  const lines: MaterialLine[] = []
+  const docsRoot = await ctx.fs.resolve(join(workspaceMainDirectory(ctx, workspace), '.dsh', 'workspace', 'docs'), { signal })
+  const rootInfo = await ctx.fs.stat(docsRoot, signal)
+  if (rootInfo === undefined || rootInfo.type !== 'directory') return lines
+  const visit = async (directory: Awaited<ReturnType<Context['fs']['resolve']>>, relative: string): Promise<void> => {
+    const entries = await ctx.fs.listDir(directory, signal)
+    for (const entry of entries) {
+      const path = `${relative}/${entry.name}`
+      if (entry.type === 'directory') {
+        await visit(entry.target, path)
+        continue
+      }
+      if (entry.type !== 'file' || !entry.name.endsWith('.md')) continue
+      const text = await ctx.fs.readText(entry.target, signal)
+      for (const line of text.split('\n')) {
+        if (line.trim() !== '') lines.push({ source: `.dsh/workspace/docs/${path.slice(1)}`, text: line.trim() })
+      }
+    }
+  }
+  await visit(docsRoot, '')
+  return lines
 }
 
 /** Candidate lines that contain one keyword, deduplicated and bounded. */
@@ -266,7 +287,7 @@ function indicatorsOf(input: {
   const irreversibility = irreversibilityOf(input.plannedAction)
   const keywords = actionKeywords(`${input.userText} ${input.plannedAction}`)
   const guidance = input.lines.filter(line => line.source === 'AGENTS.md' || line.source === 'README.md'
-    || line.source === 'CLAUDE.md' || line.source.startsWith('.dsh/rules/'))
+    || line.source === 'CLAUDE.md' || line.source.startsWith('.dsh/workspace/docs/'))
   const covered = guidance.some(line => keywords.some(keyword => line.text.toLowerCase().includes(keyword)))
   const authorization = covered ? 'covered' : 'gap'
   const historyConflict = hasConflict(keywords, input.lines)

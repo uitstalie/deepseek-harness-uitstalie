@@ -617,25 +617,22 @@ Every package below exports a Cordis plugin that a bundle patch can name in a Lo
 
 | Package | Config | Description |
 |---|---|---|
-| `@deepseek-ai/dsh-agent-instructions-plus` | yes | Always-on agent-context seam: appends registered sources (workspace rules today) to the native AGENTS.md/CLAUDE.md baseline, with a registry for memory and personality context |
-| `@deepseek-ai/dsh-client-ui-dafeiyu` | no | The FWK core bundle page shell hosting the .dsh rules and store configuration section |
+| `@deepseek-ai/dsh-client-ui-dafeiyu` | no | The empty FWK core bundle page shell and Plugins-page catalog sections |
 | `@deepseek-ai/dsh-client-ui-memory` | no | The memory capability's plugin configuration page: edits the volatile window, budget and summary-model fields of the memory row |
 | `@deepseek-ai/dsh-client-ui-models-dev` | no | models.dev catalog settings section: browse fetched providers, pick some, customize, and materialize them as llm-pi-ai providers |
 | `@deepseek-ai/dsh-client-ui-personality` | no | Personality plugin page: output-style slots, writing rules, and persona-card configuration on the personality bundle page |
-| `@deepseek-ai/dsh-client-ui-tool-dsh-store` | no | .dsh settings and rules browser on the FWK core bundle page plus the Web sidebar rules button for a workspace's .dsh rules |
 | `@deepseek-ai/dsh-dafeiyu` | yes | Host-side contribution organizer: generic contribution registry, per-agent wiring, turn-end dispatch, failure isolation, reload cleanup, and a read-only health snapshot for providers |
-| `@deepseek-ai/dsh-doctor` | no | Read-only doctor diagnostic for the self-developed plugin bundles: shared structured health report behind the doctor agent tool and the /doctor command |
+| `@deepseek-ai/dsh-doctor` | no | Read-only host health diagnostic for the self-developed plugin bundles behind the /doctor command; not a model tool |
 | `@deepseek-ai/dsh-home-backup` | yes | Scheduled snapshots of the harness home: sessions, storages, and profile configuration copied outside $DSH_HOME with a retention window |
 | `@deepseek-ai/dsh-llm-plus` | yes | models.dev catalog extension for the pi-ai adapter: contributes models.dev provider models through the piAiCatalogs seam |
 | `@deepseek-ai/dsh-memory` | yes | Global memory capability provider: the cross-workspace GLOBAL.md store, the memory_write/memory_forget/memory_search tools, and the one-time migration of legacy per-workspace memory files |
 | `@deepseek-ai/dsh-models-dev` | yes | models.dev catalog and host route service: cached catalog lookup, provider defaults, draft validation, materialization, conditional route/credential batch commit, and the models_route agent tool |
 | `@deepseek-ai/dsh-persona-card` | yes | Assistant persona cards: the persona/v1 format, a pure validator and renderer, and a safe Character Card V2/V3 JSON importer |
 | `@deepseek-ai/dsh-personality` | yes | Personality capability provider: the global PERSONALITY.md profile, output-style and writing-rules configuration, three stable system-prompt sections, and the read-only personality_analyze plus root-only personality_apply tool owning both global personality files |
-| `@deepseek-ai/dsh-refresh` | yes | FWK refresh agent tool: read-only scan, evidence-validated propose, and archive-first conditional retire for current workspace rules, skills, and terms |
-| `@deepseek-ai/dsh-store-atom` | yes | The .dsh store atom: the dshStore base interface with project-root discovery, path confinement, namespace authoring checks, and version-guarded reads and writes |
+| `@deepseek-ai/dsh-refresh` | yes | The single FWK refresh agent tool and owner contribution registry: reconciles the AGENTS.md guide region, .dsh/workspace/index.md, and owner-contributed generated files with the workspace |
+| `@deepseek-ai/dsh-store-atom` | yes | The .dsh store atom: the dshStore base interface with project-root discovery, path confinement, project-record validation, and version-guarded reads and writes |
 | `@deepseek-ai/dsh-system-environment` | yes | The host environment atom: one provider for platform facts, path spelling and comparison rules, environment lookup, and the user and Harness home directories |
 | `@deepseek-ai/dsh-token-calculator` | no | DeepSeek V4 token calculator: an offline byte-level BPE tokenizer and the count_tokens tool for budgeting prompts |
-| `@deepseek-ai/dsh-tool-dsh-store` | yes | The .dsh domain tools (manage_rules, manage_skills, and workspace_index) and the read-only sidebar Remote over the store atom's dshStore service |
 | `@deepseek-ai/dsh-tool-writing-lint` | no | Model-facing writing_lint tool: word, sentence, and structure checks from a bundled rules.yaml |
 | `@deepseek-ai/dsh-workspace-tools` | yes | Workspace information toolset: sessions, dispatch tasks, messages, and artifact references scoped to one registered workspace |
 

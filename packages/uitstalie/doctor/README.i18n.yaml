@@ -3,41 +3,32 @@
 # After editing either side, bring the other along and re-record with:
 #   pnpm run verify-translation-pairing --write packages/uitstalie/doctor/README.md
 /:
-  en: 532568eff8b9e616
-  zh: e3f2f035ac6af100
+  en: 9d401a3404b4e4b6
+  zh: 9b2af114e28fabe0
 /deepseek-ai-dsh-doctor:
   en: 05bc0acaa9cac126
   zh: 348a7fa2a85d23f1
 /deepseek-ai-dsh-doctor/summary:
-  en: adf485380a497f53
-  zh: 849ecce44b84e3f2
+  en: 4d7bbe2f91f4ea05
+  zh: 1f62fb95ec3bd9f2
 /deepseek-ai-dsh-doctor/table-of-contents:
   en: cbfb676bb9a7a2de
-  zh: 1db43417f4c6de57
+  zh: 32933750a004d72c
 /deepseek-ai-dsh-doctor/use-this-package:
-  en: ed8ab3cca0b2fb3b
-  zh: 4ce2911df9143f89
+  en: a19a07812e161c10
+  zh: 31876a454da98897
 /deepseek-ai-dsh-doctor/understand-the-implementation:
-  en: 9501203a0a77ee63
-  zh: 64c953051b95c0a8
+  en: 6fd3588cfe1613e3
+  zh: aa91c0177b47ad3e
 /deepseek-ai-dsh-doctor/model-experience:
-  en: 215e7ba838619b7b
-  zh: a311da3843709f90
-/deepseek-ai-dsh-doctor/model-experience/the-doctor-tool:
-  en: ec9d2d94855ecaa6
-  zh: d49d3e708a5b0ca8
-/deepseek-ai-dsh-doctor/model-experience/the-doctor-tool/what-the-model-sees:
-  en: b8ef97d55d411306
-  zh: e2c28a09569a7d46
-/deepseek-ai-dsh-doctor/model-experience/the-doctor-tool/token-effect:
-  en: c0f8e1a4a4e53742
-  zh: 9d781912e9241515
-/deepseek-ai-dsh-doctor/model-experience/the-doctor-tool/kv-cache-effect:
-  en: 92933ee04903a4e2
-  zh: 5cb50b502730d49d
+  en: 7ae88e7850fe6bc5
+  zh: ffa76385646b18a1
+/deepseek-ai-dsh-doctor/model-experience/kv-cache-effect:
+  en: 5d9e3f77ad83e9ed
+  zh: 8da7b6fbfed65512
 /deepseek-ai-dsh-doctor/known-limitations-and-deferred-work:
-  en: 9bf633653a3bc5eb
-  zh: 54b6e14e907d747c
+  en: 7acb9bdee7cd0397
+  zh: 5c9cba3d98d29087
 /deepseek-ai-dsh-doctor/known-limitations-and-deferred-work/dev-note:
   en: e6d6967ee8889b21
-  zh: 0aef70741045aaea
+  zh: cb495ab1380f11ff

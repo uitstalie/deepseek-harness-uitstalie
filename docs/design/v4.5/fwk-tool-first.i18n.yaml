@@ -3,8 +3,8 @@
 # After editing either side, bring the other along and re-record with:
 #   pnpm run verify-translation-pairing --write docs/design/v4.5/fwk-tool-first.md
 /tool-first-fwk-redesign:
-  en: 9e4a1e5fb28a27c4
-  zh: d07600263c116abb
+  en: 8f9279ecb39a46d2
+  zh: afaae2dd740e0fb0
 /tool-first-fwk-redesign/conclusion:
   en: 1022511198e9e5af
   zh: 92591668c2c6260d
@@ -33,7 +33,7 @@
   en: 3c1a1fa72cad9f64
   zh: 4499bc1052cf429a
 /tool-first-fwk-redesign/other-subplugins-register-prompts-and-callbacks-with-fwk-s-refresh-tool:
-  en: f546a46d0c2ae2c3
+  en: e1ea0495f62ef4b5
   zh: a17aff1e84b3e1a4
 /tool-first-fwk-redesign/what-stays-small-behind-the-one-tool:
   en: e66d60ac5a7f8e5b

@@ -262,8 +262,8 @@ describe('grounding, indicators, and decisions', () => {
 
   it('reads rules material, skips covered identifiers and duplicate tokens, and detects irreversible actions', async () => {
     await writeAllRecords()
-    await mkdir(join(project, '.dsh', 'rules'), { recursive: true })
-    await writeFile(join(project, '.dsh', 'rules', 'api.md'), '查看 规则行\n\n第二行 打印\n', 'utf8')
+    await mkdir(join(project, '.dsh', 'workspace', 'docs'), { recursive: true })
+    await writeFile(join(project, '.dsh', 'workspace', 'docs', 'api.md'), '查看 规则行\n\n第二行 打印\n', 'utf8')
     await writeDoc('terms', `${TERMS_DOCUMENT_HEADER}\n# 工作区术语\n\n- aitrace → 分析日志｜证据：e｜确认：2026-12-10\n- 打印 → 归档行｜证据：e｜确认：2026-12-10\n`)
     const covered = await readInputs({ user_text: '关闭 aitrace 打印', planned_action: '查看' })
     const coveredValue = valueOf(covered) as {
