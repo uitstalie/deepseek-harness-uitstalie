@@ -3,59 +3,59 @@
 # After editing either side, bring the other along and re-record with:
 #   pnpm run verify-translation-pairing --write docs/design/v4.5/fwk-tool-first.md
 /tool-first-fwk-redesign:
-  en: 8177cc3034e62732
-  zh: d336a29be0186cb5
+  en: 85e67ce64e031530
+  zh: aac5ee873649ff9c
 /tool-first-fwk-redesign/conclusion:
-  en: 71bfa619672ba248
-  zh: 3645dc7a3b465b4a
+  en: 392a8887e5e6d511
+  zh: ef47649a16122bbd
 /tool-first-fwk-redesign/one-tool-reconciled-per-piece:
-  en: 7eba53e0478bebcd
-  zh: ce5a5bfb6bc1c486
+  en: de3b9f713a853822
+  zh: c29f49775d723562
 /tool-first-fwk-redesign/sub-maintenance-items-list-and-help:
-  en: 6cbbfcb569ecefb6
-  zh: 640cf7b32edb2e69
+  en: 7f72d26547c3017f
+  zh: d9ef6227da8fa889
 /tool-first-fwk-redesign/what-fwk-has-now-and-what-the-redesign-replaces:
-  en: cad8567c1bcb06df
-  zh: 0954eb7dadf354f3
+  en: 9a18ef31c900aaa5
+  zh: 5965d90e7bcad8a9
 /tool-first-fwk-redesign/writing-rules-are-owned-by-document-owners:
   en: dfc9b79a5f93feab
   zh: e7d2256d6146b203
 /tool-first-fwk-redesign/writing-rules-are-owned-by-document-owners/fwk-built-in-project-overview-defines-the-writing-rules-for-agents-md-and-index-md:
-  en: ecd32bdcbd63390e
-  zh: e57e069e43bb2593
+  en: 205dad0b165a4190
+  zh: 5557895dbb76ebad
 /tool-first-fwk-redesign/writing-rules-are-owned-by-document-owners/the-tool-prompt-is-a-short-master-command-rule:
-  en: 1c23f7a5872dbd8e
-  zh: 5f44c91ded69f5f8
+  en: a9edc298c45da08f
+  zh: 18acda19a41d982d
 /tool-first-fwk-redesign/writing-rules-are-owned-by-document-owners/writing-rules-for-other-workspace-files-are-defined-by-their-owners:
-  en: 93efe22be3ec235e
-  zh: 3d4d0db2d216f0cb
+  en: 7676db20c4626555
+  zh: 019a1bdbee92ddb2
 /tool-first-fwk-redesign/writing-rules-are-owned-by-document-owners/agents-md-holds-the-brief-always-loaded-guide:
-  en: 604caa16c9649804
-  zh: 2d716285777ea3f5
+  en: b3dbd8f055c5eca7
+  zh: 4188b182ac490b7b
 /tool-first-fwk-redesign/writing-rules-are-owned-by-document-owners/index-md-holds-the-map-and-manages-the-workspace-rules:
-  en: 0b6d41704d5e6ac4
-  zh: df9cd8f743a2fadc
+  en: a77723807158e703
+  zh: 34a288bcdf58bd49
 /tool-first-fwk-redesign/writing-rules-are-owned-by-document-owners/workspace-documents-hold-the-detail-including-rules:
-  en: 29ae3fbf93a8572c
-  zh: 3bcd303a7986f5db
+  en: 1fe7a02400642792
+  zh: b61071c9d2f7902e
 /tool-first-fwk-redesign/per-subcommand-sha256-state-in-state-json:
-  en: 49ecea0ee754ee02
-  zh: e8e1d4657acb334c
+  en: db4695546358e856
+  zh: e743a22477589e99
 /tool-first-fwk-redesign/how-the-single-refresh-works:
-  en: df1ed982a9fab11a
-  zh: fd5a819035d5165d
+  en: b34000e33fbda62b
+  zh: 48e9c3a216d05f90
 /tool-first-fwk-redesign/other-subplugins-register-sub-maintenance-items-with-fwk-s-refresh-tool:
-  en: 8177790787949251
-  zh: e64220c9240bf676
+  en: 7b216fe03b7dc46c
+  zh: 37b63e082838aabd
 /tool-first-fwk-redesign/what-stays-small-behind-the-one-tool:
-  en: 1f3995983eb2f3cb
-  zh: cacbe06847a61230
+  en: fe882dbdbb4a41e8
+  zh: 12014cbbd0f670c6
 /tool-first-fwk-redesign/typical-flows:
-  en: a3c45e120904864a
-  zh: a9a39b150c9324ca
+  en: 5b6e23239f78e15b
+  zh: a58d9f51ff1db6fc
 /tool-first-fwk-redesign/replacement-documentation-and-order:
-  en: a60134d45f872d88
-  zh: 5db364cd7b244d7b
+  en: fc8cd819dfdb6bb4
+  zh: ef488577a7be5af9
 /tool-first-fwk-redesign/document-set-after-this-rewrite:
   en: 15b4040b49f92b7c
   zh: 325ac56040d474d7

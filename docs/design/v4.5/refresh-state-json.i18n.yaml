@@ -3,14 +3,14 @@
 # After editing either side, bring the other along and re-record with:
 #   pnpm run verify-translation-pairing --write docs/design/v4.5/refresh-state-json.md
 /refresh-state-json:
-  en: 9525bddf1ff6b6ed
-  zh: ca0e024d2ff53bcb
+  en: c790a9d398c1e8b7
+  zh: 9d32cd5c8c8b97d6
 /refresh-state-json/scope:
-  en: 3134eb06d043fb12
-  zh: 53bf5ee98df4c1a4
+  en: e740bfdb509e1d0b
+  zh: f0f36dffaa567b57
 /refresh-state-json/location-and-json-structure:
-  en: ee6bf53aba6184c3
-  zh: 1b0f8698ac529515
+  en: e46aca28cd0c1616
+  zh: e8de0ad08a3450cd
 /refresh-state-json/per-subcommand-entries:
   en: df35ee1404dff493
   zh: b0ef8e8b1b273a94
@@ -18,11 +18,11 @@
   en: 8958850ca497725a
   zh: 95760d5c3a87094b
 /refresh-state-json/read-compare-and-update-timing:
-  en: 94eeda12f0a3efc3
-  zh: e440139987583766
+  en: d41f115bda4d13f1
+  zh: f81ea377904fe3f1
 /refresh-state-json/external-modification-detection:
-  en: efe7d1e6059f7419
-  zh: be0a8b2fbcd07a3c
+  en: a2411b08bc9b711b
+  zh: 58144967a46b1c99
 /refresh-state-json/assumptions-awaiting-decision:
-  en: 39f5f788e29d302d
-  zh: bd65506361d6e714
+  en: 7a4aa2282c6698ac
+  zh: e51c47bc3d41ce11
