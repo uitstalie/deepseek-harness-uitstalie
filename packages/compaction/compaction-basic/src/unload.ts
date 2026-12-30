@@ -32,29 +32,120 @@ export interface IndexedToolCall {
   readonly name: string
 }
 
-/** Tool calls keyed by call id; folded from the log so restored sessions index identically. */
+/** One logged tool call: call id, its log seq, and the tool name. */
+export type ToolCallEntry = readonly [callId: string, seq: number, name: string]
+
+/** Internal or leaf node of the persistent chunk tree over logged tool calls. */
+export interface ToolCallNode {
+  readonly entries: readonly ToolCallEntry[]
+  readonly children: readonly ToolCallNode[]
+}
+
+/**
+ * Tool calls in log order, folded from the log so restored sessions index identically.
+ * The persistent chunk tree keeps each append independent of the indexed history size.
+ */
 export interface ToolCallIndex {
-  readonly calls: Readonly<Record<string, IndexedToolCall>>
+  readonly root: ToolCallNode | null
+  readonly height: number
+  readonly size: number
+}
+
+/** Leaf capacity; one append copies at most this many entries plus its root path. */
+const TOOL_CALL_LEAF_CAPACITY = 32
+
+const toolCallEntrySchema = z.tuple([
+  z.string(),
+  z.number().int().nonnegative(),
+  z.string(),
+])
+
+const toolCallNodeSchema: z.ZodType<ToolCallNode> = z.lazy(() => z.object({
+  entries: z.array(toolCallEntrySchema),
+  children: z.array(toolCallNodeSchema),
+}).strict())
+
+function toolCallPath(height: number, entry: ToolCallEntry): ToolCallNode {
+  if (height === 0) return { entries: [entry], children: [] }
+  return { entries: [], children: [toolCallPath(height - 1, entry)] }
+}
+
+function insertToolCall(
+  node: ToolCallNode,
+  height: number,
+  leafIndex: number,
+  entry: ToolCallEntry,
+): ToolCallNode {
+  if (height === 0) return { entries: [...node.entries, entry], children: [] }
+  const childIndex = Math.floor(leafIndex / 2 ** (height - 1)) & 1
+  const children = node.children.slice()
+  const child = children[childIndex]
+  children[childIndex] = child === undefined
+    ? toolCallPath(height - 1, entry)
+    : insertToolCall(child, height - 1, leafIndex, entry)
+  return { entries: [], children }
+}
+
+function appendToolCall(state: ToolCallIndex, entry: ToolCallEntry): ToolCallIndex {
+  if (state.root === null) return { root: { entries: [entry], children: [] }, height: 0, size: 1 }
+  const leafIndex = Math.floor(state.size / TOOL_CALL_LEAF_CAPACITY)
+  if (state.size % TOOL_CALL_LEAF_CAPACITY !== 0 || leafIndex < 2 ** state.height) {
+    return {
+      root: insertToolCall(state.root, state.height, leafIndex, entry),
+      height: state.height,
+      size: state.size + 1,
+    }
+  }
+  return {
+    root: { entries: [], children: [state.root, toolCallPath(state.height, entry)] },
+    height: state.height + 1,
+    size: state.size + 1,
+  }
+}
+
+/**
+ * Build the call-id lookup from one folded index. Entries stay in log order, so
+ * the first occurrence of a call id keeps the lookup entry.
+ * @param index - call-id index folded from the log.
+ * @returns call-id lookup over the indexed calls.
+ */
+export function toolCallLookup(index: ToolCallIndex): ReadonlyMap<string, IndexedToolCall> {
+  const calls = new Map<string, IndexedToolCall>()
+  if (index.root === null) return calls
+  const stack: ToolCallNode[] = [index.root]
+  while (stack.length > 0) {
+    const node = stack.pop()
+    if (node === undefined) break
+    for (const [callId, seq, name] of node.entries) {
+      if (!calls.has(callId)) calls.set(callId, { seq, name })
+    }
+    for (let childIndex = node.children.length - 1; childIndex >= 0; childIndex -= 1) {
+      const child = node.children[childIndex]
+      if (child !== undefined) stack.push(child)
+    }
+  }
+  return calls
 }
 
 /**
  * Fold every `tool/call` into a call-id index. The pointer needs the call's
  * own log seq as the range start, and the policy needs the tool name to decide
  * whether a result is a probe; both survive persistence without re-reading the
- * log at unload time.
+ * log at unload time. The fold appends in log order; lookups keep the first
+ * entry per call id.
  */
 export const toolCallIndexProjectionDefinition = {
   key: 'compactionToolCalls',
-  stateVersion: 1,
+  stateVersion: 2,
   stateSchema: z.object({
-    calls: z.record(z.string(), z.object({ seq: z.number().int().nonnegative(), name: z.string() })),
+    root: toolCallNodeSchema.nullable(),
+    height: z.number().int().nonnegative(),
+    size: z.number().int().nonnegative(),
   }).strict(),
-  init: (): ToolCallIndex => ({ calls: {} }),
+  init: (): ToolCallIndex => ({ root: null, height: 0, size: 0 }),
   apply: (state, event) => {
     if (event.type !== 'tool/call') return state
-    const callId = String(event.data.callId)
-    if (state.calls[callId] !== undefined) return state
-    return { calls: { ...state.calls, [callId]: { seq: event.seq, name: event.data.name } } }
+    return appendToolCall(state, [String(event.data.callId), event.seq, event.data.name])
   },
 } satisfies ProjectionDefinition<'compactionToolCalls', ToolCallIndex>
 
@@ -306,6 +397,7 @@ export function selectUnloadBatch(
   for (const candidate of turnCandidates) for (const seq of candidate.seqs) inTurn.add(seq)
 
   const candidates: UnloadSelection[] = []
+  let calls: ReadonlyMap<string, IndexedToolCall> | undefined
   for (const seq of session.surface.nodes) {
     // oxlint-disable-next-line typescript/no-deprecated -- Surface read; migration tracked by the deprecation note.
     const event = session.eventAt(seq)
@@ -315,7 +407,8 @@ export function selectUnloadBatch(
     if (inTurn.has(seq)) continue
     const message = session.deriveEventMessage(event) as ToolResultMessage
     if (message.isError === true || isUnloadPointer(message.content)) continue
-    const call = index.calls[String(message.toolCallId)]
+    if (calls === undefined) calls = toolCallLookup(index)
+    const call = calls.get(String(message.toolCallId))
     if (call === undefined || !policy.probeTools.has(call.name)) continue
     candidates.push({
       seq,

@@ -8,7 +8,7 @@
 
 import { Context, Service } from '@deepseek-ai/cordis'
 import type { Branded } from '@deepseek-ai/dsh-brand'
-import type { SessionEvent, SessionHeader, SessionId, SessionLogOffset } from '@deepseek-ai/dsh-session/types'
+import type { SessionEvent, SessionHeader, SessionId, SessionLogOffset, SessionSeqCursor } from '@deepseek-ai/dsh-session/types'
 import type { SessionHandle, SessionAccess } from './handle.ts'
 import type { SessionLocation } from './errors.ts'
 import type { SessionPersistenceRevision } from './revision.ts'
@@ -145,6 +145,71 @@ export interface SessionPersistenceStatOptions {
 export interface SessionPersistenceListOptions {
   /** Optional cancellation for backend listing work. */
   readonly signal?: AbortSignal
+}
+
+/** Request one bounded tail of a stored Session without reading its older history. */
+export interface SessionPersistenceTailOptions {
+  /** Optional cancellation for the tail read and its frame scan. */
+  readonly signal?: AbortSignal
+  /** Minimum complete Turns to return; the slice starts at the earliest included `turn/start`. */
+  readonly minTurns: number
+  /** Minimum append-origin user/assistant messages to cover when the Turn minimum is met. */
+  readonly minMessages?: number
+}
+
+/** One validated, message-aligned tail slice of a stored Session log. */
+export interface SessionPersistenceTail {
+  /** Detached stored Session metadata. */
+  readonly header: SessionHeader
+  /** Exact fork-inherited prefix length paired with the header. */
+  readonly inheritedEventCount: SessionLogOffset
+  /** Contiguous events at the end of the stored log, or the whole log when it has fewer Turns. */
+  readonly events: readonly SessionEvent[]
+  /** Last included event seq, or -1 for an empty log. */
+  readonly cursor: SessionSeqCursor
+  /** Whether events precede {@link events} in the stored log. */
+  readonly hasMore: boolean
+}
+
+/** Options and result for the shared tail slice over a contiguous event log. */
+export interface SessionTailSlice {
+  readonly events: SessionEvent[]
+  readonly hasMore: boolean
+}
+
+/**
+ * Cut a contiguous event log to the smallest tail covering the requested Turns and messages.
+ * @param events - contiguous events in log order.
+ * @param minTurns - minimum complete Turns to retain.
+ * @param minMessages - minimum user/assistant messages to cover once the Turn minimum is met.
+ * @returns the tail events and whether events precede them in the log.
+ */
+export function sliceSessionTail(
+  events: readonly SessionEvent[],
+  minTurns: number,
+  minMessages = 0,
+): SessionTailSlice {
+  if (!Number.isSafeInteger(minTurns) || minTurns < 1) {
+    throw new TypeError(`tail minTurns must be a positive safe integer, got ${String(minTurns)}`)
+  }
+  if (!Number.isSafeInteger(minMessages) || minMessages < 0) {
+    throw new TypeError(`tail minMessages must be a non-negative safe integer, got ${String(minMessages)}`)
+  }
+  let turns = 0
+  let messages = 0
+  let cut = 0
+  for (let index = events.length - 1; index >= 0; index -= 1) {
+    const event = events[index] as SessionEvent
+    if (event.type === 'turn/start') turns += 1
+    if (event.type === 'user/message' || event.type === 'assistant/message') messages += 1
+    if (event.type === 'turn/start' && turns >= minTurns && messages >= minMessages) {
+      cut = index
+      break
+    }
+  }
+  const sliced = events.slice(cut)
+  const first = sliced[0]
+  return { events: sliced, hasMore: first !== undefined && first.seq > 0 }
 }
 
 /** Optional operations a backend supports, reported by {@link SessionPersistence.capabilities}. */
@@ -377,6 +442,38 @@ export abstract class SessionPersistence extends Service {
    * @returns the snapshot, or `undefined` when the session does not exist.
    */
   abstract stat(id: SessionId, options?: SessionPersistenceStatOptions): Promise<SessionPersistenceSnapshot | undefined>
+
+  /**
+   * Read a bounded tail of a stored Session without requiring the backend to
+   * materialize or validate the complete log. The default reads the log through
+   * an ordinary read handle and slices it; backends override it when they can
+   * decode only the tail frames or rows.
+   * @param id - the stored session to read.
+   * @param options - cancellation and the turns/messages the tail must cover.
+   * @returns the tail slice, or `undefined` when the session does not exist.
+   */
+  async readTail(id: SessionId, options: SessionPersistenceTailOptions): Promise<SessionPersistenceTail | undefined> {
+    options.signal?.throwIfAborted()
+    const snapshot = await this.stat(id, options)
+    if (snapshot === undefined) return undefined
+    if (!Number.isSafeInteger(options.minTurns) || options.minTurns < 1) {
+      throw new TypeError(`tail minTurns must be a positive safe integer, got ${String(options.minTurns)}`)
+    }
+    const handle = await this.open(id, 'read', options.signal === undefined ? {} : { signal: options.signal })
+    try {
+      const read = await handle.read(0, undefined, options.signal === undefined ? {} : { signal: options.signal })
+      const slice = sliceSessionTail(read.events, options.minTurns, options.minMessages ?? 0)
+      return {
+        header: handle.header,
+        inheritedEventCount: handle.inheritedEventCount,
+        events: slice.events,
+        cursor: slice.events.at(-1)?.seq ?? -1,
+        hasMore: slice.hasMore,
+      }
+    } finally {
+      await handle.close()
+    }
+  }
 
   /**
    * List every stored session visible to this process, in no promised order.

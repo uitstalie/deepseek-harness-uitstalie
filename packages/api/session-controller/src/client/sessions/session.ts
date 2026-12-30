@@ -63,7 +63,10 @@ function projectionsBaseline(value: SessionProjectionBaseline): ProjectionsBasel
 /** Minimum message count for ordinary history windows. */
 export const PAGE_MESSAGES = 50
 
-const HISTORY_PAGE_OPTIONS = { maxMessages: 500, turnWindow: { minMessages: PAGE_MESSAGES, minTurns: 2 } }
+/** Recent complete turns an ordinary opening keeps readable before older history is requested. */
+export const PAGE_TURNS = 5
+
+const HISTORY_PAGE_OPTIONS = { maxMessages: 500, turnWindow: { minMessages: PAGE_MESSAGES, minTurns: PAGE_TURNS } }
 
 /** Minimum messages per page while a turn jump loops backwards. */
 export const JUMP_PAGE_MESSAGES = 200
@@ -116,6 +119,8 @@ export class Session implements SessionFace {
   private historyWasPartial = false
   private openState: OpenState = 'cold'
   private openError: RemoteFailure | null = null
+  private projectionsPending = false
+  private projectionRefresh: AbortController | null = null
   private openPromise: Promise<void> | null = null
   /** Bumped by stream replacement to invalidate an in-flight doOpen. Stale
    *  passes drop all writes once the generation moves on. */
@@ -448,6 +453,7 @@ export class Session implements SessionFace {
     await request?.promise
     if (request !== null && this.olderRequest === request
       && (!options?.deferConsumption || request.page?.entries.length === 0)) this.consumeOlder()
+    if (request !== null && this.historyLoadStatus !== 'error' && this.projectionsPending) void this.refreshPendingProjections()
   }
 
   private prepareOlder(): OlderHistoryRequest | null {
@@ -587,6 +593,7 @@ export class Session implements SessionFace {
             this.prependWindow(pending.pages.reverse().flat(), pending.hasMore)
           }
           this.notifier.markDirty()
+          if (this.projectionsPending && this.historyLoadStatus !== 'error') void this.refreshPendingProjections()
         }
       }
     })()
@@ -602,6 +609,7 @@ export class Session implements SessionFace {
     this.clearOlderHistory()
     const events = this.events
     this.events = undefined
+    this.cancelProjectionRefresh()
     await events?.dispose()
     // A disconnect during teardown ends this rebuild; the Session stays cold.
     if (generation !== this.openGeneration) return
@@ -665,6 +673,7 @@ export class Session implements SessionFace {
       this.notifier.markDirty()
     }
     if (running) this.firstPromptPendingTurn = false
+    if (running && this.projectionsPending) void this.refreshPendingProjections()
     if (this.running === running) return
     this.running = running
     this.notifier.markDirty()
@@ -707,6 +716,7 @@ export class Session implements SessionFace {
   handleRemoved(removed: boolean): void {
     if (this.removed === removed) return
     this.removed = removed
+    if (removed) this.cancelProjectionRefresh()
     this.notifier.markDirty()
   }
 
@@ -762,6 +772,7 @@ export class Session implements SessionFace {
     this.hasMore = false
     this.durableUsers = EMPTY_DURABLE_USER_INDEX
     this.reconcileInbox()
+    this.cancelProjectionRefresh()
     this.eventSource.replace([], false)
     this.notifier.markDirty()
     await events?.dispose()
@@ -786,10 +797,48 @@ export class Session implements SessionFace {
     this.clearOlderHistory()
     const events = this.events
     this.events = undefined
+    this.cancelProjectionRefresh()
     await events?.dispose()
   }
 
   // ---- Private ----
+
+  /** Abort an in-flight whole-log projection refresh when this view leaves or disconnects. */
+  private cancelProjectionRefresh(): void {
+    const controller = this.projectionRefresh
+    this.projectionRefresh = null
+    controller?.abort()
+  }
+
+  /**
+   * Fill deferred whole-log projections after an explicit history action. The
+   * refresh is abortable and applies in place through the shared projection store.
+   */
+  private async refreshPendingProjections(): Promise<void> {
+    if (!this.projectionsPending || this.openState === 'cold' || this.removed) return
+    this.cancelProjectionRefresh()
+    const controller = new AbortController()
+    this.projectionRefresh = controller
+    try {
+      const result = await this.remote.session.projections({ sessionId: this.sessionId }, controller.signal)
+      if (controller.signal.aborted || this.projectionRefresh !== controller) return
+      if (!result.ok) return
+      const value = result.value
+      if (value === null || value.kind !== 'sequenced') return
+      this.projections.seed({
+        values: value.values,
+        asOfSeq: value.asOfSeq === -1 ? -1 : SessionSeq(value.asOfSeq),
+      })
+      this.projectionsPending = false
+      this.notifier.markDirty()
+    } catch (error: unknown) {
+      if (!controller.signal.aborted && !isRemoteFailure(error)) {
+        console.error('[session-controller] projection refresh failed:', error)
+      }
+    } finally {
+      if (this.projectionRefresh === controller) this.projectionRefresh = null
+    }
+  }
 
   /** @param generation - openGeneration at launch; stale passes cannot publish after replacement. */
   private async doOpen(generation: number): Promise<void> {
@@ -831,6 +880,7 @@ export class Session implements SessionFace {
           change.hasMore,
           change.page.projections === undefined ? undefined : projectionsBaseline(change.page.projections),
           change.page.assistantStream,
+          change.page.projectionsPending === true,
         )
         return
       case 'prepend':
@@ -852,6 +902,7 @@ export class Session implements SessionFace {
     hasMore: boolean,
     projections?: ProjectionsBaseline,
     assistantStream?: SessionAssistantStreamBaseline,
+    projectionsPending = false,
   ): void {
     // A durable gap-repair page has no assistant baseline. Clearing transient
     // attempts makes a held notification reopen follow once for an atomic
@@ -870,7 +921,11 @@ export class Session implements SessionFace {
       this.pendingHistory.pages.length = 0
     }
     if (visible.some(entry => entry.event.type === 'turn/start')) this.firstPromptPendingTurn = false
-    if (projections !== undefined) this.projections.seed(projections)
+    this.projectionsPending = projectionsPending
+    if (projections !== undefined && !projectionsPending) {
+      this.projections.seed(projections)
+      this.projectionsPending = false
+    }
     this.durableUsers = indexDurableUsers(visible)
     this.reconcileInbox(projections?.asOfSeq)
     this.eventSource.replace(visible, hasMore)
@@ -1005,6 +1060,7 @@ export class Session implements SessionFace {
       openState: this.openState,
       openError: this.openError,
       hasMore: this.hasMore,
+      projectionsPending: this.projectionsPending,
       historyWasPartial: this.historyWasPartial,
       loadingOlder: this.loadingOlder,
       historyLoadStatus: this.historyLoadStatus,

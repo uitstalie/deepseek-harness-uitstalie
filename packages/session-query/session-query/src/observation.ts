@@ -1,7 +1,7 @@
 /** Shared live/prepared observations for Session page and lifecycle consumers. */
 
 import type { Context } from '@deepseek-ai/cordis'
-import { SessionLogOffset, SessionSeq } from '@deepseek-ai/dsh-session'
+import { SessionLogOffset, SessionSeq, interruptedTurnClosers } from '@deepseek-ai/dsh-session'
 import type { Session, SessionEvent, SessionHeader, SessionId , SessionLogOffset as SessionLogOffsetType , SessionSeqCursor } from '@deepseek-ai/dsh-session'
 import { SESSION_DATA_CORRUPT } from '@deepseek-ai/dsh-session-data'
 import type { ReadonlySessionData } from '@deepseek-ai/dsh-session-data'
@@ -62,6 +62,30 @@ export interface SessionObservationOptions {
   readonly signal?: AbortSignal
   /** Whether to compute every projection or leave projection state untouched. */
   readonly projectionMode?: 'all' | 'none'
+}
+
+/** Request one bounded tail read without preparing a complete Session observation. */
+export interface SessionTailOptions {
+  /** Optional cancellation for the persistence scan and decode. */
+  readonly signal?: AbortSignal
+  /** Minimum complete Turns to return. */
+  readonly minTurns: number
+  /** Minimum append-origin user/assistant messages to cover. */
+  readonly minMessages?: number
+}
+
+/** One cold tail cut with in-memory interrupted-turn closers and no projection work. */
+export interface SessionTailObservation {
+  /** Stored Session identity metadata. */
+  readonly header: SessionHeader
+  /** Exact fork-inherited event count paired with the header. */
+  readonly inheritedEventCount: SessionLogOffsetType
+  /** Contiguous tail events, including in-memory closers for an interrupted final turn. */
+  readonly events: readonly SessionEvent[]
+  /** Last included event seq, or -1 for an empty log. */
+  readonly cursor: SessionSeqCursor
+  /** Whether older stored events precede this tail. */
+  readonly hasMore: boolean
 }
 
 /**
@@ -277,6 +301,38 @@ export class SessionObservationReader {
     if (this.cache.get(sessionId) !== entry) return
     this.cache.delete(sessionId)
     this.cachedBytes -= entry.estimatedBytes
+  }
+
+  /**
+   * Read one exact tail cut from persistence without preparing or caching a complete
+   * Session observation, computing projections, or scanning older history.
+   * @param sessionId - logical Session identity.
+   * @param options - cancellation and the turns/messages the tail must cover.
+   * @returns the validated tail cut with interrupted-turn closers.
+   */
+  async readTail(sessionId: SessionId, options: SessionTailOptions): Promise<SessionTailObservation> {
+    const { signal } = options
+    throwIfObservationAborted(signal)
+    const persistence = this.ctx.get('sessionPersistence')
+    if (persistence === undefined) throw notFound(sessionId)
+    let tail: Awaited<ReturnType<typeof persistence.readTail>>
+    try {
+      tail = await persistence.readTail(sessionId, options)
+    } catch (error: unknown) {
+      throwIfObservationAborted(signal)
+      throw mapPersistenceFailure(sessionId, error)
+    }
+    throwIfObservationAborted(signal)
+    if (tail === undefined) throw notFound(sessionId)
+    const closers = interruptedTurnClosers(tail.events)
+    const events = closers.length === 0 ? tail.events : [...tail.events, ...closers]
+    return {
+      header: tail.header,
+      inheritedEventCount: tail.inheritedEventCount,
+      events,
+      cursor: events.at(-1)?.seq ?? -1,
+      hasMore: tail.hasMore,
+    }
   }
 
   /** Build one disposable lease over a cached entry, pinning it until every lease releases. */

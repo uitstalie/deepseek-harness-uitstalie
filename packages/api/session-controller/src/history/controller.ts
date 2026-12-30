@@ -3,7 +3,7 @@
 import type { Context } from '@deepseek-ai/cordis'
 import { SessionLogOffset, SessionSeq, isAppendSurfaceEvent } from '@deepseek-ai/dsh-session'
 import type { SessionId, SessionEvent } from '@deepseek-ai/dsh-session'
-import type { SessionObservation } from '@deepseek-ai/dsh-session-query'
+import type { SessionObservation, SessionTailObservation, SessionTailOptions } from '@deepseek-ai/dsh-session-query'
 import { RemoteError, remoteErrorOf } from '@deepseek-ai/dsh-typert-protocol'
 import {
   DEFAULT_MAX_MESSAGES, paginate, pageRecords, entryFor, addressId,
@@ -209,6 +209,28 @@ export class HistoryController {
     if (callback === undefined) return observation
     using ownedObservation = observation
     return await callback(ownedObservation)
+  }
+
+  /**
+   * Read a cold tail cut without preparing a complete observation or computing projections.
+   * @param sessionId - Session whose tail is read.
+   * @param options - cancellation and the turns/messages the tail must cover.
+   * @returns the validated tail cut with interrupted-turn closers.
+   */
+  async tail(sessionId: SessionId, options: SessionTailOptions): Promise<SessionTailObservation> {
+    try {
+      return await this.ctx.sessionQuery.observeTail(sessionId, options)
+    } catch (error: unknown) {
+      const code = (error as { readonly code?: unknown } | null | undefined)?.code
+      if (code === 'SESSION_QUERY_SESSION_NOT_FOUND') {
+        throw new RemoteError('session/not-found', `session "${sessionId}" not found`, { sessionId })
+      }
+      if (code === 'SESSION_QUERY_ABORTED') {
+        throw new RemoteError('gateway/cancelled',
+          error instanceof Error ? error.message : 'Session read was cancelled', {}, { cause: error })
+      }
+      throw error
+    }
   }
 }
 

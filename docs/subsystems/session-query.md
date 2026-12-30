@@ -400,6 +400,15 @@ getListMetadata(session: Session): SessionListMetadata
 observeSession( sessionId: SessionId, options: SessionObservationOptions = {}, ): Promise<SessionObservation>
 
 /**
+ * Read a bounded cold tail without preparing a complete observation, computing
+ * projections, or scanning older history.
+ * @param sessionId - logical Session identity.
+ * @param options - cancellation and the turns/messages the tail must cover.
+ * @returns the validated tail cut with interrupted-turn closers.
+ */
+observeTail( sessionId: SessionId, options: SessionTailOptions, ): Promise<SessionTailObservation>
+
+/**
  * Search the live-preferred logical corpus and group by session.
  * @param request - query text, metadata filters, page size, and cursor.
  * @param exec - optional cancellation control.

@@ -469,6 +469,17 @@ abstract flush(): Promise<void>
 abstract stat(id: SessionId, options?: SessionPersistenceStatOptions): Promise<SessionPersistenceSnapshot | undefined>
 
 /**
+ * Read a bounded tail of a stored Session without requiring the backend to
+ * materialize or validate the complete log. The default reads the log through
+ * an ordinary read handle and slices it; backends override it when they can
+ * decode only the tail frames or rows.
+ * @param id - the stored session to read.
+ * @param options - cancellation and the turns/messages the tail must cover.
+ * @returns the tail slice, or `undefined` when the session does not exist.
+ */
+async readTail(id: SessionId, options: SessionPersistenceTailOptions): Promise<SessionPersistenceTail | undefined>
+
+/**
  * List every stored session visible to this process, in no promised order.
  * @param options - optional cancellation.
  * @returns one snapshot per stored session.

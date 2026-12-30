@@ -121,6 +121,8 @@ export interface SessionSnapshot {
   readonly openState: OpenState
   readonly openError: RemoteFailure | null
   readonly hasMore: boolean
+  /** Whole-log projections were deferred behind on-demand history and have not refreshed yet. */
+  readonly projectionsPending?: boolean
   /** This Client Session has exposed an incomplete history window; remains true across replacements. */
   readonly historyWasPartial: boolean
   /** Whether historyLoadStatus is loading, including Turn-jump requests. */

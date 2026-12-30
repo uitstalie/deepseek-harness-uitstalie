@@ -584,7 +584,10 @@ export type SessionFollowFrame =
     readonly cursor: number
     readonly records: readonly SessionHistoryRecord[]
     readonly hasMore: boolean
+    /** Whole projection baseline, or an empty baseline while deferred projections are pending. */
     readonly projections: SessionProjectionBaseline
+    /** True while whole-log projections are deferred behind on-demand older history. */
+    readonly projectionsPending?: boolean
     readonly assistantStream?: SessionAssistantStreamBaseline
   }
   | SessionEventEntry

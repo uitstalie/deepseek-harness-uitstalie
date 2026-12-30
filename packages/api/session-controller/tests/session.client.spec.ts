@@ -84,6 +84,31 @@ describe('Session open', () => {
     expect(session.eventSource.getSnapshot().change).toMatchObject({ kind: 'replace' })
   })
 
+  it('marks deferred projections pending and refreshes them after an explicit older page', async ({ mock, start }) => {
+    const session = await sessionBench(mock, start, SID)
+    const page = plainTurn(SessionSeq(10), 0, '早', '安')
+    mock.stream(FOLLOW, async ([request], stream) => {
+      const result = history(page, true)
+      if (result.ok) {
+        stream.push(followSnapshot({ ...result.value, projections: null }, request as SessionFollowRequest))
+      }
+    })
+    mock.remote.session.events.mockImplementation(pageRule(history(plainTurn(SessionSeq(4), 0, 'older', 'answer'))))
+    let reads = 0
+    mock.remote.session.projections.mockImplementation(async () => {
+      reads += 1
+      return ok({ kind: 'sequenced', asOfSeq: 15, values: { title: 'fresh' } })
+    })
+    await session.open()
+    expect(session.getSnapshot()).toMatchObject({ projectionsPending: true, hasMore: true })
+    expect(session.projections.get('title')).toBeUndefined()
+    await session.loadOlder()
+    await vi.waitFor(() => { expect(session.getSnapshot().projectionsPending).toBe(false) })
+    expect(reads).toBe(1)
+    expect(session.projections.get('title')).toBe('fresh')
+    expect(mock.log.requests(PAGE)).toHaveLength(1)
+  })
+
   it('is idempotent: concurrent opens share one follow, reopening when open is a no-op', async ({ mock, start }) => {
     const session = await sessionBench(mock, start, SID)
     await Promise.all([session.open(), session.open()])
@@ -189,7 +214,7 @@ function turns(count: number): SessionEvent[] {
 }
 
 describe('buffered older pages', () => {
-  // 60 Turns hold 120 messages: the 50-message, two-Turn page rule cuts them into three pages.
+  // 60 Turns hold 120 messages: the 50-message, five-Turn page rule cuts them into three pages.
   const all = turns(60)
 
   it('keeps only the last page visible and pages the buffered entries back without a request', async ({ mock, start }) => {
@@ -359,9 +384,9 @@ describe('paging', () => {
     await session.open()
     await session.loadOlder()
     const snapshot = session.getSnapshot()
-    expect(mock.log.requests(FOLLOW)).toMatchObject([{ maxMessages: 500, turnWindow: { minMessages: 50, minTurns: 2 } }])
+    expect(mock.log.requests(FOLLOW)).toMatchObject([{ maxMessages: 500, turnWindow: { minMessages: 50, minTurns: 5 } }])
     expect(mock.log.requests(PAGE)).toEqual([
-      { address: ADDRESS, throughSeq: 11, beforeSeq: 6, maxMessages: 500, turnWindow: { minMessages: 50, minTurns: 2 } },
+      { address: ADDRESS, throughSeq: 11, beforeSeq: 6, maxMessages: 500, turnWindow: { minMessages: 50, minTurns: 5 } },
     ])
     expect(snapshot.hasMore).toBe(false)
     expect(eventSeqs(session)).toEqual([...older, ...newer].map(event => event.seq))
@@ -610,8 +635,8 @@ describe('paging', () => {
     expect(snapshot).toMatchObject({ historyLoadStatus: 'idle', loadingOlder: false })
     expect(eventSeqs(session)).toEqual([...oldest, ...middle, ...newest].map(event => event.seq))
     expect(mock.log.requests(PAGE)).toMatchObject([
-      { beforeSeq: 12, maxMessages: 500, turnWindow: { minMessages: 200, minTurns: 2 } },
-      { beforeSeq: 6, maxMessages: 500, turnWindow: { minMessages: 200, minTurns: 2 } },
+      { beforeSeq: 12, maxMessages: 500, turnWindow: { minMessages: 200, minTurns: 5 } },
+      { beforeSeq: 6, maxMessages: 500, turnWindow: { minMessages: 200, minTurns: 5 } },
     ])
   })
 
@@ -852,7 +877,7 @@ describe('prompt and cancel errors', () => {
     expect(steered).toEqual({ ok: true, value: { accepted: true } })
     expect(cancelled).toEqual({ ok: true, value: { accepted: true } })
     expect(mock.log.requests(FOLLOW)).toEqual([
-      { address: { kind: 'subagent', ...CHILD }, assistantStream: true, maxMessages: 500, turnWindow: { minMessages: 50, minTurns: 2 } },
+      { address: { kind: 'subagent', ...CHILD }, assistantStream: true, maxMessages: 500, turnWindow: { minMessages: 50, minTurns: 5 } },
     ])
     expect(mock.log.requests(PAGE)).toEqual([])
     // The prompt mode crosses the wire as the request's delivery.
@@ -960,7 +985,7 @@ describe('prompt and cancel errors', () => {
     expect(mock.log.requests('subagents/prompt')).toMatchObject([{ childSessionId: SID }])
     expect(mock.log.calls('subagents/interruptByUser').map(call => call.args)).toEqual([[SID]])
     expect(mock.log.requests(FOLLOW)).toEqual([
-      { address: { kind: 'subagent', ...CHILD, mode: 'one-shot' }, assistantStream: true, maxMessages: 500, turnWindow: { minMessages: 50, minTurns: 2 } },
+      { address: { kind: 'subagent', ...CHILD, mode: 'one-shot' }, assistantStream: true, maxMessages: 500, turnWindow: { minMessages: 50, minTurns: 5 } },
     ])
     expect(mock.log.requests(PAGE)).toEqual([])
     expect(mock.log.requests('session/cancel')).toEqual([])

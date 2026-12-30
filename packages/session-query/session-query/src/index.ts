@@ -56,6 +56,8 @@ import {
   SessionObservationReader,
   type SessionObservation,
   type SessionObservationOptions,
+  type SessionTailObservation,
+  type SessionTailOptions,
 } from './observation.ts'
 import { buildSessionEventSearchDocuments } from './documents.ts'
 import {
@@ -88,7 +90,12 @@ export {
   materializeSessionResultFilters,
 } from './filters.ts'
 export { assertSessionHeadersCompatible } from './sources.ts'
-export type { SessionObservation, SessionObservationOptions } from './observation.ts'
+export type {
+  SessionObservation,
+  SessionObservationOptions,
+  SessionTailObservation,
+  SessionTailOptions,
+} from './observation.ts'
 export type { SessionSkippedEvents } from '@deepseek-ai/dsh-session-persistence'
 
 declare module '@deepseek-ai/cordis' {
@@ -174,6 +181,20 @@ export abstract class SessionQueryEngine extends Service {
     options: SessionObservationOptions = {},
   ): Promise<SessionObservation> {
     return this._observations.read(sessionId, options)
+  }
+
+  /**
+   * Read a bounded cold tail without preparing a complete observation, computing
+   * projections, or scanning older history.
+   * @param sessionId - logical Session identity.
+   * @param options - cancellation and the turns/messages the tail must cover.
+   * @returns the validated tail cut with interrupted-turn closers.
+   */
+  observeTail(
+    sessionId: SessionId,
+    options: SessionTailOptions,
+  ): Promise<SessionTailObservation> {
+    return this._observations.readTail(sessionId, options)
   }
 
   /**

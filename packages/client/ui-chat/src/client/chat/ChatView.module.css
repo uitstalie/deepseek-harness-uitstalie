@@ -288,6 +288,24 @@
   line-height: calc(18px + var(--dsh-content-font-delta-secondary, 0px));
 }
 
+/* Floating over the transcript so refreshing projections never changes scroll height. */
+.pending {
+  position: absolute;
+  z-index: 6;
+  top: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: calc(100% - 32px);
+  padding: 4px 12px;
+  border-radius: var(--dsw-radius-sm);
+  font-size: 12px;
+  line-height: 18px;
+  text-align: center;
+  color: var(--dsw-alias-label-secondary);
+  background: var(--dsw-alias-interactive-bg-hover-solid);
+  pointer-events: none;
+}
+
 .running {
   position: relative;
   display: flex;

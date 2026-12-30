@@ -5171,6 +5171,12 @@ export const SERVICE_API: readonly ServiceApiEntry[] = [
         returns: 'the snapshot, or `undefined` when the session does not exist.',
       },
       {
+        signature: 'async readTail(id: SessionId, options: SessionPersistenceTailOptions): Promise<SessionPersistenceTail | undefined>',
+        description: 'Read a bounded tail of a stored Session without requiring the backend to materialize or validate the complete log. The default reads the log through an ordinary read handle and slices it; backends override it when they can decode only the tail frames or rows.',
+        parameters: [{ name: 'id', description: 'the stored session to read.' }, { name: 'options', description: 'cancellation and the turns/messages the tail must cover.' }],
+        returns: 'the tail slice, or `undefined` when the session does not exist.',
+      },
+      {
         signature: 'abstract list(options?: SessionPersistenceListOptions): Promise<readonly SessionPersistenceSnapshot[]>',
         description: 'List every stored session visible to this process, in no promised order.',
         parameters: [{ name: 'options', description: 'optional cancellation.' }],
@@ -5281,6 +5287,12 @@ export const SERVICE_API: readonly ServiceApiEntry[] = [
         description: 'Observe one exact live or prepared Session without a persistence listing preflight.',
         parameters: [{ name: 'sessionId', description: 'logical Session identity.' }, { name: 'options', description: 'cancellation and projection selection for this read.' }],
         returns: 'a caller-owned observation lease.',
+      },
+      {
+        signature: 'observeTail( sessionId: SessionId, options: SessionTailOptions, ): Promise<SessionTailObservation>',
+        description: 'Read a bounded cold tail without preparing a complete observation, computing projections, or scanning older history.',
+        parameters: [{ name: 'sessionId', description: 'logical Session identity.' }, { name: 'options', description: 'cancellation and the turns/messages the tail must cover.' }],
+        returns: 'the validated tail cut with interrupted-turn closers.',
       },
       {
         signature: 'abstract searchSessions( request: SessionSearchRequest, exec?: SessionSearchExecContext, ): Promise<SessionSearchPage<SessionSearchHit>>',
@@ -13741,7 +13753,7 @@ export const TYPE_API: readonly TypeApiEntry[] = [
   },
   {
     name: 'SessionFollowFrame',
-    declaration: 'export type SessionFollowFrame = {\n    readonly type: \'snapshot\';\n    readonly header: SessionWireHeader;\n    readonly cursor: number;\n    readonly records: readonly SessionHistoryRecord[];\n    readonly hasMore: boolean;\n    readonly projections: SessionProjectionBaseline;\n    readonly assistantStream?: SessionAssistantStreamBaseline;\n} | SessionEventEntry | {\n    readonly type: \'assistant-stream\';\n    readonly frame: SessionAssistantStreamFrame;\n};',
+    declaration: 'export type SessionFollowFrame = {\n    readonly type: \'snapshot\';\n    readonly header: SessionWireHeader;\n    readonly cursor: number;\n    readonly records: readonly SessionHistoryRecord[];\n    readonly hasMore: boolean;\n    readonly projections: SessionProjectionBaseline;\n    readonly projectionsPending?: boolean;\n    readonly assistantStream?: SessionAssistantStreamBaseline;\n} | SessionEventEntry | {\n    readonly type: \'assistant-stream\';\n    readonly frame: SessionAssistantStreamFrame;\n};',
   },
   {
     name: 'SessionFollowRequest',
@@ -13938,6 +13950,14 @@ export const TYPE_API: readonly TypeApiEntry[] = [
   {
     name: 'SessionPersistenceStatOptions',
     declaration: 'export interface SessionPersistenceStatOptions {\n    readonly signal?: AbortSignal;\n}',
+  },
+  {
+    name: 'SessionPersistenceTail',
+    declaration: 'export interface SessionPersistenceTail {\n    readonly header: SessionHeader;\n    readonly inheritedEventCount: SessionLogOffset;\n    readonly events: readonly SessionEvent[];\n    readonly cursor: SessionSeqCursor;\n    readonly hasMore: boolean;\n}',
+  },
+  {
+    name: 'SessionPersistenceTailOptions',
+    declaration: 'export interface SessionPersistenceTailOptions {\n    readonly signal?: AbortSignal;\n    readonly minTurns: number;\n    readonly minMessages?: number;\n}',
   },
   {
     name: 'SessionProjectionBaseline',
@@ -14270,6 +14290,14 @@ export const TYPE_API: readonly TypeApiEntry[] = [
   {
     name: 'SessionSurfaceSnapshot',
     declaration: 'export interface SessionSurfaceSnapshot {\n    session: SessionHeader;\n    inheritedEventCount: SessionLogOffset;\n    capturedThroughSeq: OptionalSessionSeq;\n    events: SurfaceEvent[];\n}',
+  },
+  {
+    name: 'SessionTailObservation',
+    declaration: 'export interface SessionTailObservation {\n    readonly header: SessionHeader;\n    readonly inheritedEventCount: SessionLogOffsetType;\n    readonly events: readonly SessionEvent[];\n    readonly cursor: SessionSeqCursor;\n    readonly hasMore: boolean;\n}',
+  },
+  {
+    name: 'SessionTailOptions',
+    declaration: 'export interface SessionTailOptions {\n    readonly signal?: AbortSignal;\n    readonly minTurns: number;\n    readonly minMessages?: number;\n}',
   },
   {
     name: 'SessionTelemetryRecord',

@@ -47,6 +47,7 @@ export type SessionRemote = ClientRemote['session']
 interface SessionJournalPage extends SessionPage {
   readonly header?: SessionWireHeader
   readonly projections?: SessionProjectionBaseline
+  readonly projectionsPending?: boolean
   readonly assistantStream?: SessionAssistantStreamBaseline
 }
 
@@ -233,6 +234,7 @@ export class SessionEventStream extends RemoteJournalStream<
             records: frame.records,
             hasMore: frame.hasMore,
             projections: frame.projections,
+            ...(frame.projectionsPending === undefined ? {} : { projectionsPending: frame.projectionsPending }),
             assistantStream: frame.assistantStream,
           },
         }

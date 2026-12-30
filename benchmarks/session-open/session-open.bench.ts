@@ -33,11 +33,14 @@ import {
   type SyntheticV0SessionWrite,
 } from './synthetic-released-v0-session.ts'
 import { writeSyntheticRetrySession, type SyntheticRetrySessionWrite } from './synthetic-retry-session.ts'
+import { writeSyntheticToolHistory, type SyntheticToolSessionWrite } from './synthetic-tool-history.ts'
 
 /** 200 turns × (500 text + 125 reasoning deltas): 127,400 released-v0 events. */
 const SHAPE = { turns: 200, textDeltas: 500 } as const
 /** 20 turns × 500 failed attempts: 10,000 each of `llm/retry` and `llm/retry-started`. */
 const RETRY_SHAPE = { turns: 20, retriesPerTurn: 500 } as const
+/** 160 turns × 25 Tool calls: 4,000 tool/call events and 8,960 total events. */
+const TOOL_SHAPE = { turns: 160, toolCallsPerTurn: 25 } as const
 /** Fresh processes per normal-heap scenario; the median enforces each timing budget. */
 const ATTEMPTS = 5
 /** A stuck child is reaped well before the outer test and hook deadlines. */
@@ -78,6 +81,11 @@ const REOPEN_AGENT_RESUME_BUDGET_MS = ciTimeBudget(EXPECTED_MS.reopenAgentResume
 /** Standard two-CPU CI retry-heavy first-history median is 185.9 ms; 200 ms is the rounded expectation. */
 const EXPECTED_RETRY_FIRST_HISTORY_CI_MS = 200
 const RETRY_REOPEN_FIRST_HISTORY_BUDGET_MS = Math.ceil(EXPECTED_RETRY_FIRST_HISTORY_CI_MS * PERFORMANCE_BUDGET_HEADROOM)
+/** Reference-machine expectations for the Tool-heavy opening endpoints. */
+const EXPECTED_TOOL_FIRST_HISTORY_MS = 60
+const EXPECTED_TOOL_PROJECTION_MS = 80
+const TOOL_FIRST_HISTORY_BUDGET_MS = ciTimeBudget(EXPECTED_TOOL_FIRST_HISTORY_MS)
+const TOOL_PROJECTION_BUDGET_MS = ciTimeBudget(EXPECTED_TOOL_PROJECTION_MS)
 /** Historical-reference retained heap before variance headroom. */
 const EXPECTED_AGENT_RETAINED_HEAP_MB = 26.1
 const AGENT_RETAINED_HEAP_BUDGET_MB = Math.ceil(
@@ -407,10 +415,33 @@ describe('Session opening benchmark prerequisites', () => {
       const reopened = await (await mount()).sessionPersistence.open(brandString<SessionId>(SYNTHETIC_SESSION_ID), 'read')
       expect((await reopened.read()).events).toEqual(initial.events)
       await reopened.close()
-      expect(await readFile(facts.path)).toEqual(original)
+    expect(await readFile(facts.path)).toEqual(original)
     } finally {
       try {
         for (const ctx of contexts.reverse()) await ctx.fiber.dispose()
+      } finally {
+        await rm(root, { recursive: true, force: true })
+      }
+    }
+  })
+
+  it('reopens the generated tool-heavy workload as current history', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'dsh-session-tool-bench-fixture-'))
+    const ctx = new Context()
+    try {
+      const facts = await writeSyntheticToolHistory(root, { turns: 2, toolCallsPerTurn: 3 })
+      expect({ events: facts.events, toolCalls: facts.toolCalls, frames: facts.frames }).toEqual({ events: 24, toolCalls: 6, frames: 3 })
+      await ctx.use(MemorySessionDataService)
+      await ctx.use(JsonlSessionPersistence, { root, compression: 'zstd' })
+      const read = await ctx.sessionPersistence.open(brandString<SessionId>(SYNTHETIC_SESSION_ID), 'read')
+      const { events } = await read.read()
+      await read.close()
+      expect(events).toHaveLength(facts.events)
+      expect(events.filter(event => event.type === 'tool/call')).toHaveLength(facts.toolCalls)
+      expect(events.filter(event => event.type === 'tool/result')).toHaveLength(facts.toolCalls)
+    } finally {
+      try {
+        await ctx.fiber.dispose()
       } finally {
         await rm(root, { recursive: true, force: true })
       }
@@ -577,5 +608,79 @@ describe('opening a retry-heavy Session in a new process', () => {
     }, { totalMs: { ms: result.totalMs.median, cpuMs: result.cpuUserMs.median + result.cpuSystemMs.median } },
     { totalMs: RETRY_REOPEN_FIRST_HISTORY_BUDGET_MS })
     expect(result.totalMs.median).toBeLessThanOrEqual(RETRY_REOPEN_FIRST_HISTORY_BUDGET_MS)
+  })
+})
+
+describe('opening a tool-call-heavy Session in a new process', () => {
+  let scratch = ''
+  let facts: SyntheticToolSessionWrite | undefined
+
+  beforeAll(async () => {
+    scratch = await mkdtemp(join(tmpdir(), 'dsh-session-tool-bench-'))
+    facts = await writeSyntheticToolHistory(join(scratch, 'source'), TOOL_SHAPE)
+  })
+  afterAll(async () => { await rm(scratch, { recursive: true, force: true }) })
+
+  async function sourceRoot(label: string): Promise<string> {
+    if (facts === undefined) throw new Error('tool-heavy Session source is not prepared')
+    const root = join(scratch, label)
+    await mkdir(join(root, SYNTHETIC_SESSION_DIRECTORY), { recursive: true })
+    await copyFile(facts.path, join(root, SYNTHETIC_SESSION_DIRECTORY, SYNTHETIC_CURRENT_FILENAME))
+    return root
+  }
+
+  it(`delivers the recent Tool-heavy first history within ${String(TOOL_FIRST_HISTORY_BUDGET_MS)} ms`, async () => {
+    if (facts === undefined) throw new Error('tool-heavy Session source is not prepared')
+    const reports: SessionOpenWorkerReport[] = []
+    for (let attempt = 0; attempt < ATTEMPTS; attempt += 1) {
+      const root = await sourceRoot(`first-history-${String(attempt)}`)
+      reports.push(requireReport(await runWorker(root, 'first-history'), 'first-history'))
+    }
+    const result = summarize(reports)
+    const { events, toolCalls, frames, logicalBytes, compressedBytes } = facts
+    console.log(JSON.stringify({
+      benchmark: 'session-open/tool-call-heavy/first-history',
+      sourceGeneration: SYNTHETIC_CURRENT_GENERATION,
+      events, toolCalls, frames, logicalBytes, compressedBytes,
+      result,
+      budgetMs: TOOL_FIRST_HISTORY_BUDGET_MS,
+    }))
+    recordTimings({
+      id: 'session-open/tool-call-heavy/first-history',
+      measures: `Host delivery of the first history snapshot. One ${events.toLocaleString('en-US')}-event current-generation Session with ${toolCalls.toLocaleString('en-US')} Tool calls.`,
+      affects: 'Opening a Session with a long Tool-call history for the first time.',
+    }, { totalMs: { ms: result.totalMs.median, cpuMs: result.cpuUserMs.median + result.cpuSystemMs.median } },
+    { totalMs: TOOL_FIRST_HISTORY_BUDGET_MS })
+    expect(result.totalMs.median).toBeLessThanOrEqual(TOOL_FIRST_HISTORY_BUDGET_MS)
+  })
+
+  it(`folds all installed projections for the Tool-heavy Session within ${String(TOOL_PROJECTION_BUDGET_MS)} ms`, async () => {
+    if (facts === undefined) throw new Error('tool-heavy Session source is not prepared')
+    const reports: SessionOpenWorkerReport[] = []
+    for (let attempt = 0; attempt < ATTEMPTS; attempt += 1) {
+      const root = await sourceRoot(`projection-${String(attempt)}`)
+      reports.push(requireReport(await runWorker(root, 'phase-steady'), 'phase-steady'))
+    }
+    const projectionSamples = reports.map((report) => {
+      if (report.phases === undefined) throw new Error('phase-steady did not report projection timing')
+      return rounded(report.phases.projectionMs)
+    })
+    const sorted = [...projectionSamples].sort((left, right) => left - right)
+    const projectionMedian = sorted[Math.floor(sorted.length / 2)] as number
+    const { events, toolCalls, frames, logicalBytes, compressedBytes } = facts
+    console.log(JSON.stringify({
+      benchmark: 'session-open/tool-call-heavy/full-projection',
+      sourceGeneration: SYNTHETIC_CURRENT_GENERATION,
+      events, toolCalls, frames, logicalBytes, compressedBytes,
+      projectionMs: { min: Math.min(...projectionSamples), median: projectionMedian, max: Math.max(...projectionSamples), samples: projectionSamples },
+      budgetMs: TOOL_PROJECTION_BUDGET_MS,
+    }))
+    recordTimings({
+      id: 'session-open/tool-call-heavy/full-projection',
+      measures: `Projection fold over one complete ${events.toLocaleString('en-US')}-event Session with ${toolCalls.toLocaleString('en-US')} Tool calls.`,
+      affects: 'Reading complete projections or older history for a Tool-heavy Session.',
+    }, { projectionMs: { ms: projectionMedian, ioShare: PHASE_IO_SHARE.memory } },
+    { projectionMs: TOOL_PROJECTION_BUDGET_MS })
+    expect(projectionMedian).toBeLessThanOrEqual(TOOL_PROJECTION_BUDGET_MS)
   })
 })

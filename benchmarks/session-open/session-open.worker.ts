@@ -30,6 +30,11 @@ import TokenMeter from '@deepseek-ai/dsh-token-meter'
 // These Host-only adapters have no public Node export and are compiled into the benchmark worker.
 import { HistoryController } from '../../packages/api/session-controller/src/history/controller.ts'
 import { WebController } from '../../packages/api/session-controller/src/web/controller.ts'
+// The compaction-basic projection definitions have no built package-root export; compile them like the Host adapters above.
+import {
+  toolCallIndexProjectionDefinition,
+  turnStartIndexProjectionDefinition,
+} from '../../packages/compaction/compaction-basic/src/unload.ts'
 import { assertBuiltBenchmarkRuntime } from '../support/built-worker.ts'
 import { SYNTHETIC_SESSION_ID } from './session-open.constants.ts'
 
@@ -137,6 +142,8 @@ async function installProjectionSet(ctx: Context): Promise<void> {
   await ctx.use(SessionStatsPlugin)
   await ctx.use(SessionTurnOutlinePlugin)
   await ctx.use(TokenMeter)
+  await ctx.sessionProjections.register(toolCallIndexProjectionDefinition)
+  await ctx.sessionProjections.register(turnStartIndexProjectionDefinition)
 }
 
 /** Owns one initialized Host and the live endpoint retained through its final GC sample. */

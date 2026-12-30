@@ -24,7 +24,7 @@ export function pageThrough(page: SessionPage, throughSeq: number): SessionEvent
  * @returns the opening frame.
  */
 export function followSnapshot(
-  page: SessionPage & { readonly projections?: SessionProjectionBaseline },
+  page: SessionPage & { readonly projections?: SessionProjectionBaseline | null },
   request: SessionFollowRequest,
   cursor = page.records.length === 0 ? -1 : historyRecordLastSeq(page.records.at(-1)!),
   assistantStream: SessionAssistantStreamBaseline = { revision: 0 },
@@ -42,7 +42,9 @@ export function followSnapshot(
     cursor,
     records: pageThrough(page, cursor).records,
     hasMore: page.hasMore,
-    projections: page.projections ?? { asOfSeq: cursor, values: {} },
+    ...(page.projections === null
+      ? { projections: { asOfSeq: cursor, values: {} }, projectionsPending: true }
+      : { projections: page.projections ?? { asOfSeq: cursor, values: {} } }),
     ...(request.assistantStream === true ? { assistantStream } : {}),
   }
 }
