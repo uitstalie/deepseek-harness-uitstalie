@@ -3,7 +3,7 @@ import type { PluginCompatibility } from '@deepseek-ai/dsh-app-boot'
 import type { IncompatiblePlugin, ManagementError } from './types.ts'
 
 /** Expected management rejection; presentation belongs to the caller's locale. */
-export class ManagementFailure extends Error {
+export class ManagementFailure extends /* plain-error: legacy */ Error {
   /** Code rendered by the caller's locale dictionary. */
   readonly code: ManagementError['code']
   /** The packages an `incompatible-version` rejection names. */

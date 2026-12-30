@@ -1,30 +1,20 @@
 # Generated from packages/bundle/web-app/presets/ptc.patch.yml by `pnpm run gen-sdk-preset-patches`; edit that file.
-# Agent preset ptc: one `@deepseek-ai/dsh-agent-preset` declaration inserted
-# after the web patch. Edits saved from the Web editor override this row's
-# `config.plugins` by id from the profile patch.
-
-# No tool-face row on purpose: this preset keeps the full host face (every tool the
-# deployment mounts) plus the always-visible baseline. The e2e expectations for this
-# preset therefore include the host tools, not only the rows listed below.
 - insert:
     - id: preset-ptc
       name: '@deepseek-ai/dsh-agent-preset'
       config:
         id: ptc
         copy:
-          name: presetPtcName
-          description: presetPtcDescription
-        order: 3
+          name: presetAgentName
+          description: presetAgentDescription
+        order: 1
         plugins:
           - id: persona
             name: '@deepseek-ai/dsh-persona'
             config:
-              prefix: |-
-                You are {{name}}, running inside DeepSeek Harness on {{model}}, serving as the {{seat}}.
+              prefix: You are {{name}}, running inside DeepSeek Harness on {{model}}, serving as the {{seat}}.
           - id: progress-updates
             name: '@deepseek-ai/dsh-progress-updates'
-          # BEGIN uitstalie-deepseek-flash, 2026/10/28, DH-5, 原生 agent-instructions 由宿主层挂载（分支层的 plus 只装饰它），preset 不重复挂载，避免双基线
-          # END uitstalie-deepseek-flash
           - id: time-context
             name: '@deepseek-ai/dsh-time-context'
           - id: tool-bash
@@ -41,6 +31,10 @@
               sampleOverCapGlobResults: false
           - id: tool-jobs
             name: '@deepseek-ai/dsh-tool-jobs'
+          - id: tool-cua
+            name: '@deepseek-ai/dsh-tool-cua'
+            config:
+              exposedTool: cua
           - id: tool-schedule
             name: '@deepseek-ai/dsh-tool-schedule'
           - id: skill-filesystem
@@ -123,6 +117,8 @@
               searchTimeoutMs: 60000
           - id: tool-registry-ptc
             name: '@deepseek-ai/dsh-tool-registry-ptc'
+          - id: tool-cordis
+            name: '@deepseek-ai/dsh-tool-cordis'
           - id: present
             name: '@deepseek-ai/dsh-tool-present'
           - id: tool-document
@@ -132,4 +128,4 @@
             disabled: !!js "!ctx.get('profileContext')"
           - id: tool-plugin-market
             name: '@deepseek-ai/dsh-plugin-market/tools'
-            disabled: true
+            disabled: !!js "!ctx.get('profileContext')"

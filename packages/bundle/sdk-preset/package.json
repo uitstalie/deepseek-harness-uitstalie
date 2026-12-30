@@ -1,7 +1,7 @@
 {
   "name": "@deepseek-ai/dsh-sdk-preset",
   "description": "The dsh SDK preset profile bundle: the Web agent presets over the SDK application",
-  "version": "0.4.0-alpha.2",
+  "version": "0.4.1-alpha.1",
   "publishConfig": {
     "access": "public"
   },
@@ -31,9 +31,9 @@
     "lib/index.js",
     "lib/startup.js",
     "cordis.patch.yml",
-    "presets/standard.patch.yml",
-    "presets/chat.patch.yml",
     "presets/ptc.patch.yml",
+    "presets/chat.patch.yml",
+    "presets/standard.patch.yml",
     "presets/minimal.patch.yml",
     "presets/cordis.patch.yml",
     "presets/reviewer.patch.yml",
@@ -51,9 +51,9 @@
     "bundle": {
       "patch": [
         "./cordis.patch.yml",
-        "./presets/standard.patch.yml",
-        "./presets/chat.patch.yml",
         "./presets/ptc.patch.yml",
+        "./presets/chat.patch.yml",
+        "./presets/standard.patch.yml",
         "./presets/minimal.patch.yml",
         "./presets/cordis.patch.yml",
         "./presets/reviewer.patch.yml",
@@ -97,6 +97,7 @@
     "@deepseek-ai/dsh-tool-pwsh-persistent": "workspace:*",
     "@deepseek-ai/dsh-tool-registry-native": "workspace:*",
     "@deepseek-ai/dsh-tool-registry-ptc": "workspace:*",
+    "@deepseek-ai/dsh-tool-cua": "workspace:*",
     "@deepseek-ai/dsh-tool-schedule": "workspace:*",
     "@deepseek-ai/dsh-tool-skill": "workspace:*",
     "@deepseek-ai/dsh-tool-subagent": "workspace:*",

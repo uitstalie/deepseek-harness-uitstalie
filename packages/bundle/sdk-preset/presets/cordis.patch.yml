@@ -1,24 +1,15 @@
 # Generated from packages/bundle/web-app/presets/cordis.patch.yml by `pnpm run gen-sdk-preset-patches`; edit that file.
-# Agent preset cordis: one `@deepseek-ai/dsh-agent-preset` declaration inserted
-# after the web patch. Edits saved from the Web editor override this row's
-# `config.plugins` by id from the profile patch.
-
-# No tool-face row on purpose: this preset keeps the full host face (every tool the
-# deployment mounts) plus the always-visible baseline. The e2e expectations for this
-# preset therefore include the host tools, not only the rows listed below.
 - insert:
     - id: preset-cordis
       name: '@deepseek-ai/dsh-agent-preset'
       config:
         id: cordis
-        # Full super tier: governance, dispatch, and the complete tool face.
         role: super
         order: 5
         copy:
           name: presetCordisName
           description: presetCordisDescription
         plugins:
-          # The dsh-doc skill owns plugin implementation and authorization guidance.
           - id: persona
             name: '@deepseek-ai/dsh-persona'
             config:
@@ -30,8 +21,6 @@
                 In this workflow you occupy the {{seat}} seat. The seat decides what the work is; your persona decides how you do it. If the seat's duties and your persona disagree, the duties win; if either disagrees with the hard boundary or the user's explicit instruction, that wins over both. You help the user customize DeepSeek Harness itself.
           - id: progress-updates
             name: '@deepseek-ai/dsh-progress-updates'
-          # BEGIN uitstalie-deepseek-flash, 2026/10/28, DH-5, 原生 agent-instructions 由宿主层挂载（分支层的 plus 只装饰它），preset 不重复挂载，避免双基线
-          # END uitstalie-deepseek-flash
           - id: time-context
             name: '@deepseek-ai/dsh-time-context'
           - id: tool-bash
@@ -48,6 +37,10 @@
               sampleOverCapGlobResults: false
           - id: tool-jobs
             name: '@deepseek-ai/dsh-tool-jobs'
+          - id: tool-cua
+            name: '@deepseek-ai/dsh-tool-cua'
+            config:
+              exposedTool: cua_run_code
           - id: tool-schedule
             name: '@deepseek-ai/dsh-tool-schedule'
           - id: command-goal
@@ -105,10 +98,6 @@
               toolName: subagent
               modelSelection: true
               modelDiscovery: true
-              # No expert preset is model-selectable. Omission keeps the
-              # agent_preset parameter out of the schema; feature.subagentPresetDefault
-              # selects the default subagent-slim face for spawn, and a deployment
-              # that wants experts lists them in allowedAgentPresets.
           - id: tool-subagent-fork
             name: '@deepseek-ai/dsh-tool-subagent'
             config:
@@ -116,9 +105,6 @@
               toolName: subagent_fork
           - id: tool-ask-user
             name: '@deepseek-ai/dsh-tool-ask-user'
-          # The intent contract is a preset decision: the read-only intent_check
-          # tool, the learned intent_heuristic store, and a static pre-ask
-          # prompt section. It changes no other tool.
           - id: intent-contract
             name: '@deepseek-ai/dsh-agent-loop/intent-contract'
             config:
@@ -142,7 +128,9 @@
           - id: tool-skill
             name: '@deepseek-ai/dsh-tool-skill'
             config:
-              excludedSkills: [official-plugins, personalized-pages]
+              excludedSkills:
+                - official-plugins
+                - personalized-pages
           - id: present
             name: '@deepseek-ai/dsh-tool-present'
           - id: tool-plugin-manager
@@ -151,14 +139,6 @@
           - id: tool-plugin-market
             name: '@deepseek-ai/dsh-plugin-market/tools'
             disabled: !!js "!ctx.get('profileContext')"
-          # Defer the low-frequency governance, measurement, and decision rows
-          # so the first request does not load their schemas. Only the
-          # model-facing projection changes: every listed tool stays
-          # registered, visible, and callable. The high-frequency file, shell,
-          # web, skill, todo, present, dispatch, and human-question rows stay
-          # immediate. The full creator face keeps the composite workspace
-          # tools; derived tiers select their own workspace tools in their
-          # tool-face allow list.
           - id: tool-defer
             name: '@deepseek-ai/dsh-agent-preset/tool-defer'
             config:

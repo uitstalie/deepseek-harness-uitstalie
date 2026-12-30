@@ -62,7 +62,7 @@ export function resolveExternalCleanupDestination(
 ): string | undefined {
   const value = isRecord(rowConfig) ? rowConfig[entry.field] : undefined
   if (value !== undefined && typeof value !== 'string') {
-    throw new Error(`plugin-manager: external cleanup field ${entry.rowId}.${entry.field} must be a string`)
+    throw /* plain-error: legacy */ new Error(`plugin-manager: external cleanup field ${entry.rowId}.${entry.field} must be a string`)
   }
   const destination = value === undefined || value === ''
     ? options.joinUserHome(...entry.defaultDirectory.split('/'))
@@ -116,7 +116,7 @@ export async function removeExternalCleanup(
 ): Promise<readonly string[]> {
   const normalized = resolve(destination)
   if (unsafeExternalDestination(normalized, home, userHome)) {
-    throw new Error(`plugin-manager: refusing cleanup outside the verified external destination: ${destination}`)
+    throw /* plain-error: legacy */ new Error(`plugin-manager: refusing cleanup outside the verified external destination: ${destination}`)
   }
   const scan = scanExternalCleanup(entry, normalized, home)
   const removed: string[] = []

@@ -12,10 +12,10 @@ import { createLiveSession, provideWorkingDirectoryFixture } from '@deepseek-ai/
 async function setup() {
   const ctx = new Context()
   onTestFinished(async () => { await ctx.fiber.dispose() })
-  await ctx.plugin(Sessions)
-  await ctx.plugin(PersistedSessionDataService)
-  await ctx.plugin(SessionProjections)
-  await ctx.plugin(SandboxPolicy, { mode: 'workspace-write' })
+  await ctx.use(Sessions)
+  await ctx.use(PersistedSessionDataService)
+  await ctx.use(SessionProjections)
+  await ctx.use(SandboxPolicy, { mode: 'workspace-write' })
   // The policy resolves the Session's workspace root through this seam; the fixture records no cwd.
   provideWorkingDirectoryFixture(ctx)
   const session = await createLiveSession(ctx, { id: brandString<SessionId>('policy-processes') })

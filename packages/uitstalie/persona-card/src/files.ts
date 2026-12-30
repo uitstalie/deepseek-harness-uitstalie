@@ -328,7 +328,7 @@ export class PersonaCardFileStore {
         if (options.expectedDigest !== undefined) {
           throw new PersonaCardFileError('a replacement digest requires expectedVersion', 'PERSONA_CARD_STALE')
         }
-        outcome = await this.fs.writeText(target, text, { kind: 'createIfAbsent' })
+        outcome = await this.fs.writeText(target, text, { createMode: 0o644, expected: { kind: 'createIfAbsent' } })
         created = true
       } else {
         const info = await this.fs.stat(target)
@@ -349,7 +349,10 @@ export class PersonaCardFileStore {
         if (options.expectedDigest !== undefined && digestOf(currentText) !== options.expectedDigest) {
           throw new PersonaCardFileError(`persona card ${JSON.stringify(id)} content differs from the previewed digest; reload before saving`, 'PERSONA_CARD_STALE')
         }
-        outcome = await this.fs.writeText(target, text, { kind: 'replaceIfVersion', version: info.version })
+        outcome = await this.fs.writeText(target, text, {
+          createMode: 0o644,
+          expected: { kind: 'replaceIfVersion', version: info.version },
+        })
         created = false
       }
     } catch (error: unknown) {

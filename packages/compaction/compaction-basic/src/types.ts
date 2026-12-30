@@ -10,7 +10,7 @@ declare module '@deepseek-ai/dsh-llm/types' {
   }
 }
 
-declare module '@deepseek-ai/dsh-llm' {
+declare module '@deepseek-ai/dsh-llm/types' {
   interface MessageSourceMap {
     /**
      * Replacement this backend wrote for a whole turn that recorded no decision.

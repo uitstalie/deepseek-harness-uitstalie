@@ -10,6 +10,7 @@
           name: presetMinimalName
           description: presetMinimalDescription
         order: 4
+        availability: hidden
         plugins:
           - id: persona
             name: '@deepseek-ai/dsh-persona'

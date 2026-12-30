@@ -196,7 +196,7 @@ export type PersonalityProposalErrorCode =
   | 'PERSONALITY_PROPOSAL_BATCH_CONFLICT'
 
 /** Typed proposal failure. */
-export class PersonalityProposalError extends Error {
+export class PersonalityProposalError extends /* plain-error: legacy */ Error {
   /**
    * @param message - actionable failure detail.
    * @param code - stable failure kind.

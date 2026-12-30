@@ -46,6 +46,8 @@ The alpha edge refuses every event type outside its frozen inventory, including 
 
 The bounded historical normalizers convert `steering/message` to `user/message`, rename `compact/*` events to `compaction/*`, remove `turn/start.trigger`, convert retired `turn/end` reasons, add current message wrappers and deterministic ids for legacy messages, retry chains, and compaction groups, and remove the obsolete `request/header.header.messagePrefix` duplicate. Retired `request/header-delta`, `mode/set`, and the `request/header` fallback reason refuse migration. A retired `turn/end` error reason without a `code` also refuses migration as unsupported, carrying the raw source row; the converter never substitutes a current code value. No other event, reference, source, or payload fact may change.
 
+The v0 migration accepts an optional `permission/preset.origin` with three values. `default` means the Session default, `selection` an explicit choice and `inferred` a choice derived from the stored sandbox mode and approval policy. The v1 event omits this field. Migration preserves the selected preset and both enforcement events. An unknown origin or any other unexpected field fails validation. See the [0.1.1-rc.1](../../../docs/persistence-changes/releases/dsh-v0.1.1-rc.1.md) and [0.1.1-rc.2](../../../docs/persistence-changes/releases/dsh-v0.1.1-rc.2.md) format records.
+
 -----
 
 <a id="understand-the-implementation"></a>

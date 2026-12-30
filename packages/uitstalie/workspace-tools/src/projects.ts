@@ -153,7 +153,7 @@ async function writeProjectFile(
   const expected = guard.kind === 'create'
     ? { kind: 'createIfAbsent' as const }
     : { kind: 'replaceIfVersion' as const, version: FsVersion(guard.version) }
-  await ctx.fs.writeText(target, content, expected, signal, policy)
+  await ctx.fs.writeText(target, content, { createMode: 0o644, expected }, signal, policy)
 }
 
 /**
@@ -194,7 +194,7 @@ export async function ensureProjectsIgnored(
   const expected = info === undefined
     ? { kind: 'createIfAbsent' as const }
     : { kind: 'replaceIfVersion' as const, version: info.version }
-  await ctx.fs.writeText(target, next, expected, signal, policy)
+  await ctx.fs.writeText(target, next, { createMode: 0o644, expected }, signal, policy)
   return { changed: true, path: '.dsh/.gitignore' }
 }
 

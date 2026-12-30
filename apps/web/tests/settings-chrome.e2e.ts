@@ -157,10 +157,10 @@ describe('web e2e: settings modal and General preferences', () => {
     await openSettings(linkPage, 'zh')
     const dialog = linkPage.getByRole('dialog', { name: '设置', exact: true })
     const sections = await dialog.getByRole('navigation').getByRole('button').allTextContents()
-    // The entry holds the position between the Models section and Agent
-    // presets; the branch inserts its own pages around them.
+    // The entry holds the position between the Models section and Session
+    // modes; the branch inserts its own pages around them.
     expect(sections.indexOf('插件管理')).toBeGreaterThan(sections.indexOf('模型'))
-    expect(sections.indexOf('Agent 预设')).toBe(sections.indexOf('插件管理') + 1)
+    expect(sections.indexOf('会话模式')).toBe(sections.indexOf('插件管理') + 1)
     await dialog.getByRole('button', { name: '插件管理', exact: true }).click()
     await expect.poll(() => dialog.count(), { timeout: 5_000 }).toBe(0)
     const pluginsEntry = linkPage.getByRole('navigation', { name: '全局面板' }).getByRole('button', { name: '插件', exact: true })
@@ -345,7 +345,7 @@ describe('web e2e: settings modal and General preferences', () => {
     const confirmation = page.getByRole('dialog', { name: '确认启用完全权限？' })
     const enable = confirmation.getByRole('button', { name: '启用完全权限' })
     expect(await enable.isDisabled()).toBe(true)
-    await confirmation.getByRole('checkbox').click()
+    await confirmation.getByRole('checkbox', { name: '我已了解风险，并愿意继续' }).click()
     await enable.click()
     await dialog.getByRole('button', { name: '完全权限' }).waitFor({ timeout: 10_000 })
     const confirmedDocument = await readFile(join(scaffold.harnessHome, 'profiles', 'scaffold', 'cordis.patch.yml'), 'utf8')
@@ -929,7 +929,7 @@ describe('web e2e: settings modal and General preferences', () => {
       await dialog.waitFor({ timeout: 10_000 })
       await dialog.getByRole('button', { name: 'English' }).waitFor({ timeout: 10_000 })
       // A locale-owned nav label proves the dictionaries resolved to en.
-      await dialog.getByRole('button', { name: 'Agent presets' }).waitFor({ timeout: 10_000 })
+      await dialog.getByRole('button', { name: 'Session modes' }).waitFor({ timeout: 10_000 })
       // The markup already ships `en`, so this alone cannot prove the sync ran
       // — the zh scenario above is the discriminating half. Asserted here too
       // so a future change that resolves en but writes the wrong tag is caught.

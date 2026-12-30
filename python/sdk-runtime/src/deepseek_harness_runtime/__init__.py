@@ -6,7 +6,7 @@ Two runtime carriers coexist under ``runtime/``, both injected by the repo's
 - **exe (production)**: single-file Node executables named
   ``deepseek-harness-sdk-runtime-<platform>-<arch>`` for Linux/macOS and an
   ``.exe`` counterpart for Windows. Each has a sibling ripgrep executable;
-  macOS also uses a sibling ``-spawn-helper``. The target machine needs no
+  Linux includes ``-landlock-run`` and macOS includes ``-spawn-helper``. The target machine needs no
   Node installation.
 - **node (dev-only)**: the full deploy closure under ``runtime/node/``
   (``package.json`` + ``node_modules/``), executed as ``node
@@ -68,7 +68,7 @@ def bundled_runtime_path() -> Path:
     Raises UnsupportedPlatformError when the packaged platform manifest does not
     name this host, and FileNotFoundError when the executable has not been
     placed into this package, the ripgrep sidecar or download manifest is
-    missing, or the required macOS spawn helper is missing. Invalid download
+    missing, or the platform helper is missing. Invalid download
     metadata raises ValueError. Missing executable messages name the acquisition
     routes (acquisition strategy is deliberately separate from this lookup
     interface, so an on-demand download can replace it without touching
@@ -92,6 +92,13 @@ def bundled_runtime_path() -> Path:
             f"deepseek-harness-runtime-bin is missing the ripgrep sidecar at {ripgrep}. "
             + _EXE_ACQUISITION_HINT
         )
+    if entry.system == "linux":
+        launcher = Path(f"{path}-landlock-run")
+        if not launcher.is_file() or not os.access(launcher, os.X_OK):
+            raise FileNotFoundError(
+                f"deepseek-harness-runtime-bin needs an executable Landlock launcher at {launcher}. "
+                + _EXE_ACQUISITION_HINT
+            )
     if entry.system == "darwin":
         helper = Path(f"{path}-spawn-helper")
         if not helper.is_file():

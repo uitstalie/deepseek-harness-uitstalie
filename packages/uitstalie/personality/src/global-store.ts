@@ -629,7 +629,7 @@ async function copyLegacyPersonality(
   signal?: AbortSignal,
 ): Promise<LegacyMigration> {
   const text = await ctx.fs.readText(source, signal)
-  await ctx.fs.writeText(destination, text, { kind: 'createIfAbsent' }, signal)
+  await ctx.fs.writeText(destination, text, { createMode: 0o644, expected: { kind: 'createIfAbsent' } }, signal)
   const copied = await ctx.fs.readText(destination, signal)
   if (copied !== text) {
     throw new PersonalityStoreError(`legacy copy ${legacyPath} does not match ${sourcePath}`, 'PERSONALITY_LEGACY_CONFLICT')

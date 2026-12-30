@@ -23,7 +23,7 @@ import SessionProjectionRegistry from '@deepseek-ai/dsh-session-projection'
 import { createTestAgent, createLiveSession } from '@deepseek-ai/dsh-agent-loop-testkit'
 import { MockAdapter, maxTokensResponse, textResponse, toolCallResponse } from './mock-adapter.ts'
 
-declare module '@deepseek-ai/dsh-llm' {
+declare module '@deepseek-ai/dsh-llm/types' {
   interface MessageSourceMap {
     'loop-test': { kind: 'loop-test' } & ContextFormed
     'max-tokens-test': { kind: 'max-tokens-test' } & ContextFormed
@@ -41,16 +41,16 @@ function driverDone(agent: Agent): Promise<void> {
 
 async function harness(adapter: MockAdapter, persona = '') {
   const ctx = new Context()
-  await ctx.plugin(LlmRuntime)
-  await ctx.plugin(SessionStore)
-  await ctx.plugin(PersistedSessionDataService)
-  await ctx.plugin(SessionProjectionRegistry)
-  await ctx.plugin(FeatureService)
-  await ctx.plugin(SystemPrompt, { personaPrefix: persona })
-  await ctx.plugin(ToolRuntime)
-  await ctx.plugin(NativeToolRegistry)
-  await ctx.plugin(AgentRegistry)
-  await ctx.plugin(AgentLoop, {})
+  await ctx.use(LlmRuntime)
+  await ctx.use(SessionStore)
+  await ctx.use(PersistedSessionDataService)
+  await ctx.use(SessionProjectionRegistry)
+  await ctx.use(FeatureService)
+  await ctx.use(SystemPrompt, { personaPrefix: persona })
+  await ctx.use(ToolRuntime)
+  await ctx.use(NativeToolRegistry)
+  await ctx.use(AgentRegistry)
+  await ctx.use(AgentLoop, {})
   ctx.llm.registerAdapter(['mock'], adapter)
   return ctx
 }
@@ -1903,7 +1903,7 @@ describe('agent loop', () => {
     const ctx = await harness(adapter)
 
     let agent!: Agent
-    const fiber = await ctx.plugin(Object.assign(async (inner: Context) => {
+    const fiber = await ctx.use(Object.assign(async (inner: Context) => {
       agent = await createTestAgent(inner, brandString<SessionId>('scoped'), { provider: 'mock', model: 'mock' })
     }, { inject: ['agents'] }))
 

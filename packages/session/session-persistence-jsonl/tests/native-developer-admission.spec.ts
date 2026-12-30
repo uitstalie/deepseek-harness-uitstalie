@@ -45,7 +45,7 @@ describe.each(modes)('native developer admission ($compression, $access)', ({ co
     const path = generationLogPath(root, undefined, id, SESSION_FORMAT_VERSION, compression)
     // Mount before storing: the startup event-type check runs at mount, and this
     // fixture needs its deliberately damaged row to reach the read path.
-    await ctx.plugin(JsonlSessionPersistence, { root, compression })
+    await ctx.use(JsonlSessionPersistence, { root, compression })
     await mkdir(dirname(path), { recursive: true })
     await writeFile(path, bytes)
     return { ctx, path, bytes, events }

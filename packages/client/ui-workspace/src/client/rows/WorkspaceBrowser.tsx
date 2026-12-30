@@ -1612,7 +1612,11 @@ export function WorkspaceBrowser({
 
       {/* Always-mounted seat keeps the region's flex slot while the list
           itself is wide-only. */}
-      <div ref={wide ? bindScrollerRef : undefined} className={css.listArea} data-sidebar-list-area="">
+      <div
+        ref={wide ? bindScrollerRef : undefined}
+        className={clsx(css.listArea, collapsed && css.collapsing)}
+        data-sidebar-list-area=""
+      >
         {listContent}
       </div>
 

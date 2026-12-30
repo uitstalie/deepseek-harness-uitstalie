@@ -9,8 +9,8 @@
   en: bc0833033eca897d
   zh: 856d14e1884d4efe
 /tool-schema-catalog/tool-package-map:
-  en: 7396c64d5d6bed33
-  zh: 1312913b5736239d
+  en: 2ad32e1b9b1cfff1
+  zh: e7512fbc980170cb
 /tool-schema-catalog/deepseek-ai-dsh-im:
   en: 707c35f0d3451baa
   zh: 707c35f0d3451baa
@@ -111,8 +111,14 @@
   en: 408ff0a5189bd7ec
   zh: 408ff0a5189bd7ec
 /tool-schema-catalog/deepseek-ai-dsh-tool-bash/bash:
-  en: e06cdcaf38406fcb
-  zh: 6ac22cee4c982da3
+  en: f9dd9371e0139780
+  zh: e38b3787bed57a0e
+/tool-schema-catalog/deepseek-ai-dsh-tool-cua:
+  en: add2191427a35984
+  zh: add2191427a35984
+/tool-schema-catalog/deepseek-ai-dsh-tool-cua/cua-run-code:
+  en: 29999eab870a4000
+  zh: e15125313eb7d65f
 /tool-schema-catalog/deepseek-ai-dsh-tool-document:
   en: aa478f8af83beda6
   zh: aa478f8af83beda6
@@ -141,8 +147,8 @@
   en: 76c7c62f9029b6f5
   zh: 76c7c62f9029b6f5
 /tool-schema-catalog/deepseek-ai-dsh-tool-cordis/cordis-inspect:
-  en: b00bf7275e14730e
-  zh: 95c74a77f5a36d31
+  en: d1f90717cd2fff36
+  zh: dd607aa2d719db4d
 /tool-schema-catalog/deepseek-ai-dsh-tool-bash-persistent:
   en: bdd9e88c49029e05
   zh: bdd9e88c49029e05
@@ -189,8 +195,8 @@
   en: f6f7a1140066ce04
   zh: 8d79a18baa844e9c
 /tool-schema-catalog/deepseek-ai-dsh-tool-fs/write:
-  en: 7f2a1de1e6796543
-  zh: 3dc6674dc885675f
+  en: 1e3a8c7112f3b206
+  zh: e45714c1d5cf67f0
 /tool-schema-catalog/deepseek-ai-dsh-tool-fs-search:
   en: 703fea005ce84c50
   zh: 703fea005ce84c50

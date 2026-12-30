@@ -190,7 +190,10 @@ async function writeTerms(
   const absolute = resolveStoreTarget(root, normalizeStorePath('projects/terms.md'), isPathInside)
   const target = await ctx.fs.resolve(absolute, signal === undefined ? {} : { signal })
   const policy = resolveSessionStorePolicy(ctx, session)
-  await ctx.fs.writeText(target, content, { kind: 'replaceIfVersion', version: FsVersion(expectedVersion) }, signal, policy)
+  await ctx.fs.writeText(target, content, {
+    createMode: 0o644,
+    expected: { kind: 'replaceIfVersion', version: FsVersion(expectedVersion) },
+  }, signal, policy)
 }
 
 /**

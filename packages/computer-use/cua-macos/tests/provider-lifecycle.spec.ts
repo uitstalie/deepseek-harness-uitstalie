@@ -212,14 +212,14 @@ async function setup(
   const ctx = new Context()
   onTestFinished(() => ctx.fiber.dispose())
   await mountAgentLoopTestDependencies(ctx, ptc ? { workingDirectory: true, tools: { mode: 'ptc' } } : {})
-  await ctx.plugin(ComputerUseRegistry)
+  await ctx.use(ComputerUseRegistry)
   if (ptc) {
-    await ctx.plugin(SubprocessLocal)
-    await ctx.plugin(Sandbox)
-    await ctx.plugin(SandboxPolicy, { mode: 'danger-full-access' })
-    await ctx.plugin(NodeRuntime, ptc.config)
-  } else await ctx.plugin(Subprocess, [])
-  const provider = await ctx.plugin(NativeProvider, { ...config, ...overrides })
+    await ctx.use(SubprocessLocal)
+    await ctx.use(Sandbox)
+    await ctx.use(SandboxPolicy, { mode: 'danger-full-access' })
+    await ctx.use(NodeRuntime, ptc.config)
+  } else await ctx.use(Subprocess, [])
+  const provider = await ctx.use(NativeProvider, { ...config, ...overrides })
   await mountAgentLoopTestHarness(ctx)
   const handle = await ctx.agents.create({ sessionId: brandString<SessionId>('native-lifecycle'), meta: { cwd: process.cwd() }, ...model ? { agentOptions: model } : {} })
   let index = 0
@@ -263,10 +263,10 @@ const panelIcon = 'data:image/png;base64,cG5n'
 
 async function setupDelegatedPanel() {
   const { ctx, handle } = await setup({ provider: 'panel', model: 'fixture' }, undefined, { allowedApps: [panelApp] })
-  await ctx.plugin(FileSystem)
-  await ctx.plugin(WorkingDirectory)
-  await ctx.plugin(SubagentRuntime)
-  await ctx.plugin(SubagentSpawn, { providerName: 'spawn' })
+  await ctx.use(FileSystem)
+  await ctx.use(WorkingDirectory)
+  await ctx.use(SubagentRuntime)
+  await ctx.use(SubagentSpawn, { providerName: 'spawn' })
   let entered: PromiseWithResolvers<void> = Promise.withResolvers()
   ctx.llm.registerAdapter(['panel'], new WaitingModel(() => { entered.resolve() }))
   native.request.mockImplementation(async (method) => {
@@ -365,7 +365,7 @@ async function executeProgram(
 }
 
 async function selectApplication(f: Awaited<ReturnType<typeof setup>>) {
-  await f.ctx.plugin(UserQuestions)
+  await f.ctx.use(UserQuestions)
   f.ctx.on('user-questions/request', async () => ({ answers: [{ id: 'cua-app-access', selected: ['Allow for this session'] }] }))
   native.request.mockResolvedValueOnce({ appHandle: 'app-one', name: 'Fixture', running: true,
     authorization: { id: 'a'.repeat(64), name: 'Fixture', executablePath: '/fixture/app' } })
@@ -587,7 +587,7 @@ it('rejects a relative helper path before publishing computer-use operations', a
 
 it.each(['Allow for this session', 'Deny'])('obtains %s before a stopped application can launch', async (choice) => {
   const f = await setup()
-  await f.ctx.plugin(UserQuestions)
+  await f.ctx.use(UserQuestions)
   const asked: PromiseWithResolvers<void> = Promise.withResolvers()
   const answer = Promise.withResolvers<{ answers: Array<{ id: string; selected: string[] }> }>()
   onTestFinished(() => { answer.resolve({ answers: [{ id: 'cua-app-access', selected: ['Deny'] }] }) })
@@ -614,7 +614,7 @@ it.each(['Allow for this session', 'Deny'])('obtains %s before a stopped applica
 
 it('rejects a launch result that changes the approved handle', async () => {
   const f = await setup()
-  await f.ctx.plugin(UserQuestions)
+  await f.ctx.use(UserQuestions)
   f.ctx.on('user-questions/request', async () => ({ answers: [{ id: 'cua-app-access', selected: ['Allow for this session'] }] }))
   native.request.mockResolvedValueOnce({ appHandle: 'pending-app', name: 'Fixture', running: false, authorization: {
     id: 'a'.repeat(64), name: 'Fixture', executablePath: '/fixture/app',
@@ -867,7 +867,9 @@ it('rejects malformed and unowned operations before acquiring a helper', async (
   const malformed = await f.execute('screenshot', { pid: 9, windowId: '7' })
   expect(malformed.isError).toBe(true)
   expect(malformed.error?.info).toEqual({ name: 'ToolArgsError', code: 'INVALID_ARGS' })
-  const unowned = await executeToolFixture(f.ctx, {
+  const definition = f.ctx.tools.get('cua', f.handle.agent)!
+  expect(f.ctx.tools.get('cua')).toBe(definition)
+  const unowned = await executeDefinitionFixture(f.ctx, definition, {
     signal: new AbortController().signal, callId: brandString<ToolCallId>('unowned'), name: 'cua', arguments: { method: 'listApps', params: {} },
   })
   expect(unowned.isError).toBe(true)
@@ -879,9 +881,14 @@ it('rejects malformed and unowned operations before acquiring a helper', async (
 it.each([false, true])('rejects an ended Agent with prior helper acquisition %s', async (acquired) => {
   const f = await setup()
   if (acquired) await f.execute()
+  const definition = f.ctx.tools.get('cua', f.handle.agent)!
   await f.handle.dispose()
   const requests = native.request.mock.calls.length
-  const result = await f.execute()
+  expect(f.ctx.tools.get('cua', f.handle.agent)).toBeUndefined()
+  const result = await executeDefinitionFixture(f.ctx, definition, {
+    agent: f.handle.agent, signal: new AbortController().signal, callId: brandString<ToolCallId>('retired'),
+    name: 'cua', arguments: { method: 'listApps', params: {} },
+  })
   expect(result.isError).toBe(true)
   expect(result.error?.info).toEqual({ name: 'ToolContextUnavailableError', code: 'TOOL_CONTEXT_UNAVAILABLE' })
   expect(JSON.stringify(result.content)).toContain('agent has been disposed')
@@ -933,7 +940,7 @@ it('preserves screenshot attachments and invalidates pixel coordinates when wind
   f.ctx.llm.registerAdapter(['image-fixture'], new ImageAdapter())
   const root = await mkdtemp(join(tmpdir(), 'dsh-cua-image-'))
   onTestFinished(async () => { await f.ctx.fiber.dispose(); await rm(root, { recursive: true, force: true }) })
-  await f.ctx.plugin(LocalAttachmentStore, { dshHome: root })
+  await f.ctx.use(LocalAttachmentStore, { dshHome: root })
   const data = imageData
   const metadata = imageMetadata
   native.request.mockResolvedValue({ ...metadata, mimeType: 'image/png', data })
@@ -988,7 +995,7 @@ it.each([100_000, 300])('maps final request-image pixels to native points under 
   f.ctx.llm.registerAdapter(['image-fixture'], new ResizingAdapter())
   const root = await mkdtemp(join(tmpdir(), 'dsh-cua-coordinate-image-'))
   onTestFinished(async () => { await f.ctx.fiber.dispose(); await rm(root, { recursive: true, force: true }) })
-  await f.ctx.plugin(LocalAttachmentStore, { dshHome: root })
+  await f.ctx.use(LocalAttachmentStore, { dshHome: root })
   const save = vi.spyOn(f.ctx.attachments, 'saveImages')
   const pixels = Buffer.alloc(40 * 20 * 3)
   let state = 0x2545f491
@@ -1036,7 +1043,7 @@ it('rejects a screenshot from another window before attachment admission', async
   f.ctx.llm.registerAdapter(['image-fixture'], new ImageAdapter())
   const root = await mkdtemp(join(tmpdir(), 'dsh-cua-wrong-window-'))
   onTestFinished(async () => { try { await f.ctx.fiber.dispose() } finally { await rm(root, { recursive: true, force: true }) } })
-  await f.ctx.plugin(LocalAttachmentStore, { dshHome: root })
+  await f.ctx.use(LocalAttachmentStore, { dshHome: root })
   const save = vi.spyOn(f.ctx.attachments, 'saveImages')
   native.request.mockResolvedValueOnce({ ...imageMetadata, windowId: '8', mimeType: 'image/png', data: imageData })
   const result = await f.execute('screenshot', { appHandle: 'app-one', windowId: '7' })
@@ -1051,7 +1058,7 @@ it.each([{ pixelWidth: 2 }, { pixelHeight: 2 }])('rejects native screenshot dime
   f.ctx.llm.registerAdapter(['image-fixture'], new ImageAdapter())
   const root = await mkdtemp(join(tmpdir(), 'dsh-cua-image-metadata-'))
   onTestFinished(async () => { await f.ctx.fiber.dispose(); await rm(root, { recursive: true, force: true }) })
-  await f.ctx.plugin(LocalAttachmentStore, { dshHome: root })
+  await f.ctx.use(LocalAttachmentStore, { dshHome: root })
   native.request.mockResolvedValue({ ...imageMetadata, ...invalid, mimeType: 'image/png', data: imageData })
   const result = await f.execute('screenshot', { appHandle: 'app-one', windowId: '7' })
   expect(result.isError).toBe(true)
@@ -1076,7 +1083,7 @@ it('captures screenshots through a configured target without resolving a model r
   await selectApplication(f)
   const root = await mkdtemp(join(tmpdir(), 'dsh-cua-fixed-target-'))
   onTestFinished(async () => { await f.ctx.fiber.dispose(); await rm(root, { recursive: true, force: true }) })
-  await f.ctx.plugin(LocalAttachmentStore, { dshHome: root })
+  await f.ctx.use(LocalAttachmentStore, { dshHome: root })
   const resolve = vi.spyOn(f.ctx.llm, 'resolveModelInfo')
   const image = await sharp({ create: { width: 40, height: 20, channels: 3, background: '#4488cc' } }).png().toBuffer()
   native.request.mockResolvedValue({ ...imageMetadata, bounds: { x: 10, y: 20, width: 400, height: 200 },
@@ -1111,7 +1118,7 @@ it.each(['unresolved', 'unknown', 'text-only', 'provider-error'] as const)(
     await selectApplication(f)
     const root = await mkdtemp(join(tmpdir(), 'dsh-cua-image-route-'))
     onTestFinished(async () => { await f.ctx.fiber.dispose(); await rm(root, { recursive: true, force: true }) })
-    await f.ctx.plugin(LocalAttachmentStore, { dshHome: root })
+    await f.ctx.use(LocalAttachmentStore, { dshHome: root })
     const saved = vi.spyOn(f.ctx.attachments, 'saveImages')
     const resolve = vi.spyOn(f.ctx.llm, 'resolveModelInfo')
     if (route === 'provider-error') resolve.mockRejectedValue(new LlmError('model lookup failed', 'UNKNOWN_MODEL'))
@@ -1140,7 +1147,7 @@ it.each([
   f.ctx.llm.registerAdapter(['image-fixture'], new ImageAdapter())
   const root = await mkdtemp(join(tmpdir(), 'dsh-cua-image-preparation-'))
   onTestFinished(async () => { try { await f.ctx.fiber.dispose() } finally { await rm(root, { recursive: true, force: true }) } })
-  await f.ctx.plugin(LocalAttachmentStore, { dshHome: root })
+  await f.ctx.use(LocalAttachmentStore, { dshHome: root })
   vi.spyOn(f.ctx.attachments, 'readImageRequest').mockRejectedValue(failure)
   native.request.mockResolvedValue({ ...imageMetadata, mimeType: 'image/png', data: imageData })
   const result = await f.execute('screenshot', { appHandle: 'app-one', windowId: '7' })
@@ -1157,7 +1164,7 @@ it('returns an image-admission failure without emitting a successful screenshot'
   f.ctx.llm.registerAdapter(['image-fixture'], new ImageAdapter())
   const root = await mkdtemp(join(tmpdir(), 'dsh-cua-image-invalid-'))
   onTestFinished(async () => { await f.ctx.fiber.dispose(); await rm(root, { recursive: true, force: true }) })
-  await f.ctx.plugin(LocalAttachmentStore, { dshHome: root })
+  await f.ctx.use(LocalAttachmentStore, { dshHome: root })
   native.request.mockResolvedValue({ ...imageMetadata, mimeType: 'image/png', data: 'AQ==' })
   const result = await f.execute('screenshot', { appHandle: 'app-one', windowId: '7' })
   expect(result.isError).toBe(true)
@@ -1176,7 +1183,7 @@ it.each([
   f.ctx.llm.registerAdapter(['image-fixture'], new ImageAdapter())
   const root = await mkdtemp(join(tmpdir(), 'dsh-cua-image-disposal-'))
   onTestFinished(async () => { try { await f.ctx.fiber.dispose() } finally { await rm(root, { recursive: true, force: true }) } })
-  await f.ctx.plugin(LocalAttachmentStore, { dshHome: root })
+  await f.ctx.use(LocalAttachmentStore, { dshHome: root })
   native.request.mockResolvedValue({ ...imageMetadata, mimeType: 'image/png', data: imageData })
   const entered: PromiseWithResolvers<void> = Promise.withResolvers()
   const release: PromiseWithResolvers<void> = Promise.withResolvers()
@@ -1242,7 +1249,7 @@ it('boots without a provider, tool or companion when the local helper was explic
   const f = await setup()
   await f.provider.dispose()
   native.prepare.mockReset().mockResolvedValue(undefined)
-  const provider = await f.ctx.plugin(NativeProvider, automaticConfig)
+  const provider = await f.ctx.use(NativeProvider, automaticConfig)
   expect(provider.state).toBe(FiberState.ACTIVE)
   expect(f.ctx.get('cuaCompanionLauncher')).toBeUndefined()
   expect(f.ctx.get('cuaAccess')).toBeUndefined()
@@ -1252,13 +1259,13 @@ it('boots without a provider, tool or companion when the local helper was explic
 
 it('adds an installation-owned bridge URL when persistent PTC is available', async () => {
   const f = await setup()
-  const text = async () => (await f.ctx.systemPrompt.assemble()).sections.find(section => section.name === 'computer-use:dsh-cua')?.text
+  const text = async () => (await f.ctx.systemPrompt.assemble({ scope: f.handle.agent })).sections.find(section => section.name === 'computer-use:dsh-cua')?.text
   expect(await text()).toContain('Accessibility tree defaults: maxElements=64, maxDepth=8.')
   expect(await text()).not.toContain('Persistent PTC initialization:')
-  await f.ctx.plugin(FileSystem)
-  await f.ctx.plugin(Sandbox)
-  await f.ctx.plugin(SandboxPolicy)
-  await f.ctx.plugin(NodeRuntime, {})
+  await f.ctx.use(FileSystem)
+  await f.ctx.use(Sandbox)
+  await f.ctx.use(SandboxPolicy)
+  await f.ctx.use(NodeRuntime, {})
   expect(await text()).toContain(new URL('../../cua/lib/bridge.js', import.meta.url).href)
 })
 
@@ -1269,7 +1276,7 @@ it('keeps Cordis loading until lookup settles and reports a missing helper throu
   const entered: PromiseWithResolvers<void> = Promise.withResolvers()
   onTestFinished(() => { ready.resolve(resolve('prepared-helper')) })
   native.prepare.mockReset().mockImplementation(() => { entered.resolve(); return ready.promise })
-  await f.ctx.plugin(Loader)
+  await f.ctx.use(Loader)
   f.ctx.loader.builtins.cua = NativeProvider
   const entry = f.ctx.loader.resolve(await f.ctx.loader.create({ name: 'cordis:cua', config: automaticConfig }))
   const provider = entry.fiber!
@@ -1337,21 +1344,21 @@ async function permissionProfile(allowedApps: Array<{ id: string; name: string; 
   f.ctx.baseUrl = pathToFileURL(home).href + '/'
   f.ctx.provide('profileContext', profile)
   f.ctx.provide('appReady', { onReady: (listener: () => void) => { listener(); return () => {} } })
-  await f.ctx.plugin(Loader)
+  await f.ctx.use(Loader)
   f.ctx.loader.builtins.cua = NativeProvider
   f.ctx.loader.builtins['ui-cua'] = Cua
-  await f.ctx.plugin(ConfigEditor)
-  await f.ctx.plugin(Storage)
-  await f.ctx.plugin(StorageJson, { root: join(home, 'storages') })
-  await f.ctx.plugin(StorageDomain, { backend: 'json' })
+  await f.ctx.use(ConfigEditor)
+  await f.ctx.use(Storage)
+  await f.ctx.use(StorageJson, { root: join(home, 'storages') })
+  await f.ctx.use(StorageDomain, { backend: 'json' })
   await mountRootInclude(f.ctx, join(dir, 'cordis.yml'), readProfilePatches('test', profile))
   await f.ctx.loader.await()
   native.request.mockImplementation(async (method: string) => method === 'applicationIcons' ? {}
     : { platform: 'darwin' as const, accessibility: true, screenRecording: true, helper: { pid: 2 }, parent: { pid: 1 } })
   expect((await f.ctx.cuaAccess.applications()).persistentAvailable).toBe(true)
-  await f.ctx.plugin(Settings)
-  await f.ctx.plugin(Timer)
-  await f.ctx.plugin(Hmr, { root: [], ignored: [], debounce: 0 })
+  await f.ctx.use(Settings)
+  await f.ctx.use(Timer)
+  await f.ctx.use(Hmr, { root: [], ignored: [], debounce: 0 })
   await f.ctx.hmr.runExclusive(async () => {})
   return { ...f, profile }
 }
@@ -1453,7 +1460,7 @@ it('stores revocation without entering the HMR configuration queue', async () =>
 it.each([true, false])('stores application consent separately from configuration (path present: %s)', async (hasPath) => {
   const f = await permissionProfile(), { profile } = f
   expect(f.ctx.settings.describe().find(row => row.ns === 'cua')).toBeUndefined()
-  await f.ctx.plugin(UserQuestions)
+  await f.ctx.use(UserQuestions)
   f.ctx.on('user-questions/request', async () => ({ answers: [{ id: 'cua-app-access', selected: ['Always allow'] }] }))
   const authorization = { id: 'a'.repeat(64), name: 'Fixture', ...(hasPath ? { executablePath: '/fixture/app' } : {}) }
   native.request.mockResolvedValue({ appHandle: 'signed-app', running: true, name: 'Fixture', authorization })
@@ -1475,7 +1482,7 @@ it.each([true, false])('stores application consent separately from configuration
 it.each(['Allow for this session', 'Always allow'])('applies the legacy helper session limit to %s even with a saved grant', async (choice) => {
   const grant = { id: 'a'.repeat(64), name: 'Fixture' }
   const f = await permissionProfile([grant])
-  await f.ctx.plugin(UserQuestions)
+  await f.ctx.use(UserQuestions)
   const offered = vi.fn()
   f.ctx.on('user-questions/request', async ({ questions }) => {
     offered(questions[0]!.options)
@@ -1508,7 +1515,7 @@ it.each([
   const f = await setup()
   await f.provider.dispose()
   const grant = { id: 'a'.repeat(64), name: 'Fixture', ...(path ? { executablePath: path } : {}) }
-  await f.ctx.plugin(NativeProvider, { ...config, allowedApps: [grant] })
+  await f.ctx.use(NativeProvider, { ...config, allowedApps: [grant] })
   const authorization = { ...grant, ...fields }
   native.request.mockResolvedValueOnce({ appHandle: 'saved-app', name: 'Fixture', running: true, authorization })
   expect((await f.execute('getApp', { selector: 'Fixture' })).isError).toBe(false)
@@ -1627,10 +1634,10 @@ async function hoverFixture(requireApproval = true) {
   const f = await setup()
   if (!requireApproval) {
     await f.provider.dispose()
-    await f.ctx.plugin(NativeProvider, { ...config, requireSystemInputApproval: false })
+    await f.ctx.use(NativeProvider, { ...config, requireSystemInputApproval: false })
   }
   await thinkingTurn(f)
-  const questions = await f.ctx.plugin(UserQuestions)
+  const questions = await f.ctx.use(UserQuestions)
   const questionId = 'cua-system-input'
   const approved = { answers: [{ id: questionId, selected: ['Allow for this session'] }] }
   const ask = vi.fn(async () => approved)
@@ -1653,7 +1660,7 @@ async function hoverFixture(requireApproval = true) {
 it('disables both approval deadlines when approvalTimeoutMs is false', async () => {
   const f = await setup(undefined, undefined, { approvalTimeoutMs: false })
   await thinkingTurn(f)
-  await f.ctx.plugin(UserQuestions)
+  await f.ctx.use(UserQuestions)
   const asked: string[] = []
   f.ctx.on('user-questions/request', async ({ questions, timeout }) => {
     expect(timeout).toBeUndefined()
@@ -1842,7 +1849,7 @@ it('keeps refusals and grants separate and forgets a closed session on reopen', 
 it('rechecks the selection after a pending approval and does not dispatch revoked or stale input', async () => {
   const f = await permissionProfile([], undefined, false)
   await thinkingTurn(f)
-  await f.ctx.plugin(UserQuestions)
+  await f.ctx.use(UserQuestions)
   let appChoice = 'Allow for this session'
   const approved = { answers: [{ id: 'cua-system-input', selected: ['Allow for this session'] }] }
   const ask = vi.fn(async () => approved)
@@ -1895,7 +1902,7 @@ it('drops dismissal, aborted answers and missing human answerers without allowin
   expect((await f.execute('mouseMove', physicalHover)).isError).toBe(false)
   expect(f.ask).toHaveBeenCalledTimes(4)
   await f.provider.dispose()
-  await f.ctx.plugin(NativeProvider, config)
+  await f.ctx.use(NativeProvider, config)
   await f.select()
   await f.questions.dispose()
   expect(JSON.stringify((await f.execute('mouseMove', physicalHover)).content)).toContain('SYSTEM_INPUT_APPROVAL_UNAVAILABLE')
@@ -2003,7 +2010,7 @@ it.each([true, false])('rejects a delegated pointer move before asking or dispat
 it.each([true, false])('uses the declared systemInput capability for a non-macOS provider (%s)', async (systemInput) => {
   const f = await setup()
   await f.provider.dispose()
-  await f.ctx.plugin({ name: 'fixture-window-provider', inject: NativeProvider.inject, apply(ctx: Context) {
+  await f.ctx.use({ name: 'fixture-window-provider', inject: NativeProvider.inject, apply(ctx: Context) {
     installCua(ctx, CuaConfig(config), {
       helperPath: config.helperPath,
       createChannel: (owner, nativeConfig) => native.connect(owner, nativeConfig, config),

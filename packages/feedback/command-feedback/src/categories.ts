@@ -1,7 +1,10 @@
-/** Human-facing feedback category vocabulary, safe for browser consumers. @module @deepseek-ai/dsh-command-feedback/categories */
+/** Feedback category order shared by the Host schema and product surfaces. */
 import type { FeedbackCategory } from './types.ts'
 
-/** Every feedback category in the order product surfaces present them. */
+/**
+ * Every feedback category in the order product surfaces present them; each
+ * surface owns its localized labels.
+ */
 export const FEEDBACK_CATEGORIES = [
   'task-result',
   'instruction-following',

@@ -771,14 +771,14 @@ export class LocalCredentialProvider extends CredentialProvider {
 
   override async setIfAbsent(ref: CredentialRef, value: string): Promise<boolean> {
     if (value.length === 0) {
-      throw new Error(`credentials-local: an empty value cannot be stored for "${ref}"; use unset`)
+      throw /* plain-error: legacy */ new Error(`credentials-local: an empty value cannot be stored for "${ref}"; use unset`)
     }
     if (this.isClosed()) {
-      throw new Error(`credentials-local is disposed: cannot setIfAbsent "${ref}"`)
+      throw /* plain-error: legacy */ new Error(`credentials-local is disposed: cannot setIfAbsent "${ref}"`)
     }
     return this.enqueue(async () => {
       if (this.isClosed()) {
-        throw new Error(`credentials-local was disposed before the queued "${ref}" setIfAbsent ran`)
+        throw /* plain-error: legacy */ new Error(`credentials-local was disposed before the queued "${ref}" setIfAbsent ran`)
       }
       await mkdir(dirname(this.spec.filename), { recursive: true, mode: 0o700 })
       return withFileLock(this.spec.filename, async () => {
@@ -799,14 +799,14 @@ export class LocalCredentialProvider extends CredentialProvider {
 
   override async unsetIfValue(ref: CredentialRef, expected: string): Promise<ConditionalUnsetResult> {
     if (expected.length === 0) {
-      throw new Error(`credentials-local: unsetIfValue for "${ref}" requires the expected non-empty value`)
+      throw /* plain-error: legacy */ new Error(`credentials-local: unsetIfValue for "${ref}" requires the expected non-empty value`)
     }
     if (this.isClosed()) {
-      throw new Error(`credentials-local is disposed: cannot unsetIfValue "${ref}"`)
+      throw /* plain-error: legacy */ new Error(`credentials-local is disposed: cannot unsetIfValue "${ref}"`)
     }
     return this.enqueue(async () => {
       if (this.isClosed()) {
-        throw new Error(`credentials-local was disposed before the queued "${ref}" unsetIfValue ran`)
+        throw /* plain-error: legacy */ new Error(`credentials-local was disposed before the queued "${ref}" unsetIfValue ran`)
       }
       await mkdir(dirname(this.spec.filename), { recursive: true, mode: 0o700 })
       return withFileLock(this.spec.filename, async () => {

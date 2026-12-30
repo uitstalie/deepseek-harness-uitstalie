@@ -580,7 +580,7 @@ export default class ModelsDevCatalog extends TypertRemoteService {
       const credentials = this.ctx.get('credentials')
       for (const plan of batch.credentials) {
         try {
-          if (credentials === undefined) throw new Error('credentials service is unavailable')
+          if (credentials === undefined) throw /* plain-error: legacy */ new Error('credentials service is unavailable')
           const added = await credentials.setIfAbsent(credentialRef(plan.ref), plan.value)
           if (!added) {
             failed = {

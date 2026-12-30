@@ -140,8 +140,8 @@ test('raw filesystem mutations and intent slots refuse reserved namespaces', asy
   const target = await ctx.fs.resolve(join(rules, 'raw.md'))
   const existing = await ctx.fs.resolve(join(rules, 'existing.md'))
 
-  await expect(ctx.fs.writeText(target, 'raw', { kind: 'createIfAbsent' })).rejects.toMatchObject({ code: 'FS_POLICY_DENIED' })
-  await expect(ctx.fs.writeText(existing, 'raw', { kind: 'replaceIfVersion', version: (await ctx.fs.stat(existing))?.version as never }))
+  await expect(ctx.fs.writeText(target, 'raw', { createMode: 0o644, expected: { kind: 'createIfAbsent' } })).rejects.toMatchObject({ code: 'FS_POLICY_DENIED' })
+  await expect(ctx.fs.writeText(existing, 'raw', { createMode: 0o644, expected: { kind: 'replaceIfVersion', version: (await ctx.fs.stat(existing))?.version as never } }))
     .rejects.toMatchObject({ code: 'FS_POLICY_DENIED' })
   await expect(ctx.fs.editText(existing, { oldString: 'Original', newString: 'Changed', replaceAll: false }))
     .rejects.toMatchObject({ code: 'FS_POLICY_DENIED' })

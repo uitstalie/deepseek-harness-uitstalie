@@ -11,7 +11,7 @@ import type { AgentPresetOption } from '../src/client/settings-store.ts'
 export const SHIPPED_COPY = {
   standard: { name: 'presetStandardName', description: 'presetStandardDescription' },
   chat: { name: 'presetChatName', description: 'presetChatDescription' },
-  ptc: { name: 'presetPtcName', description: 'presetPtcDescription' },
+  ptc: { name: 'presetAgentName', description: 'presetAgentDescription' },
   minimal: { name: 'presetMinimalName', description: 'presetMinimalDescription' },
   cordis: { name: 'presetCordisName', description: 'presetCordisDescription' },
   reviewer: { name: 'presetReviewerName', description: 'presetReviewerDescription' },

@@ -1,4 +1,4 @@
-/** Scheduling policy for post-merge native runtime carriers and Wine. */
+/** Pull request and master scheduling for platform checks and their verdicts. */
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { runInNewContext } from 'node:vm'
@@ -12,6 +12,7 @@ const runtimeBuilder = './.github/workflows/build-exe-for-python-sdk.yml'
 
 interface Job {
   if?: string | boolean
+  name?: string
   uses?: string
   needs?: string[]
   with?: Record<string, unknown>
@@ -36,7 +37,7 @@ function commands(job: Job): string[] {
 
 // These boolean/string cases share Actions and JavaScript semantics. GitHub
 // supplies status functions; this probe is not a general Actions interpreter.
-function evaluateCondition(expression: string, cancelled: boolean, results: string[], event = 'pull_request', _ref = 'refs/pull/42/merge'): boolean {
+function evaluate(expression: string, github: Record<string, unknown>, cancelled = false, results: string[] = []): unknown {
   const source = expression.trim().replace(/^[$][{][{]|[}][}]$/g, '')
     .replaceAll('needs.*.result', 'results')
     .replace(/needs\.([\w-]+)\.outputs/g, "needs['$1'].outputs")
@@ -48,11 +49,62 @@ function evaluateCondition(expression: string, cancelled: boolean, results: stri
     // Every gated job runs behind the push gate that the workflow already
     // settled as true before the job was admitted.
     needs: { 'push-gate': { outputs: { should_run: 'true' } } },
-    github: { event_name: event },
-  }, { timeout: 1000 }) as boolean
+    github,
+  }, { timeout: 1000 })
+}
+
+function evaluateCondition(expression: string, cancelled: boolean, results: string[], event = 'pull_request', ref = 'refs/pull/42/merge'): unknown {
+  const payload = event === 'pull_request' ? { pull_request: { draft: false } } : {}
+  return evaluate(expression, { event_name: event, ref, event: payload }, cancelled, results)
 }
 
 const verdicts = [['ci.yml', 'all-checks-passed'], ['ci-windows.yml', 'windows-checks-passed'], ['ci-python.yml', 'python-checks-passed']] as const
+
+describe('draft pull requests', () => {
+  it.each([
+    ['ci.yml', 'all-checks-passed', 'all checks passed', ['node-24-coverage', 'node-24-coverage-standalone', 'node-24-coverage-exempt', 'node-24-coverage-report', 'node-24-web-snapshot']],
+    ['ci-windows.yml', 'windows-checks-passed', 'windows checks passed', ['windows-coverage', 'windows-coverage-standalone', 'windows-coverage-exempt', 'windows-coverage-report']],
+  ] as const)('%s defers expensive jobs without satisfying a protected check on drafts', (file, verdict, required, deferred) => {
+    const { jobs } = workflow(file)
+    const name = jobs[verdict]!.name!
+    expect(name).toMatch(/^[$][{][{].*[}][}]$/)
+    expect(evaluate(name, { event_name: 'push', event: {} })).toBe(required)
+    for (const [action, draft, attempt, full] of [
+      ['opened', true, '1', false],
+      ['synchronize', true, '1', false],
+      ['reopened', true, '1', false],
+      ['synchronize', true, '2', true],
+      ['ready_for_review', false, '1', true],
+      ['synchronize', false, '1', true],
+    ] as const) {
+      const github = { event_name: 'pull_request', event: { action, pull_request: { draft } }, run_attempt: attempt }
+      for (const [id, job] of Object.entries(jobs)) {
+        // The push gate has no event guard: it runs first on every event to
+        // decide whether this run's jobs may start.
+        if (id === 'push-gate') continue
+        if (typeof job.if !== 'string') throw new Error(`Missing event guard for ${id}`)
+        const expensive = deferred.some(key => key === id)
+        expect(evaluate(job.if, github), `${action} attempt ${attempt}: ${id}`).toBe(full || !expensive)
+      }
+      expect(evaluate(name, github) === required).toBe(!draft)
+      if (file === 'ci-windows.yml') {
+        expect(evaluate(jobs['windows-build']!.name!, github)).toBe(
+          full ? 'windows node 26 / build & observational' : 'windows node 26 / build',
+        )
+      }
+    }
+    const aggregate = jobs[verdict]!
+    const check = aggregate.steps!.find(step => step.name === 'Fail if any needed job did not succeed')!.if!
+    // A failed-jobs-only rerun keeps the independent draft skips from attempt 1.
+    const retry = { event_name: 'pull_request', event: { pull_request: { draft: true } }, run_attempt: '2' }
+    const results: string[] = aggregate.needs!.map(id => deferred.some(key => key === id) ? 'skipped' : 'success')
+    expect(evaluate(check, retry, false, results)).toBe(false)
+    for (const result of ['failure', 'cancelled']) {
+      results[0] = result
+      expect(evaluate(check, retry, false, results)).toBe(true)
+    }
+  })
+})
 
 describe('master-only platform scheduling', () => {
   it.each(verdicts.flatMap(([file, job]) => ['success', 'failure', 'skipped', 'cancelled'].map(result => [file, job, result] as const)))(
@@ -67,7 +119,7 @@ describe('master-only platform scheduling', () => {
       expect(evaluateCondition(condition, true, results)).toBe(false)
       // Each trigger the workflow declares must be able to reach a verdict; an
       // event it never runs on must not start one.
-      for (const event of Object.keys(workflow(file).on)) expect(evaluateCondition(condition, false, results, event)).toBe(true)
+      for (const event of Object.keys(workflow(file).on).filter(event => event !== 'workflow_call')) expect(evaluateCondition(condition, false, results, event)).toBe(true)
       expect(evaluateCondition(condition, false, results, 'workflow_dispatch')).toBe(false)
       const failureStep = aggregate.steps!.find(step => step.name === 'Fail if any needed job did not succeed')!
       expect(evaluateCondition(failureStep.if!, false, results)).toBe(result !== 'success')

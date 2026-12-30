@@ -6,7 +6,7 @@ import type { SessionId } from '@deepseek-ai/dsh-api-remotes/client'
 import type { SessionReference } from '../src/client/contract/sessions.ts'
 import { RemoteError } from '@deepseek-ai/dsh-typert-protocol'
 import { brandString } from '@deepseek-ai/dsh-brand'
-import type { LlmAttemptId } from '@deepseek-ai/dsh-llm'
+import type { LlmAttemptId } from '@deepseek-ai/dsh-llm/types'
 import { RemoteStreamCarrierError } from '@deepseek-ai/dsh-api-gateway/client'
 import { SESSION_FORMAT_VERSION, SessionSeq } from '@deepseek-ai/dsh-session/types'
 import { ok, streamHandle, type RemoteMock } from '@deepseek-ai/dsh-remote-mock'
@@ -678,7 +678,7 @@ describe('scope tree', () => {
 describe('Agent scope disposal lifecycle', () => {
   it('root disposal runs Agent scope effects', async ({ bench }) => {
     const b = bench()
-    const readiness = b.ctx.plugin(() => undefined)
+    const readiness = b.ctx.use(() => undefined)
     await readiness
     b.svc.handleSessionAdded({ agentAvailable: true,
       sessionId: sid('live'), updatedAt: 1, running: false, blank: true,
@@ -745,7 +745,7 @@ describe('Agent scope disposal lifecycle', () => {
         }),
       })
     })
-    const readiness = b.ctx.plugin(() => undefined)
+    const readiness = b.ctx.use(() => undefined)
     await readiness
     await feedList(b, [{ id: 's1' }])
     using _reference = b.svc.retain(sid('s1'), { source: 'controllerOperation' })
@@ -812,7 +812,7 @@ describe('Agent scope disposal lifecycle', () => {
         }),
       })
     })
-    const readiness = b.ctx.plugin(() => undefined)
+    const readiness = b.ctx.use(() => undefined)
     await readiness
     const sessionIds = Array.from({ length: 24 }, (_, index) => sid(`load-${String(index)}`))
     const retained = sessionIds.at(-1)

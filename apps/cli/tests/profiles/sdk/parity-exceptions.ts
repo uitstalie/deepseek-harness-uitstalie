@@ -77,6 +77,8 @@ export const parityExceptions: readonly ParityException[] = [
   { kind: 'section', key: 'runtime-context/app:web-surface', side: 'desktop', reason: webSurface },
   { kind: 'section', key: 'harness:source', side: 'desktop', reason: harnessSource },
   { kind: 'section', key: 'runtime-context/harness:source', side: 'desktop', reason: harnessSource },
+  { kind: 'config', key: 'tool-cua', side: 'desktop',
+    reason: 'Desktop opts its standard preset into native Computer use when enabled. The SDK profile has no preset.' },
   { kind: 'config', key: 'tool-plugin-manager:/disabled',
     reason: 'Desktop gates the tool on a profile-backed Host; the SDK always boots a profile, so both expose plugin_manager.' },
   { kind: 'config', key: 'tool-plugin-market', side: 'desktop',
@@ -180,7 +182,7 @@ const presetSkills: readonly ParityException[] = [
 
 /**
  * Every accepted difference between an Agent of the `sdk-preset` profile and the Desktop Agent of the same agent
- * preset, by preset id. Both sides mount the same declaration, so only Host rows of one side can differ. A preset
+ * preset, by preset id. Both sides mount the same child rows, so only Host rows of one side can differ. A preset
  * whose persona is the complete system prompt renders no Host section. A preset the Web bundle declares needs an
  * entry here.
  */
@@ -196,7 +198,6 @@ export const presetParityExceptions: Readonly<Record<string, readonly ParityExce
   ],
   minimal: [
     ...graphicalContext.filter(exception => !exception.key.startsWith('runtime-context/')),
-    ...computerUseTool,
     ...localPresetSections, ...presetTools(['workspace_message_edit', 'workspace_message_retract', 'workspace_message_send', 'writing_lint']),
   ],
   cordis: [...graphicalContext, ...computerUseTool, ...computerUseGuidance, ...localPresetSections, ...localPresetTools],
@@ -205,7 +206,7 @@ export const presetParityExceptions: Readonly<Record<string, readonly ParityExce
     ...graphicalContext, ...localPresetSections,
     ...presetTools(['session_event_read', 'workspace_context', 'workspace_index', 'workspace_judgment', 'workspace_message_edit', 'workspace_message_retract', 'workspace_message_send', 'workspace_message_status', 'workspace_sessions_list_workspaces', 'workspace_sessions_list', 'workspace_sessions_get', 'workspace_sessions_run', 'workspace_sessions_prompt', 'workspace_sessions_abort', 'workspace_sessions_compact', 'workspace_tasks_create', 'workspace_tasks_get', 'workspace_tasks_update', 'workspace_records', 'writing_lint']),
   ],
-  allround: [...graphicalContext, ...localPresetSections, ...localPresetTools],
+  allround: [...graphicalContext, ...computerUseTool, ...computerUseGuidance, ...localPresetSections, ...localPresetTools],
   actor: [...graphicalContext, ...localPresetSections, ...presetTools(['session_event_read', 'workspace_context', 'workspace_judgment', 'workspace_message_edit', 'workspace_message_retract', 'workspace_message_send', 'writing_lint'])],
   'subagent-slim': [...graphicalContext, ...localPresetSections, ...presetTools(['workspace_message_edit', 'workspace_message_retract', 'workspace_message_send', 'writing_lint'])],
 }
@@ -221,7 +222,7 @@ function desktopOnlyRows(reason: string, ids: readonly string[]): ParityExceptio
 
 /**
  * Every accepted difference between the Host rows of the `sdk-preset` profile and the Desktop composition; the agent
- * preset declarations must be equal and take no exception. Desktop rows of browser UI plugins are not compared.
+ * preset child rows must be equal and take no exception. Desktop rows of browser UI plugins are not compared.
  */
 export const presetConfigParityExceptions: readonly ParityException[] = [
   { kind: 'config', key: 'sdk-app-startup', side: 'sdk', reason: sdkTransport },
@@ -236,6 +237,7 @@ export const presetConfigParityExceptions: readonly ParityException[] = [
     'session-controller', 'job-controller', 'terminal-controller', 'workspace-files', 'settings-controller',
     'workspace-controller', 'directory-picker', 'plugin-inventory', 'open-in-app', 'shared-texture', 'session-log-download',
     'message-feedback', 'message-quotes', 'session-stats', 'session-turn-outline', 'workspace-changes', 'deepseek-chat-import',
+    'deepseek-account-notifications',
   ]),
   { kind: 'config', key: 'device-hub', side: 'desktop',
     reason: 'Device Hub tracks browser logins and presence for the Web client. The SDK has no browser login.' },

@@ -49,14 +49,20 @@ it.for(presets)('compares the %s preset with the Desktop Agent of that preset', 
   assertParity(runtimeLayers, contextDifferences(sdk, desktop), presetParityExceptions[preset])
 })
 
-it('mounts the standard preset without a launch patch and detects a one-sided Host row', async (test) => {
+it('mounts Agent Mode without a launch patch and detects a one-sided Host row', async (test) => {
   const collect = await contextFixture(test)
-  const desktop = await collect('desktop', [], { preset: 'standard' })
+  const desktop = await collect('desktop', [], { preset: 'ptc' })
   const sdk = await collect('sdk', [], { profile: 'sdk-preset' })
-  assertParity(runtimeLayers, contextDifferences(sdk, desktop), presetParityExceptions.standard)
+  expect(names(sdk)).toEqual(['run_code'])
+  expect(sdk.sections.find(section => section.name === 'tools:sdk')?.text).toContain('tools.cordis_inspect')
+  assertParity(runtimeLayers, contextDifferences(sdk, desktop), presetParityExceptions.ptc)
   const hostTool = { insert: [{ id: 'parity-probe', name: probe }] }
-  const extra = await collect('sdk', [hostTool], { profile: 'sdk-preset' })
-  expect(() => { assertParity(runtimeLayers, contextDifferences(extra, desktop), presetParityExceptions.standard) })
+  // The accepted ptc catalog difference covers `tools:sdk` as a whole, so the
+  // one-sided Host row is observed through Legacy mode, whose direct tool face
+  // shows the extra tool.
+  const legacy = await collect('desktop', [], { preset: 'standard' })
+  const extraLegacy = await collect('sdk', [select('standard'), hostTool], { profile: 'sdk-preset' })
+  expect(() => { assertParity(runtimeLayers, contextDifferences(extraLegacy, legacy), presetParityExceptions.standard) })
     .toThrow('tool parity_probe (sdk only)')
   // The local minimal preset narrows its face to the read-only script tools; a Host-row tool outside
   // that face stays hidden. The standard case above already proves Host-row tools reach preset Agents.
@@ -66,4 +72,25 @@ it('mounts the standard preset without a launch patch and detects a one-sided Ho
   const chat = await collect('sdk', [select('chat'), hostTool], { profile: 'sdk-preset' })
   expect(names(chat)).toEqual(['web_fetch', 'web_search'])
   expect(chat.requestTexts.join('\n')).not.toContain('Current working directory:')
+})
+
+it.for(presets)('exposes the selected native Computer use form in the %s preset', async (preset, test) => {
+  const collect = await contextFixture(test)
+  const provider = new URL('../../../../../snapshots/session/cua-run-code/provider.mjs', import.meta.url).href
+  const desktop = await collect('desktop', [{ id: 'ui-cua', config: { enabled: false } }, { insert: [
+    { id: 'fixture-computer-use', name: '@deepseek-ai/dsh-computer-use' },
+    { id: 'fixture-cua', name: provider },
+  ] }], { preset })
+  const tools = names(desktop).filter(name => name === 'cua' || name === 'cua_run_code')
+  const sdk = desktop.sections.find(section => section.name === 'tools:sdk')?.text ?? ''
+  const enabled = ['standard', 'ptc', 'cordis', 'allround'].includes(preset)
+  if (preset === 'ptc') {
+    expect(tools).toEqual([])
+    expect(sdk).toMatch(/\bcua\b/)
+    expect(sdk).not.toContain('cua_run_code')
+  } else {
+    expect(tools).toEqual(enabled ? ['cua_run_code'] : [])
+  }
+  expect(desktop.skills.has('computer-use')).toBe(enabled)
+  expect(desktop.sections.some(section => section.name === 'computer-use:dsh-cua')).toBe(enabled)
 })

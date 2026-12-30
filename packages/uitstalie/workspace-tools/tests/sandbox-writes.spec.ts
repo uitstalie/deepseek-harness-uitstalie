@@ -188,7 +188,7 @@ describe('workspace toolset writes under workspace-write', () => {
     const homeElsewhere = await mounted.ctx.fs.resolve(join(scratch, 'home', 'sessions', 'x.json'))
     const ownStore = await mounted.ctx.fs.resolve(join(scratch, 'home', 'workspaces', String(mounted.workspace.id), 'tasks', 'probe.json'))
     for (const target of [otherStore, homeElsewhere, ownStore]) {
-      await expect(mounted.ctx.fs.writeText(target, '{}', undefined, undefined, policy))
+      await expect(mounted.ctx.fs.writeText(target, '{}', { createMode: 0o644 }, undefined, policy))
         .rejects.toMatchObject({ code: 'FS_SANDBOX_DENIED' })
     }
     // The store wrote the same directory above; only the store call carries the
@@ -196,7 +196,7 @@ describe('workspace toolset writes under workspace-write', () => {
     await expect(mounted.ctx.fs.writeText(
       await mounted.ctx.fs.resolve(join(scratch, 'home', 'outside.json')),
       '{}',
-      undefined,
+      { createMode: 0o644 },
       undefined,
       policy,
     )).rejects.toBeInstanceOf(FsError)
@@ -246,7 +246,7 @@ describe('workspace toolset writes under workspace-write', () => {
     expect(created.taskId).toBeTypeOf('string')
     // And an out-of-workspace mutation the limited policy refused is now allowed.
     const target = await mounted.ctx.fs.resolve(join(scratch, 'home', 'sessions', 'after-escalation.json'))
-    await expect(mounted.ctx.fs.writeText(target, '{}', undefined, undefined,
+    await expect(mounted.ctx.fs.writeText(target, '{}', { createMode: 0o644 }, undefined,
       mounted.ctx.sandboxPolicy.resolve({ session: mounted.agent.session }))).resolves.toBeDefined()
   })
 

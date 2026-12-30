@@ -1,10 +1,4 @@
 # Generated from packages/bundle/web-app/presets/reviewer.patch.yml by `pnpm run gen-sdk-preset-patches`; edit that file.
-# Agent preset reviewer: the ptc preset with a read-only face.
-#
-# The declaration is derivation, not a copy: `extends` resolves the ptc rows,
-# `remove` drops every row this role does not use (the PTC registry root
-# included, so the direct-call face applies), and `add` mounts the tool face
-# that hides every inherited tool outside the allow list.
 - insert:
     - id: preset-reviewer
       name: '@deepseek-ai/dsh-agent-preset'
@@ -33,17 +27,15 @@
           - tool-todo
           - tool-web
           - tool-registry-ptc
+          - tool-cua
           - present
           - tool-document
           - tool-plugin-manager
           - tool-plugin-market
-        # `override` restates the task-seat prefix on the inherited persona row;
-        # `remove` plus `add` cannot replace a row, because removal runs first.
         override:
           - id: persona
             config:
-              prefix: |-
-                You are {{name}}, running inside DeepSeek Harness on {{model}}, serving as the {{seat}}.
+              prefix: You are {{name}}, running inside DeepSeek Harness on {{model}}, serving as the {{seat}}.
         add:
           - id: tool-face
             name: '@deepseek-ai/dsh-agent-preset/tool-face'

@@ -123,7 +123,7 @@ export const WELCOME_NOTICE_VERSION = '2026-09-28.1'
 export const WELCOME_NOTICE_COPY = {
   zh: {
     title: '预览版说明',
-    body: 'DeepSeek Harness 目前的 0.2 版本仍处于预览阶段，还有许多地方需要持续改进和打磨，希望听取广大开发者和用户的反馈建议。现在，新的桌面端面向广泛用户，开发者相关的进阶功能可在配置中开启使用。预计 DeepSeek Harness 的产品功能以及插件 API 都会继续快速迭代、持续演化，并逐渐趋于稳定。\n\n我们期待与全球用户和开发者一起，在开源、可复用、可组合的基础设施之上，共同探索智能上限。欢迎大家用 DeepSeek Harness 将想法变成现实，与社区一起丰富插件生态。',
+    body: 'DeepSeek Harness 目前的版本仍处于预览阶段，还有许多地方需要持续改进和打磨，希望听取广大开发者和用户的反馈建议。现在，新的桌面端面向广泛用户，开发者相关的进阶功能可在配置中开启使用。预计 DeepSeek Harness 的产品功能以及插件 API 都会继续快速迭代、持续演化，并逐渐趋于稳定。\n\n我们期待与全球用户和开发者一起，在开源、可复用、可组合的基础设施之上，共同探索智能上限。欢迎大家用 DeepSeek Harness 将想法变成现实，与社区一起丰富插件生态。',
     continueLabel: '继续',
   },
 } as const
@@ -659,7 +659,8 @@ export async function launchWebScaffold(options: LaunchOptions = {}): Promise<We
       ? []
       : [{ id: 'agent-default-model', config: { provider: 'deepseek-official', model: 'deepseek-v4-flash' } }],
     ...extraOverlayPatches,
-    { id: 'agent-preset-registry', config: { default: 'standard' } },
+    // Native-tool recordings use Legacy explicitly. Mode-selection cases supply their own roster defaults.
+    { id: 'agent-preset-registry', config: { default: 'standard', legacyEnabled: true } },
     { id: 'session-persistence-jsonl', config: { root: persistenceRoot } },
     // Seeded Sessions are written outside the Host, so the search index lists stored Sessions at the
     // first query instead of at startup. Keep the usual refresh interval: zero starts another listing
@@ -870,7 +871,7 @@ export async function launchWebScaffold(options: LaunchOptions = {}): Promise<We
       // Process-specific rows load like a `--patch` file, so profile reads see the launcher's overlay layer.
       await writeFile(overlayPath, stringifyEntryYaml(processOverlays))
       const manifest = readProfileManifest('dsh', profileDir)
-      manifest.dependencies = dependencies
+      manifest.dependencies = { ...manifest.dependencies, ...dependencies }
       await writeFile(join(profileDir, 'package.json'), JSON.stringify(manifest, null, 2) + '\n')
       // The scaffold runs the shipped Web defaults; its directory name is not a shipped profile name.
       ensureDefaultBundledPlugins({ profileName: 'web', profileDir, installAnchor: INSTALL_ANCHOR })
@@ -904,10 +905,10 @@ export async function launchWebScaffold(options: LaunchOptions = {}): Promise<We
     const resolution = await createRuntimeResolution({
       ...resolutionOptions, profile: { ...profile, layers: [...profile.layers, ...selectedLayers] },
     })
-    await ctx.plugin(PluginPackages, {
+    await ctx.use(PluginPackages, {
       resolution,
     })
-    await ctx.plugin(Loader)
+    await ctx.use(Loader)
     await mountRootInclude(ctx, rootConfig, readProfilePatches('dsh', profileContext, undefined, { recordBundleFailures: true }))
     await ctx.loader.await()
     const dafeiyu = ctx.get('dafeiyu')
@@ -1691,7 +1692,7 @@ async function persistSeedSession(
   try {
     // Same root as the booted tree with the plugin's own default compression,
     // so the host's directory-scan list() sees one consistent encoding.
-    await seeder.plugin(JsonlSessionPersistence, { root: scaffold.persistenceRoot })
+    await seeder.use(JsonlSessionPersistence, { root: scaffold.persistenceRoot })
     const handle = await seeder.sessionPersistence.create(meta)
     await handle.append(events)
     await handle.close()

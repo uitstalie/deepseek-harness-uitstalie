@@ -9,7 +9,7 @@ const PACKAGE_NAME = /^(?:@[a-z0-9][a-z0-9._~-]*\/[a-z0-9][a-z0-9._~-]*|[a-z0-9]
 export type BundleRequiresErrorCode = 'not-array' | 'invalid' | 'self' | 'duplicate'
 
 /** A bundle declared a malformed or cyclic `dsh.bundle.requires` value. */
-export class BundleRequiresError extends Error {
+export class BundleRequiresError extends /* plain-error: legacy */ Error {
   /**
    * @param message - Explicit diagnostic naming the bundle and the bad declaration.
    * @param packageName - Bundle that declared the value.

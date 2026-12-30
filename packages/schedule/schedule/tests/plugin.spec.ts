@@ -63,7 +63,7 @@ describe('shared Schedule management', () => {
       await test.service.create({ prompt: 'First', title: 'First', timing: { kind: 'after', after_seconds: 1 }, target: { kind: 'session', sessionId: agent.session.id } }, agent.session.id)
       await vi.advanceTimersByTimeAsync(2000)
       expect(agent.followup).not.toHaveBeenCalled()
-      const first = await test.ctx.plugin(controller)
+      const first = await test.ctx.use(controller)
       await vi.advanceTimersByTimeAsync(0)
       // The failure stored while no provider was mounted arms the next attempt at its retry point.
       expect(agent.followup).not.toHaveBeenCalled()
@@ -75,7 +75,7 @@ describe('shared Schedule management', () => {
       await test.service.create({ prompt: 'Second', title: 'Second', timing: { kind: 'after', after_seconds: 1 }, target: { kind: 'session', sessionId: agent.session.id } }, agent.session.id)
       await vi.advanceTimersByTimeAsync(2000)
       expect(agent.followup).toHaveBeenCalledOnce()
-      await test.ctx.plugin(controller)
+      await test.ctx.use(controller)
       await vi.advanceTimersByTimeAsync(0)
       await vi.advanceTimersByTimeAsync(60_000)
       expect(agent.followup).toHaveBeenCalledTimes(2)
@@ -91,7 +91,7 @@ describe('shared Schedule management', () => {
     test.resolve.mockResolvedValue({ agent })
     await test.service.create({ prompt: 'Stopped', title: 'Stopped', timing: { kind: 'after', after_seconds: 1 }, target: { kind: 'session', sessionId: agent.session.id } }, agent.session.id)
     await test.fiber.dispose()
-    await test.ctx.plugin({
+    await test.ctx.use({
       apply(ctx: typeof test.ctx) {
         ctx.provide('sessionController', { resolveAgent: test.resolve } as never)
       },

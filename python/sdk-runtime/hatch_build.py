@@ -64,6 +64,8 @@ class RuntimeBuildHook(BuildHookInterface):
             if expected_executable.endswith(".exe")
             else [expected_executable, f"{expected_executable}-rg"]
         )
+        if entry.system == "linux":
+            expected_files.append(f"{expected_executable}-landlock-run")
         if entry.system == "darwin":
             expected_files.append(f"{expected_executable}-spawn-helper")
         resources = runtime_dir / target

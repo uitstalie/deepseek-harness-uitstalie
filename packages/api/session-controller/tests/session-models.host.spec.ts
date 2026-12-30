@@ -95,12 +95,12 @@ async function harness(logged?: {
   agent: Agent
   sessionId: SessionId
 }> {
-  await ctx.plugin(SessionStore)
-  await ctx.plugin(PersistedSessionDataService)
-  await ctx.plugin(SessionProjectionRegistry)
-  await ctx.plugin(SystemPrompt, { personaPrefix: '' })
-  await ctx.plugin(LlmRuntime)
-  await ctx.plugin(AgentRegistry)
+  await ctx.use(SessionStore)
+  await ctx.use(PersistedSessionDataService)
+  await ctx.use(SessionProjectionRegistry)
+  await ctx.use(SystemPrompt, { personaPrefix: '' })
+  await ctx.use(LlmRuntime)
+  await ctx.use(AgentRegistry)
   if (ctx.get('workspaceRegistry') === undefined) {
     ctx.provide('workspaceRegistry', { resolveByPath: async () => undefined } as never)
   }

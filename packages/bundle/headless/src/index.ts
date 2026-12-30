@@ -323,10 +323,10 @@ async function run(ctx: Context, config: Config, io: HeadlessIo): Promise<void> 
   const startupPermissionMode = startup?.permissionMode ?? config.permissionMode
   const headlessPolicy = ctx.get(FEATURE_SERVICE)?.isEnabled('headlessPolicy') === true
   if (headlessPolicy && startupPermissionMode !== undefined) {
-    throw new Error('headless --permission-mode requires feature.headlessPolicy disabled')
+    throw /* plain-error: legacy */ new Error('headless --permission-mode requires feature.headlessPolicy disabled')
   }
   if (!headlessPolicy && startupPolicy !== undefined) {
-    throw new Error('headless --policy requires feature.headlessPolicy enabled')
+    throw /* plain-error: legacy */ new Error('headless --policy requires feature.headlessPolicy enabled')
   }
   const policy = headlessPolicy ? startupPolicy : undefined
   const permissionMode = headlessPolicy ? undefined : startupPermissionMode
@@ -345,7 +345,7 @@ async function run(ctx: Context, config: Config, io: HeadlessIo): Promise<void> 
     else throw /* plain-error: legacy */ new Error('headless --policy requires the toolPolicy or permissionPresets service')
   }
   if (permissionMode !== undefined) {
-    if (permissions === undefined) throw new Error('headless --permission-mode requires the permissionPresets service')
+    if (permissions === undefined) throw /* plain-error: legacy */ new Error('headless --permission-mode requires the permissionPresets service')
     permissions.resolve(permissionMode)
   }
   // END uitstalie-deepseek-flash

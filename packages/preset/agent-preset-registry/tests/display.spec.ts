@@ -49,6 +49,8 @@ describe('presetDisplayText', () => {
 
   it('falls back to the id for a preset publishing no metadata', () => {
     expect(presetDisplayText({ id: 'future' }, t)).toEqual({ name: 'future' })
+    expect(presetDisplayText({ id: 'bare' }, t)).toEqual({ name: 'bare' })
+    expect(presetDisplayText({ id: 'constructor' }, t)).toEqual({ name: 'constructor' })
   })
 })
 

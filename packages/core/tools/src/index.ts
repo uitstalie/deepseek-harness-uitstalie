@@ -18,18 +18,12 @@ import type { ToolCandidate, ToolSource } from './entries.ts'
 import type { ToolStep } from './step.ts'
 import { ToolExecutionPipeline } from './pipeline.ts'
 import { executeToolBatch } from './batch.ts'
+import './types.ts'
 
 declare module '@deepseek-ai/dsh-system-prompt' {
   interface AssembleContext {
     /** Model step whose declared entries the assembly lists; absent when inspecting the root's current entries. */
     toolStep?: ToolStep
-  }
-}
-
-declare module '@deepseek-ai/dsh-llm' {
-  interface MessageSourceMap {
-    /** Tool availability changes supplied by the tool registry. */
-    'tool-registry': { kind: 'tool-registry' }
   }
 }
 
@@ -321,13 +315,13 @@ export class ToolsService extends Service implements ToolRegistry {
   restrictTo(names: readonly string[]): () => void {
     const scope = scopeOf(this.ctx)
     if (scope === undefined) {
-      throw new Error('tools.restrictTo() requires a scoped context (agent.ctx): a context-global restriction would mask every agent — deny the tool for the intended agent instead')
+      throw /* plain-error: legacy */ new Error('tools.restrictTo() requires a scoped context (agent.ctx): a context-global restriction would mask every agent — deny the tool for the intended agent instead')
     }
     if (names.length === 0) {
-      throw new Error('tools.restrictTo([]) is a no-op: name at least one tool to keep')
+      throw /* plain-error: legacy */ new Error('tools.restrictTo([]) is a no-op: name at least one tool to keep')
     }
     if (names.includes(RUN_CODE_NAME)) {
-      throw new Error(`tools.restrictTo() cannot name reserved PTC program entry "${RUN_CODE_NAME}"`)
+      throw /* plain-error: legacy */ new Error(`tools.restrictTo() cannot name reserved PTC program entry "${RUN_CODE_NAME}"`)
     }
     const compiled: CompiledToolRestriction = { only: new Set(names) }
     return this.layers.effect(this.ctx, layer => layer.restrictions.append(compiled), { label: 'tools.restrictTo()' })

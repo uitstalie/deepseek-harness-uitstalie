@@ -8,7 +8,7 @@
  *
  * @module dsh-llm-pi-ai/catalog-source
  */
-import { FiberState, Service } from '@deepseek-ai/cordis'
+import { Service } from '@deepseek-ai/cordis'
 import type { Context } from '@deepseek-ai/cordis'
 import type { PiAiModelProfile } from './catalog.ts'
 
@@ -114,7 +114,7 @@ export class PiAiCatalogRegistry extends Service implements PiAiCatalogs {
         active = undefined
         this.registrations.delete(source.id)
         // A stopping adapter releases its routes and sources itself.
-        if (this.owner.fiber.state === FiberState.ACTIVE) this.commit()
+        if (this.owner.fiber.isLive) this.commit()
       }
     }, 'piAiCatalogs.register()')
     const handle = (() => void dispose()) as PiAiCatalogRegistration

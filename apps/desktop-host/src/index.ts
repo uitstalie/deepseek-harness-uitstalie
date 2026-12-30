@@ -176,14 +176,14 @@ async function main(): Promise<void> {
   control.updateTasks = installDesktopUpdateTaskControl(ctx)
   control.quitInspection = installDesktopQuitInspection(ctx)
   if (frameReceiverPath !== undefined) ctx.provide('desktopFrameReceiver', { path: frameReceiverPath })
-  await ctx.plugin(sharedTexture)
+  await ctx.use(sharedTexture)
   installPlatformSessionPublisher(ctx, (session) => {
     if (process.connected) process.send?.({ type: 'platform-session', session })
   })
   installDesktopAttention(ctx, (event) => {
     if (process.connected) process.send?.({ type: 'notification', event })
   })
-  await ctx.plugin(DesktopAuthentication, { readSecret: () => secret }).await()
+  await ctx.use(DesktopAuthentication, { readSecret: () => secret }).await()
   if (!canPublish()) return
   const admission = ctx.connection.authentication.authenticate({
     headers: { cookie: `dsh-desktop-session=${secret}` },

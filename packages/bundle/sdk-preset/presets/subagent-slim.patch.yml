@@ -1,10 +1,4 @@
 # Generated from packages/bundle/web-app/presets/subagent-slim.patch.yml by `pnpm run gen-sdk-preset-patches`; edit that file.
-# Agent preset subagent-slim: a spawned worker's minimal face.
-#
-# Derivation, not a copy: `extends` resolves the cordis rows, `remove` drops
-# dispatch, planning, delivery, web, and intent-contract rows, and `add` mounts
-# the tool face.
-# `bash` and `pwsh` are both allowed: a deployment registers one of them.
 - insert:
     - id: preset-subagent-slim
       name: '@deepseek-ai/dsh-agent-preset'
@@ -24,26 +18,22 @@
           - command-goal
           - tool-goal
           - tool-cordis
+          - tool-cua
           - tool-plugin-manager
           - tool-plugin-market
-          # Group children precede the group that holds them.
           - tool-subagent-control
           - tool-subagent
           - tool-subagent-fork
           - tool-ask-user
           - intent-contract
-          # `planning` holds only `plan-mode`, which this role does not get.
           - plan-mode
           - planning
           - tool-web
           - present
-        # `override` replaces the inherited Creator persona prefix; `remove` plus
-        # `add` cannot restate a row, because removal runs before the append.
         override:
           - id: persona
             config:
-              prefix: |-
-                You are {{name}}, running inside DeepSeek Harness on {{model}}, serving as the {{seat}}.
+              prefix: You are {{name}}, running inside DeepSeek Harness on {{model}}, serving as the {{seat}}.
         add:
           - id: tool-face
             name: '@deepseek-ai/dsh-agent-preset/tool-face'

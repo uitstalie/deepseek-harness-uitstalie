@@ -32,6 +32,7 @@
           - tool-todo
           - tool-web
           - tool-registry-ptc
+          - tool-cua
           - present
           - tool-document
           - tool-plugin-manager

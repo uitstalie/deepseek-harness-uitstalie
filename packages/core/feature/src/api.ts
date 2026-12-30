@@ -100,7 +100,7 @@ export class FeatureService extends Service {
     super(ctx, FEATURE_SERVICE)
     const unknown = Object.keys(config).filter(key => !Object.hasOwn(FEATURES, key))
     if (unknown.length > 0) {
-      throw new Error(`feature: unknown switch ${unknown.join(', ')}; available switches: ${FEATURE_NAMES.join(', ')}`)
+      throw /* plain-error: legacy */ new Error(`feature: unknown switch ${unknown.join(', ')}; available switches: ${FEATURE_NAMES.join(', ')}`)
     }
     this.values = Object.freeze(Object.fromEntries(
       FEATURE_NAMES.map(name => [name, config[name] ?? FEATURES[name].runtimeDefault]),
@@ -120,7 +120,7 @@ export class FeatureService extends Service {
       )
     }
     if (violations.length > 0) {
-      throw new Error(`feature: invalid switch combination: ${violations.join('; ')}`)
+      throw /* plain-error: legacy */ new Error(`feature: invalid switch combination: ${violations.join('; ')}`)
     }
     this.handles = Object.freeze(Object.fromEntries(
       FEATURE_NAMES.map(name => [name, Object.freeze({

@@ -21,9 +21,8 @@ import type {
   SessionFeedbackRecordResult,
 } from './types.ts'
 
-export type * from './types.ts'
-
 export { FEEDBACK_CATEGORIES } from './categories.ts'
+export type * from './types.ts'
 
 export const name = 'command-feedback'
 export const inject = ['commands']
@@ -103,7 +102,7 @@ export class SessionFeedbackService extends TypertRemoteService {
  * @param ctx - Host context.
  */
 export function apply(ctx: Context): void {
-  ctx.plugin(SessionFeedbackService)
+  ctx.use(SessionFeedbackService)
   ctx.commands.register({
     definitionId: brandString<CommandDefinitionId>('@deepseek-ai/dsh-command-feedback'),
     name: 'feedback',

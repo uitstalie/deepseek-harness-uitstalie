@@ -48,7 +48,7 @@ import type { Config as ToolSessionQueryConfig } from '@deepseek-ai/dsh-tool-ses
 import * as ToolSessionQuery from '@deepseek-ai/dsh-tool-session-query'
 import { checkpointRowsOf, createLiveSession } from '@deepseek-ai/dsh-agent-loop-testkit'
 
-declare module '@deepseek-ai/dsh-llm' {
+declare module '@deepseek-ai/dsh-llm/types' {
   interface MessageSourceMap {
     'test': { kind: 'test' } & ContextFormed
   }
@@ -230,7 +230,7 @@ interface Mounted {
 }
 
 async function registerTurnBoundary(ctx: Context): Promise<void> {
-  await ctx.plugin(AgentRegistry)
+  await ctx.use(AgentRegistry)
 }
 
 async function mount(
@@ -241,18 +241,18 @@ async function mount(
 ): Promise<Mounted> {
   const ctx = new Context()
   activeContexts.push(ctx)
-  await ctx.plugin(FeatureService, feature)
-  await ctx.plugin(SessionStore)
-  await ctx.plugin(PersistedSessionDataService)
-  await ctx.plugin(SessionProjectionRegistry)
+  await ctx.use(FeatureService, feature)
+  await ctx.use(SessionStore)
+  await ctx.use(PersistedSessionDataService)
+  await ctx.use(SessionProjectionRegistry)
   await registerTurnBoundary(ctx)
-  await ctx.plugin(SystemPrompt)
-  await ctx.plugin(ToolRuntime)
-  await ctx.plugin(NativeToolRegistry)
-  if (enforceTimeout) await ctx.plugin(TimeoutPolicy)
-  await ctx.plugin(FakeQuery)
-  await ctx.plugin(FakeSearch)
-  const fiber = await ctx.plugin(ToolSessionQuery, config)
+  await ctx.use(SystemPrompt)
+  await ctx.use(ToolRuntime)
+  await ctx.use(NativeToolRegistry)
+  if (enforceTimeout) await ctx.use(TimeoutPolicy)
+  await ctx.use(FakeQuery)
+  await ctx.use(FakeSearch)
+  const fiber = await ctx.use(ToolSessionQuery, config)
   const caller = await createSession(ctx, 'caller', callerCwd ?? undefined, 10)
   openStep(caller)
   let calls = 0
@@ -1645,16 +1645,16 @@ describe('search paging, prior-history bounds, titles, and cancellation', () => 
   it('rejects current-session search before any step has started', async () => {
     const ctx = new Context()
     activeContexts.push(ctx)
-    await ctx.plugin(SessionStore)
-    await ctx.plugin(PersistedSessionDataService)
-    await ctx.plugin(SessionProjectionRegistry)
-    await ctx.plugin(SystemPrompt)
-    await ctx.plugin(ToolRuntime)
-    await ctx.plugin(NativeToolRegistry)
-    await ctx.plugin(FakeQuery)
-    await ctx.plugin(FakeSearch)
-    await ctx.plugin(AgentRegistry)
-    await ctx.plugin(ToolSessionQuery)
+    await ctx.use(SessionStore)
+    await ctx.use(PersistedSessionDataService)
+    await ctx.use(SessionProjectionRegistry)
+    await ctx.use(SystemPrompt)
+    await ctx.use(ToolRuntime)
+    await ctx.use(NativeToolRegistry)
+    await ctx.use(FakeQuery)
+    await ctx.use(FakeSearch)
+    await ctx.use(AgentRegistry)
+    await ctx.use(ToolSessionQuery)
     const session = await createSession(ctx, 'no-boundary-caller', '/work')
     const result = await executeToolFixture(ctx, {
       name: 'session_event_search',

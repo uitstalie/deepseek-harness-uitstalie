@@ -35,6 +35,7 @@
           - planning
           - tool-web
           - tool-cordis
+          - tool-cua
           - tool-defer
           - skill-filesystem
           - tool-skill

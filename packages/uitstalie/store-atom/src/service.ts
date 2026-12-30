@@ -642,8 +642,11 @@ export function createDshStore(ctx: Context, ensureRoot: boolean, mutations?: St
     const policy = policyFor(scope, session)
     try {
       const outcome = intent.kind === 'create'
-        ? await writeText(target, content, { kind: 'createIfAbsent' }, signal, policy)
-        : await writeText(target, content, { kind: 'replaceIfVersion', version: FsVersion(intent.expected) }, signal, policy)
+        ? await writeText(target, content, { createMode: 0o644, expected: { kind: 'createIfAbsent' } }, signal, policy)
+        : await writeText(target, content, {
+          createMode: 0o644,
+          expected: { kind: 'replaceIfVersion', version: FsVersion(intent.expected) },
+        }, signal, policy)
       writeTimes.set(`${root}\u0000${displayPath}`, { version: String(outcome.version), at: new Date().toISOString() })
       return { path: displayPath, version: outcome.version }
     } catch (error: unknown) {

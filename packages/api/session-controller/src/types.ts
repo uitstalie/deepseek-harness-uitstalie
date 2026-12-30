@@ -3,10 +3,10 @@
 import type {} from '@deepseek-ai/dsh-agent/types'
 import type {
   ImageAttachmentLimits, ImageAttachmentRef, ImageMediaType,
-} from '@deepseek-ai/dsh-attachment'
+} from '@deepseek-ai/dsh-attachment/types'
 import type { Branded } from '@deepseek-ai/dsh-brand'
 import type { LlmAttemptId, MessageId } from '@deepseek-ai/dsh-llm/types'
-import type { TextBlock } from '@deepseek-ai/dsh-llm'
+import type { TextBlock } from '@deepseek-ai/dsh-llm/types'
 import type { SessionId, SessionOrigin, SessionSeq, SessionSeqCursor } from '@deepseek-ai/dsh-session/types'
 import type { SessionProjectionMap, SessionProjectionSummaryExcluded, SessionProjectionSummaryValues } from '@deepseek-ai/dsh-session-projection/types'
 import type { SessionSearchField, SessionSearchHighlightSpan, SessionSearchStreamFrame } from '@deepseek-ai/dsh-session-search/types'
@@ -355,9 +355,11 @@ export interface SessionPromptRequest {
   readonly clientTimeZone?: string
 }
 
-/** Receipt after one prompt enters the target Agent inbox. */
+/** Receipt after one prompt enters the target Agent inbox or direct step admission. */
 export interface SessionPromptValue {
   readonly accepted: true
+  /** True when the prompt bypassed the pending queue directly into step admission. */
+  readonly admitted?: boolean
 }
 
 /** Durable image read request. */
@@ -409,7 +411,7 @@ export interface SessionCancelValue {
 /** Client-minted prompt identity used to reconcile optimistic and durable messages. */
 export type SessionRequestId = Branded<'session-request-id'>
 
-declare module '@deepseek-ai/dsh-llm' {
+declare module '@deepseek-ai/dsh-llm/types' {
   interface MessageSourceMap {
     /**
      * Browser prompt correlation, optional Host-validated time zone, and the

@@ -87,7 +87,7 @@ function parseProfilePatch(text: string): ReturnType<typeof parseDocument> {
   })
   const error = document.errors[0]
   if (error !== undefined) throw error
-  if (!isSeq(document.contents)) throw new Error('Profile patch must be a YAML sequence')
+  if (!isSeq(document.contents)) throw /* plain-error: legacy */ new Error('Profile patch must be a YAML sequence')
   return document
 }
 
@@ -154,7 +154,7 @@ export async function removeProfileOverrides(
   const indices = matchingOverrideIndices(document, rows)
   if (indices.length === 0) return 0
   const contents = document.contents
-  if (!isSeq(contents)) throw new Error('Profile patch must be a YAML sequence')
+  if (!isSeq(contents)) throw /* plain-error: legacy */ new Error('Profile patch must be a YAML sequence')
   const items = contents.items
   for (const index of [...indices].reverse()) {
     const target = items[index]

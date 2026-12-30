@@ -7,7 +7,7 @@ import { createUserMessage, type ToolCallId } from '@deepseek-ai/dsh-llm'
 import { resolveAdapterOptions } from '../../src/config.ts'
 import { serialize } from '../../src/serialize.ts'
 
-declare module '@deepseek-ai/dsh-llm' {
+declare module '@deepseek-ai/dsh-llm/types' {
   interface MessageSourceMap {
     'messages-input-history-snapshot': { kind: 'messages-input-history-snapshot' }
   }

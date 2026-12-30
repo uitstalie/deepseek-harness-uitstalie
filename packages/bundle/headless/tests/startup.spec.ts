@@ -104,8 +104,8 @@ export const apply = ctx => globalThis.__headlessStartupApply(ctx)
   globals.__headlessStartupObserved = observed
 
   const ctx = new Context()
-  await ctx.plugin(FeatureService, { headlessPolicy: options.headlessPolicy ?? true })
-  await ctx.plugin(Loader)
+  await ctx.use(FeatureService, { headlessPolicy: options.headlessPolicy ?? true })
+  await ctx.use(Loader)
   ctx.loader.builtins.include = Include
   provideCmdline(ctx, { args, exit: code => void observed.exits.push(code) })
   await ctx.loader.create({ name: 'cordis:include', config: { path: pathToFileURL(join(dir, 'cordis.yml')).href } })

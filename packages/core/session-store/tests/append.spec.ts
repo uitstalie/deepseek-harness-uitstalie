@@ -83,8 +83,8 @@ describe('multiple Session appends', () => {
   it('publishes each member after the complete log and surface are committed', async () => {
     const ctx = new Context()
     onTestFinished(async () => { await ctx.fiber.dispose() })
-    await ctx.plugin(SessionStore)
-    await ctx.plugin(MemorySessionDataService)
+    await ctx.use(SessionStore)
+    await ctx.use(MemorySessionDataService)
     const session = (await fixtureLive(ctx, brandString<SessionId>('observed-append')))
     const observed: number[] = []
     ctx.on('session/event', (current, event) => {
@@ -146,8 +146,8 @@ describe('multiple Session appends', () => {
   it('contains a reentrant append while publishing the remaining members', async () => {
     const ctx = new Context()
     onTestFinished(async () => { await ctx.fiber.dispose() })
-    await ctx.plugin(SessionStore)
-    await ctx.plugin(MemorySessionDataService)
+    await ctx.use(SessionStore)
+    await ctx.use(MemorySessionDataService)
     const session = (await fixtureLive(ctx, brandString<SessionId>('reentrant-batch')))
     const observed: number[] = []
     const warnings: string[] = []
@@ -172,8 +172,8 @@ describe('multiple Session appends', () => {
   it('detaches only after every member has been observed', async () => {
     const ctx = new Context()
     onTestFinished(async () => { await ctx.fiber.dispose() })
-    await ctx.plugin(SessionStore)
-    await ctx.plugin(MemorySessionDataService)
+    await ctx.use(SessionStore)
+    await ctx.use(MemorySessionDataService)
     const session = (await fixturePrepared(ctx, brandString<SessionId>('detached-append')))
     const detach = ctx.sessions.enter(session)
     ctx.sessions.announce(session)
@@ -230,8 +230,8 @@ describe('multiple Session appends', () => {
   it('rejects the entire group when dispatch validation vetoes its last event', async () => {
     const ctx = new Context()
     onTestFinished(async () => { await ctx.fiber.dispose() })
-    await ctx.plugin(SessionStore)
-    await ctx.plugin(MemorySessionDataService)
+    await ctx.use(SessionStore)
+    await ctx.use(MemorySessionDataService)
     const session = (await fixtureLive(ctx, brandString<SessionId>('veto-batch')))
     const observed: number[] = []
     ctx.on('session/event', (current, event) => {

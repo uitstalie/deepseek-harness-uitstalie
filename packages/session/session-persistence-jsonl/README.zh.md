@@ -82,7 +82,7 @@ JSONL fork 创建先等待本进程中的父写者存储其已接受的事件（
 
 历史代际迁移采用同一前提：已发布解码器在可恢复模式下拒绝的行通过恢复器的已提交行失败上报，因此迁移解析器既不会让已提交字节前沿越过该行，也不会发布缩短的后继。
 
-卸载后端时，会先等待经由 `sessionPersistence` 注入所触发的消费者卸载，再移除实时事件监听器、排空并关闭剩余句柄。消费者必须在该注入作用域中注册清理；无依赖关系的作用域，以及显式关闭的 Session 或句柄，各自遵循其生命周期。通过代码挂载时，使用插件命名空间（`import * as JsonlSessionPersistence from '@deepseek-ai/dsh-session-persistence-jsonl'`）调用 `ctx.plugin`，并通过 `ctx.sessionPersistence` 访问存储。
+卸载后端时，会先等待经由 `sessionPersistence` 注入所触发的消费者卸载，再移除实时事件监听器、排空并关闭剩余句柄。消费者必须在该注入作用域中注册清理；无依赖关系的作用域，以及显式关闭的 Session 或句柄，各自遵循其生命周期。通过代码挂载时，使用插件命名空间（`import * as JsonlSessionPersistence from '@deepseek-ai/dsh-session-persistence-jsonl'`）调用 `ctx.use`，并通过 `ctx.sessionPersistence` 访问存储。
 
 ### 删除会话
 

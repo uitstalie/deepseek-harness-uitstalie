@@ -539,7 +539,7 @@ function readRegistry(ctx: Context): readonly Workspace[] {
   try {
     const rows = registry.list()
     if (!Array.isArray(rows)) {
-      throw new Error(`workspaceRegistry.list() returned ${typeof rows} instead of an array`)
+      throw /* plain-error: legacy */ new Error(`workspaceRegistry.list() returned ${typeof rows} instead of an array`)
     }
     return rows
   } catch (error: unknown) {
@@ -892,12 +892,12 @@ async function writeFileAtomic(
   const parentTarget = await fs.resolve(parent, signal === undefined ? {} : { signal })
   const parentInfo = await fs.stat(parentTarget, signal)
   if (parentInfo === undefined) await fs.mkdir(parentTarget, signal, policy)
-  else if (parentInfo.type !== 'directory') throw new Error(`workspace_index target parent is not a directory: ${parent}`)
+  else if (parentInfo.type !== 'directory') throw /* plain-error: legacy */ new Error(`workspace_index target parent is not a directory: ${parent}`)
   const resolved = await fs.resolve(target.path, signal === undefined ? {} : { signal })
   const intent = target.oldVersion === undefined
     ? { kind: 'createIfAbsent' as const }
     : { kind: 'replaceIfVersion' as const, version: target.oldVersion }
-  await fs.writeText(resolved, target.text, intent, signal, policy)
+  await fs.writeText(resolved, target.text, { createMode: 0o644, expected: intent }, signal, policy)
 }
 
 /** Compare a generated file's old/new text and record the line delta. */
@@ -929,7 +929,7 @@ async function planRefresh(
   assertWorkspaceStructureScope(scope, model.currentRoot, model.currentRoot)
   const agentsPath = join(model.currentRoot, 'AGENTS.md')
   const agentsRead = await readFileState(fs, agentsPath, signal)
-  if (agentsRead.kind === 'error') throw new Error(`workspace_index cannot read ${agentsPath}: ${agentsRead.message}`)
+  if (agentsRead.kind === 'error') throw /* plain-error: legacy */ new Error(`workspace_index cannot read ${agentsPath}: ${agentsRead.message}`)
   const oldAgents = agentsRead.kind === 'file' ? agentsRead.text : undefined
   const marker = oldAgents === undefined ? { kind: 'missing' as const } : parseWorkspaceIndexMarker(oldAgents)
   if (marker.kind === 'invalid') {
@@ -951,7 +951,7 @@ async function planRefresh(
     const rendered = renderStructureForWorkspace(model, scan, structurePath, updated, maxEntries)
     truncated.push(...rendered.truncated)
     const read = await readFileState(fs, structurePath, signal)
-    if (read.kind === 'error') throw new Error(`workspace_index cannot read ${structurePath}: ${read.message}`)
+    if (read.kind === 'error') throw /* plain-error: legacy */ new Error(`workspace_index cannot read ${structurePath}: ${read.message}`)
     targets.push({
       path: structurePath,
       text: rendered.text,
@@ -962,7 +962,7 @@ async function planRefresh(
     const rendered = renderIndexForModel(model, indexPath, updated, maxEntries)
     truncated.push(...rendered.truncated)
     const read = await readFileState(fs, indexPath, signal)
-    if (read.kind === 'error') throw new Error(`workspace_index cannot read ${indexPath}: ${read.message}`)
+    if (read.kind === 'error') throw /* plain-error: legacy */ new Error(`workspace_index cannot read ${indexPath}: ${read.message}`)
     targets.push({
       path: indexPath,
       text: rendered.text,

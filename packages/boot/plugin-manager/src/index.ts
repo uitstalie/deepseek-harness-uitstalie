@@ -30,7 +30,7 @@ import {
   orderBundlesWithRequires, parseBundleRequires,
 } from '@deepseek-ai/dsh-app-boot'
 import {
-  OPTIONAL_BUNDLES, OFFICIAL_ON_DEMAND_CATALOG, PROTECTED_PLUGINS, profileSelectedOptionalBundles,
+  OPTIONAL_BUNDLES, OFFICIAL_ON_DEMAND_CATALOG, PROTECTED_PLUGINS, profileSelectedOptionalBundles, cordisPackageAlias,
 } from '@deepseek-ai/dsh-official-bundles'
 import {
   BUNDLED_PLUGINS_DIR, bundledPluginTarget, defaultBundledPluginsFor, measureCleanupPath,
@@ -124,6 +124,12 @@ const ANSI_SEQUENCE = /\x1b\[[0-9;]*m/g
 
 /** Preserve the exact observed diagnostic, including non-Error failures. */
 function messageOf(error: unknown): string { return error instanceof Error ? error.message : String(error) }
+
+/** Whether management needs a plugin package, under either name of an aliased Cordis package pair. */
+function isProtectedPlugin(name: string): boolean {
+  const alias = cordisPackageAlias(name)
+  return PROTECTED_PLUGINS.has(name) || (alias !== undefined && PROTECTED_PLUGINS.has(alias))
+}
 
 /** An expected refusal keeps its code; anything else becomes an operation error carrying its exact diagnostic. */
 function managementError(error: unknown): ManagementError {
@@ -586,7 +592,7 @@ export class PluginManager extends TypertRemoteService {
       const actual = [...this.ctx.loader.entries()].find(row => row.id === entry.entryId)
       const candidates = rows.filter(row => row.id === actual?.options.id)
       const candidate = candidates[0]
-      if (PROTECTED_PLUGINS.has(entry.moduleName) || entry.entryId === this.ownerEntryId) {
+      if (isProtectedPlugin(entry.moduleName) || entry.entryId === this.ownerEntryId) {
         return { ...entry, readOnlyReason: 'management-required' as const }
       }
       if (candidate === undefined || candidates.length > 1 || candidate.name !== entry.moduleName
@@ -1619,7 +1625,7 @@ export class PluginManager extends TypertRemoteService {
           if (failedAt !== 'registry' || index === plan.length - 1) break
         }
         /* v8 ignore next -- the plan is never empty, so a run always settled */
-        if (run === undefined) throw new Error('no registry was asked')
+        if (run === undefined) throw /* plain-error: legacy */ new Error('no registry was asked')
         // A terminated run reports no usable exit status, so neither its files nor its bundle are trusted.
         const succeeded = run.exitCode === 0 && run.timedOut !== true
         if (succeeded) delete result.failedAt
@@ -1629,7 +1635,7 @@ export class PluginManager extends TypertRemoteService {
           catch (error) {
             this.ownerContext.logger.warn('Could not read pending build approvals after pnpm failed', error)
           }
-          throw new Error(run.output)
+          throw /* plain-error: legacy */ new Error(run.output)
         }
         const after = readProfileManifest('dsh', this.profile.dir).dependencies ?? {}
         const installed = Object.keys(after).filter(name => before[name] !== after[name])
@@ -1752,7 +1758,7 @@ export class PluginManager extends TypertRemoteService {
           if (entry === undefined || !entry.removable) throw new ManagementFailure('not-removable')
           if (this.ownerContext.get('hmr') === undefined && (this.profile.startedBundles.includes(item)
             || (entry.error === undefined && this.bundleRows(item).some(row => [...this.ctx.loader.entries()]
-              .some(live => live.options.id === row.id && live.fiber !== undefined))))) {
+              .some(live => live.options.id === row.id && live.fiber?.isDisposed === false))))) {
             throw new ManagementFailure('stop-profile')
           }
         }
@@ -1782,7 +1788,7 @@ export class PluginManager extends TypertRemoteService {
       }
       if (this.ownerContext.get('hmr') === undefined && (this.profile.startedBundles.includes(name)
         || (bundle.error === undefined && this.bundleRows(name).some(row => [...this.ctx.loader.entries()]
-          .some(entry => entry.options.id === row.id && entry.fiber !== undefined))))) {
+          .some(entry => entry.options.id === row.id && entry.fiber?.isDisposed === false))))) {
         throw new ManagementFailure('stop-profile')
       }
       const contributions = bundle.error === undefined ? this.bundleRows(name) : []
@@ -1790,7 +1796,7 @@ export class PluginManager extends TypertRemoteService {
         await this.selectBundle(name, false)
         Object.assign(result, await this.reload())
       }
-      if ([...this.ctx.loader.entries()].some(entry => entry.fiber?.uid != null
+      if ([...this.ctx.loader.entries()].some(entry => entry.fiber?.isDisposed === false
         && contributions.some(row => row.id === entry.options.id && row.name === entry.options.name))) {
         throw new ManagementFailure('bundle-in-use')
       }
@@ -2164,7 +2170,7 @@ export class PluginManager extends TypertRemoteService {
       // Unreadable bundles contribute no new rows; listBundles reports their diagnostics.
       return false
     }
-    const protectedBundle = rows.some(row => PROTECTED_PLUGINS.has(row.name) || `include:${row.id}` === this.ownerEntryId)
+    const protectedBundle = rows.some(row => isProtectedPlugin(row.name) || `include:${row.id}` === this.ownerEntryId)
     if (protectedBundle) this.managementBundles.add(name)
     return protectedBundle
   }

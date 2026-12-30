@@ -64,13 +64,13 @@ describe.skipIf(!isWin32 || !pwshAvailable() || !confinementAvailable)('pwsh-san
     escapeFile = join(scratchRoot, 'escaped.txt')
 
     const ctx = new Context()
-    await ctx.plugin(LocalSandboxProvider, {})
+    await ctx.use(LocalSandboxProvider, {})
     // The policy service reads its mode through a Session projection.
-    await ctx.plugin(PersistedSessionDataService)
-    await ctx.plugin(SessionProjectionRegistry)
-    await ctx.plugin(SandboxPolicyService, { mode: 'workspace-write', workspaceRoot: writableDir })
-    await ctx.plugin(LocalSubprocessRuntime)
-    await ctx.plugin(SandboxPwshExecutor, {})
+    await ctx.use(PersistedSessionDataService)
+    await ctx.use(SessionProjectionRegistry)
+    await ctx.use(SandboxPolicyService, { mode: 'workspace-write', workspaceRoot: writableDir })
+    await ctx.use(LocalSubprocessRuntime)
+    await ctx.use(SandboxPwshExecutor, {})
     executor = ctx.shell as SandboxPwshExecutor
   })
 

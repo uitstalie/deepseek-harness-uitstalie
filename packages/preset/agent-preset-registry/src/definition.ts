@@ -1,6 +1,7 @@
 /** Declarative preset configuration and YAML validation. */
 import type { EntryOptions, JsExpr } from '@deepseek-ai/cordis-plugin-loader'
 import type { BuiltInPresetCopyKey } from './types.ts'
+import type { PRESET_AVAILABILITIES } from './display.ts'
 
 /**
  * Tier role a preset declares. This is the preset-side vocabulary; the Agent
@@ -58,6 +59,8 @@ export interface PresetDefinition {
   readonly override?: readonly PresetRowOverride[]
   /** Rows appended after the base's rows, in declaration order; requires `extends`. */
   readonly add?: readonly (Omit<EntryOptions, 'id' | 'disabled'> & { id?: string; disabled?: EntryOptions['disabled'] | JsExpr })[]
+  /** Hidden presets can still run by id. Legacy presets join the picker when enabled in Settings. */
+  readonly availability?: typeof PRESET_AVAILABILITIES[number]
   /** Own rows of a preset that declares no base; a derived preset declares `extends` instead. */
   readonly plugins?: readonly (Omit<EntryOptions, 'id' | 'disabled'> & { id?: string; disabled?: EntryOptions['disabled'] | JsExpr })[]
 }

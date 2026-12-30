@@ -38,12 +38,12 @@ async function harness(
 ): Promise<{ ctx: Context; agents: ApiSessionAgentController }> {
   const ctx = new Context()
   roots.push(ctx)
-  await ctx.plugin(TypertRegistry)
-  await ctx.plugin(SessionStore)
-  await ctx.plugin(PersistedSessionDataService)
-  await ctx.plugin(SessionProjectionRegistry)
-  await ctx.plugin(AgentRegistry)
-  await ctx.plugin(FeatureService, { workspaceRole: options.workspaceRole ?? true })
+  await ctx.use(TypertRegistry)
+  await ctx.use(SessionStore)
+  await ctx.use(PersistedSessionDataService)
+  await ctx.use(SessionProjectionRegistry)
+  await ctx.use(AgentRegistry)
+  await ctx.use(FeatureService, { workspaceRole: options.workspaceRole ?? true })
   await mountTestPersistence(ctx)
   await installSessionReadTestServices(ctx)
   if (options.fs !== false) {

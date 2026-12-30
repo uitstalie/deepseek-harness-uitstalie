@@ -125,7 +125,7 @@ export async function createStoreFile(
   sandboxPolicy?: SandboxExecutionPolicy,
 ): Promise<StoreCreateResult> {
   const target = await fileSystem.resolve(absolutePath, signal === undefined ? {} : { signal })
-  await fileSystem.writeText(target, content, { kind: 'createIfAbsent' }, signal, sandboxPolicy)
+  await fileSystem.writeText(target, content, { createMode: 0o644, expected: { kind: 'createIfAbsent' } }, signal, sandboxPolicy)
   return { path: displayPath, kind: 'file' }
 }
 

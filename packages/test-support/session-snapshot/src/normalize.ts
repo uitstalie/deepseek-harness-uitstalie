@@ -121,7 +121,13 @@ function cwdSpellings(ctx: NormalizeContext): string[] {
   const macAliases = spellings
     .filter(spelling => spelling.startsWith('/') && !spelling.startsWith('/private/'))
     .map(spelling => `/private${spelling}`)
-  return [...new Set([...spellings, ...macAliases])]
+  const plain = [...new Set([...spellings, ...macAliases])]
+  // Runtime-context text can quote a Windows cwd through JSON.stringify, so
+  // its backslashes arrive doubled; tokenize those spellings as well.
+  const escaped = plain
+    .map(spelling => JSON.stringify(spelling).slice(1, -1))
+    .filter(spelling => !plain.includes(spelling))
+  return [...new Set([...plain, ...escaped])]
     .sort((left, right) => right.length - left.length)
 }
 

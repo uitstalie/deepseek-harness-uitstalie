@@ -30,7 +30,10 @@ if (!Number.isSafeInteger(workers) || workers < 1 || String(workers) !== workerR
   throw new Error(`DSH_WEB_SNAPSHOT_WORKERS must be a positive integer, got ${JSON.stringify(workerRaw)}.`)
 }
 const lane = resolveWebSnapshotLane(process.env.DSH_WEB_SNAPSHOT_SHARD)
-const invocation = pnpmInvocation(['exec', 'vitest', 'run', '--config', 'vitest.web.config.ts'])
+const runner = process.env.CI === 'true' && process.env.DSH_SNAPSHOT === 'replay'
+  ? ['tsx', 'scripts/run-web-vitest.ts']
+  : ['vitest', 'run']
+const invocation = pnpmInvocation(['exec', ...runner, '--config', 'vitest.web.config.ts'])
 const listInvocation = pnpmInvocation(['exec', 'vitest', 'list', '--config', 'vitest.web.config.ts'])
 const shardArgs = lane.mode === 'pool' ? [`--shard=${String(lane.shard.index)}/${String(lane.shard.count)}`] : []
 const reportDirectory = await mkdtemp(join(tmpdir(), 'dsh-web-snapshot-report-'))

@@ -24,6 +24,7 @@
           - command-goal
           - tool-goal
           - tool-cordis
+          - tool-cua
           - tool-plugin-manager
           - tool-plugin-market
           # Group children precede the group that holds them: removal walks the
