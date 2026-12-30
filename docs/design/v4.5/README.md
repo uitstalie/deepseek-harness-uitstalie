@@ -86,6 +86,12 @@ Items carried into v4.5 for evaluation. Recording an item here neither changes t
 - Scope: unify code-convention checks for architecture and evolution discipline that the compiler, type checking, formatting, existing linter, duplication check, and tests do not catch; `writing_lint` continues to own non-code documents. Deterministic violations and semantic leads are separate, findings carry evidence, and uncovered checks are reported instead of passing silently.
 - Document: [code_lint rules and tool](code-lint-rules-and-tool.md). The document records the rule groups and stable IDs, rule metadata and single authority, tool and shared-engine architecture, output and blocking semantics, workflow and governance, and the staged MVP.
 
+### Tool-first FWK redesign
+
+- Status: design draft awaiting review; no implementation | 2026-12-30 | The earlier FWK redesign was rejected and its changes dropped. This replacement starts from the tools an agent calls; storage, revision, locking, and format rules follow only from what those tools actually do.
+- Direction: `fwk_guide` maintains the brief always-loaded guide in `AGENTS.md`, `fwk_index` maintains `.dsh/workspace/index.md` as the map, and `fwk_doc` and `fwk_dir` maintain the dedicated documents and topic directories behind the map. Tool prompts carry short imperative rules with their reasons; detailed rules stay in the referenced documents.
+- Document: [Tool-first FWK redesign](fwk-tool-first.md). It records the tool-first design order, the prompt text each tool carries, how reading and authoring rules flow through the tools, the minimal guarantee each operation needs, and the staged review and implementation sequence.
+
 ## Review items
 
 Review items newly added to v4.5 by the user. The audit report records conclusions and evidence; recording the review item and its findings did not by itself change the code, configuration, or frozen externalization decisions. Later P1 fixes or withdrawals are recorded in the audit; retained P2/P3 recommendations await user review and are not approved or implemented.

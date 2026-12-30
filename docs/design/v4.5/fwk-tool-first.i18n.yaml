@@ -1,0 +1,52 @@
+# Bilingual-pair consistency record for fwk-tool-first.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write docs/design/v4.5/fwk-tool-first.md
+/tool-first-fwk-redesign:
+  en: 72de6742d78f7c21
+  zh: a3688cd7b2b7cb26
+/tool-first-fwk-redesign/conclusion:
+  en: ccebd5ca2d4e7103
+  zh: 4dffc8d7553f6519
+/tool-first-fwk-redesign/design-from-the-callable-operation:
+  en: 0060b8870fb73e6d
+  zh: 5a3e2916b12db5b4
+/tool-first-fwk-redesign/three-layers-carry-rules:
+  en: 3ee3b9c4014bf38f
+  zh: 1c585a57d7e199c7
+/tool-first-fwk-redesign/three-layers-carry-rules/tool-prompts-state-the-rule-at-the-point-of-use:
+  en: fba4b702b8b64317
+  zh: 5f6b7ce97cfcc803
+/tool-first-fwk-redesign/three-layers-carry-rules/agents-md-holds-the-brief-always-loaded-guide:
+  en: a78d960d824d3b88
+  zh: 57af6dd4a1bbd7ad
+/tool-first-fwk-redesign/three-layers-carry-rules/index-md-holds-the-map:
+  en: 6877ea3f344c2a86
+  zh: 5ef258b7e3d9c65f
+/tool-first-fwk-redesign/three-layers-carry-rules/dedicated-documents-hold-the-detail:
+  en: 912b1066717ccc61
+  zh: 65b2da36c6a432f7
+/tool-first-fwk-redesign/the-first-four-tools:
+  en: d63a47e1f84960d1
+  zh: 2e7e436fdf1bdc27
+/tool-first-fwk-redesign/the-first-four-tools/fwk-guide:
+  en: 50e074089bcd34e6
+  zh: 4fdd631a8eed244a
+/tool-first-fwk-redesign/the-first-four-tools/fwk-index:
+  en: 6caacac1e4dace43
+  zh: 5bf214ed382c46da
+/tool-first-fwk-redesign/the-first-four-tools/fwk-doc:
+  en: d6a2ce35bf46b019
+  zh: cf44e08b89247ad4
+/tool-first-fwk-redesign/the-first-four-tools/fwk-dir:
+  en: bcea34a8f2ca76ed
+  zh: a753d026bade90aa
+/tool-first-fwk-redesign/typical-flows:
+  en: 9c874ffe82a0169c
+  zh: 52367dd4ae3e764e
+/tool-first-fwk-redesign/minimal-mechanics-behind-the-tools:
+  en: 8814e152330c4df6
+  zh: 578561c38532592f
+/tool-first-fwk-redesign/scope-and-sequence:
+  en: 6bce1d71632a077d
+  zh: 9efecd56784c2ab2
