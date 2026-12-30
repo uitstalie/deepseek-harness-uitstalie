@@ -7,7 +7,9 @@
  * sandbox policy gate, so a provider or a model tool consumes one interface
  * instead of assembling a store path or re-implementing the refusal matrix.
  *
- * Providers receive this service through injection.
+ * Providers receive this service through injection; the `.dsh` domain tools and
+ * the read-only sidebar Remote live in `@deepseek-ai/dsh-tool-dsh-store` and
+ * consume it.
  * @module @deepseek-ai/dsh-store-atom
  */
 
@@ -15,6 +17,7 @@ import type { Context } from '@deepseek-ai/cordis'
 import z from '@deepseek-ai/schemastery'
 import { DSH_STORE_SERVICE } from '@deepseek-ai/dsh-feature/constant'
 import { createDshStore } from './service.ts'
+import { assertReservedStoreTarget, installFsWriteBoundary, reservedStoreWriteDenial } from './boundary.ts'
 
 export const name = 'store-atom'
 /** The filesystem every store call reads and writes through. */
@@ -43,6 +46,8 @@ export type { NormalizedStorePath, StorePathLimits, StorePathRejection } from '.
 export {
   isMemoryPath,
   isProjectsPath,
+  isRulesPath,
+  isSkillsPath,
   MAX_TERMS_ENTRIES,
   PROJECT_DOCUMENT_NAMES,
   PROJECTION_DIGEST_PATTERN,
@@ -53,11 +58,16 @@ export {
   PROJECTS_DIRECTORY,
   PROJECTS_NAMESPACE_PATTERN,
   renderProjectionDocument,
+  RULES_NAMESPACE_PATTERN,
+  SKILLS_NAMESPACE_PATTERN,
   TERMS_DOCUMENT_HEADER,
   TERMS_ENTRY_PATTERN,
+  skillFrontmatterName,
   validateNamespaceContent,
 } from './namespaces.ts'
 export type { ProjectDocumentName, ProjectionDocumentName } from './namespaces.ts'
+export { RULES_DIRECTORY, rulesScanChanged, scanWorkspaceRules } from './rules.ts'
+export type { RulesScan, RulesScanOptions } from './rules.ts'
 export {
   createStoreFile,
   createStoreFolder,
@@ -78,6 +88,7 @@ export type { StorePolicy } from './policy.ts'
 export { createDshStore } from './service.ts'
 export type {
   DshStore,
+  StoreListedEntry,
   StoreCallOptions,
   StoreObservedWriteOptions,
   StoreReadResult,
@@ -98,5 +109,41 @@ export type {
  */
 export function apply(ctx: Context, config: Config): void {
   const ensureRoot = config.ensureRoot ?? true
-  ctx.provide(DSH_STORE_SERVICE, createDshStore(ctx, ensureRoot))
+  const fs = ctx.get('fs')
+  if (fs !== undefined) {
+    const writeText = fs.writeText.bind(fs)
+    const deleteFile = fs.deleteFile.bind(fs)
+    const remove = fs.remove.bind(fs)
+    const restoreBoundary = installFsWriteBoundary(fs)
+    ctx.effect(() => restoreBoundary)
+    ctx.provide(DSH_STORE_SERVICE, createDshStore(ctx, ensureRoot, { writeText, deleteFile, remove }))
+  } else {
+    ctx.provide(DSH_STORE_SERVICE, createDshStore(ctx, ensureRoot))
+  }
+  ctx.inject(['tools'], (scope) => {
+    scope.effect(() => scope.tools.guard((exec) => {
+      const reason = reservedStoreWriteDenial(exec)
+      return reason === undefined ? undefined : {
+        reason,
+        info: { name: 'StoreWriteBoundaryError', code: 'STORE_WRITE_BOUNDARY_DENIED' },
+      }
+    }))
+  })
+  scopeIntents(ctx)
+}
+
+/** Register the filesystem intent guards that back the tool-level boundary. */
+function scopeIntents(ctx: Context): void {
+  ctx.on('fs/write-intent', async (target, _actor, next) => {
+    assertReservedStoreTarget(ctx.fs, target)
+    return await next()
+  })
+  ctx.on('fs/edit-intent', async (target, _actor, next) => {
+    assertReservedStoreTarget(ctx.fs, target)
+    return await next()
+  })
+  ctx.on('fs/delete-intent', async (target, _actor, next) => {
+    assertReservedStoreTarget(ctx.fs, target)
+    return await next()
+  })
 }

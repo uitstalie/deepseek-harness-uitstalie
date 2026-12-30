@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "Ajustes de capacidades",
-    "description": "The empty FWK core bundle page shell and Plugins-page catalog sections."
+    "description": "Lista cada proveedor de capacidades con su estado, interruptor y enlace de ajustes."
   }
 }

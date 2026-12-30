@@ -57,10 +57,12 @@
 | `@deepseek-ai/dsh-experimental-tool-worktree` | `enter_worktree`, `exit_worktree` | `ctx.tools`, `ctx.worktrees`, `a calling Agent` | `tool/call`, `Git branch and checkout`, `workspace-root/change`, `tool/result` | `enter_worktree`: write<br>`exit_worktree`: write | - | 在 Web 和 Desktop 上通过变更请求与工作树组合包启用；其他 profile 可以选择独立组合包。`enter_worktree` 把 Session 移入名称在它所在检出的池中选中的工作树，没有同名工作树时在现有写权限下从固定的本地提交创建新分支与检出目录。`exit_worktree` 把 Session 送回它来自的检出目录；分支与检出目录保留。 |
 | `@deepseek-ai/dsh-tool-workspace-dependencies` | `load_workspace_dependencies` | `ctx.tools` | `tool/call`, `tool/result` | `load_workspace_dependencies`: write | - | - |
 | `@deepseek-ai/dsh-tool-web` | `web_fetch`、`web_search` | `ctx.tools`、`ctx.web`、`ctx.systemPrompt`、`ctx.agents` | `tool/call`、`tool/result` | `web_fetch`: read<br>`web_search`: read | - | web_search 和 web_fetch 将提供方选择置于 ctx.web 之后，使模型可见 schema 在更换后端时保持稳定。 |
+| `@deepseek-ai/dsh-tool-dsh-store` | `manage_rules`, `manage_skills`, `workspace_index` | `ctx.tools`, `ctx.fs`, `ctx.dafeiyu`, `an owning Agent session at execution time`, `ctx.sandboxPolicy in a confining composition` | `tool/call`, `fs/write-intent for writes and deletes`, `fs/observed after query presence/absence or successful mutation`, `tool/result` | `manage_rules`: write<br>`manage_skills`: write<br>`workspace_index`: write | `manage_rules`: write<br>`manage_skills`: write<br>`workspace_index`: write | - |
 | `@deepseek-ai/dsh-workspace-tools` | `ask_user_question_plus`, `read_inputs`, `workspace_artifacts`, `workspace_context`, `workspace_judgment`, `workspace_message`, `workspace_message_edit`, `workspace_message_read`, `workspace_message_retract`, `workspace_message_retry`, `workspace_message_send`, `workspace_message_status`, `workspace_overview`, `workspace_records`, `workspace_sessions`, `workspace_sessions_abort`, `workspace_sessions_append`, `workspace_sessions_archive`, `workspace_sessions_compact`, `workspace_sessions_delete`, `workspace_sessions_fork`, `workspace_sessions_get`, `workspace_sessions_job_adopt`, `workspace_sessions_job_kill`, `workspace_sessions_list`, `workspace_sessions_list_workspaces`, `workspace_sessions_prompt`, `workspace_sessions_run`, `workspace_sessions_start`, `workspace_sessions_stop`, `workspace_tasks`, `workspace_tasks_create`, `workspace_tasks_get`, `workspace_tasks_list`, `workspace_tasks_receipt`, `workspace_tasks_update` | `ctx.tools`, `ctx.dafeiyu`, `ctx.dshStore`, `ctx.sessionQuery`, `ctx.workspaceRegistry`, `ctx.fs`, `a calling Agent session` | `tool/call`, `workspace dispatch, roster, task, artifact, and project-record documents`, `tool/result` | `ask_user_question_plus`: read<br>`read_inputs`: read<br>`workspace_artifacts`: exempt<br>`workspace_context`: exempt<br>`workspace_judgment`: exempt<br>`workspace_message`: exempt<br>`workspace_message_edit`: exempt<br>`workspace_message_read`: exempt<br>`workspace_message_retract`: exempt<br>`workspace_message_retry`: exempt<br>`workspace_message_send`: exempt<br>`workspace_message_status`: exempt<br>`workspace_overview`: read<br>`workspace_records`: exempt<br>`workspace_sessions`: write<br>`workspace_sessions_abort`: exempt<br>`workspace_sessions_append`: exempt<br>`workspace_sessions_archive`: exempt<br>`workspace_sessions_compact`: exempt<br>`workspace_sessions_delete`: exempt<br>`workspace_sessions_fork`: exempt<br>`workspace_sessions_get`: exempt<br>`workspace_sessions_job_adopt`: exempt<br>`workspace_sessions_job_kill`: exempt<br>`workspace_sessions_list`: exempt<br>`workspace_sessions_list_workspaces`: exempt<br>`workspace_sessions_prompt`: exempt<br>`workspace_sessions_run`: exempt<br>`workspace_sessions_start`: exempt<br>`workspace_sessions_stop`: exempt<br>`workspace_tasks`: exempt<br>`workspace_tasks_create`: exempt<br>`workspace_tasks_get`: exempt<br>`workspace_tasks_list`: exempt<br>`workspace_tasks_receipt`: exempt<br>`workspace_tasks_update`: exempt | `ask_user_question_plus`: read<br>`read_inputs`: read<br>`workspace_artifacts`: exempt<br>`workspace_context`: exempt<br>`workspace_judgment`: exempt<br>`workspace_message`: exempt<br>`workspace_message_edit`: exempt<br>`workspace_message_read`: exempt<br>`workspace_message_retract`: exempt<br>`workspace_message_retry`: exempt<br>`workspace_message_send`: exempt<br>`workspace_message_status`: exempt<br>`workspace_overview`: read<br>`workspace_records`: exempt<br>`workspace_sessions`: write<br>`workspace_sessions_abort`: exempt<br>`workspace_sessions_append`: exempt<br>`workspace_sessions_archive`: exempt<br>`workspace_sessions_compact`: exempt<br>`workspace_sessions_delete`: exempt<br>`workspace_sessions_fork`: exempt<br>`workspace_sessions_get`: exempt<br>`workspace_sessions_job_adopt`: exempt<br>`workspace_sessions_job_kill`: exempt<br>`workspace_sessions_list`: exempt<br>`workspace_sessions_list_workspaces`: exempt<br>`workspace_sessions_prompt`: exempt<br>`workspace_sessions_run`: exempt<br>`workspace_sessions_start`: exempt<br>`workspace_sessions_stop`: exempt<br>`workspace_tasks`: exempt<br>`workspace_tasks_create`: exempt<br>`workspace_tasks_get`: exempt<br>`workspace_tasks_list`: exempt<br>`workspace_tasks_receipt`: exempt<br>`workspace_tasks_update`: exempt | super agent、派发与工作区治理类工具：读取在同一工作区的所有 agent 间共享，而派发与回执在工具内校验调用者角色。`ask_user_question_plus` 在别的 agent 开启的轮次里会拒绝。 |
 | `@deepseek-ai/dsh-token-calculator` | `count_tokens` | `ctx.tools`, `ctx.dafeiyu` | `tool/call`, `tool/result` | `count_tokens`: read | `count_tokens`: read | 计数完全离线且无副作用：tokenizer 资源随包分发，不写任何内容。`/tokens` 命令是注册在同一插件行上的人用界面。 |
-| `@deepseek-ai/dsh-memory` | `memory_forget`, `memory_search`, `memory_write`, `refresh_global` | `ctx.tools`, `ctx.dafeiyu`, `ctx.dshStore` | `tool/call`, ``$DSH_HOME/memory/GLOBAL.md``, `tool/result` | `memory_forget`: exempt<br>`memory_search`: read<br>`memory_write`: exempt<br>`refresh_global`: exempt | `memory_forget`: exempt<br>`memory_search`: read<br>`memory_write`: exempt<br>`refresh_global`: exempt | 四个仅作用于全局的 memory 工具：写入、搜索、遗忘与 refresh_global。memory 插件行启用期间，组织者把它们接到 root agent 上；存储位于 `$DSH_HOME/memory/GLOBAL.md`，与调用者所在工作区无关；refresh_global 拥有自己的 refresh 实现，先以原因 refresh 归档并校验，再条件移除活动条目。 |
-| `@deepseek-ai/dsh-refresh` | `refresh` | `ctx.tools`, `ctx.fs`, `ctx.workspaceRegistry and an owning Agent session at execution time` | ``AGENTS.md` FWK guide region`, ``.dsh/workspace/index.md` and `.dsh/workspace/docs/``, ``.dsh/workspace/archive/` for removed generated content`, `tool/call`, `tool/result` | `refresh`: write | - | FWK 工作区刷新：一个无参数的 agent 工具，让 AGENTS.md 指南区、工作区文档索引与所有者贡献的生成文件与当前工作区一致。工作区来自调用 Agent 的已登记工作区；描述由核心指示与每个已挂载所有者的写作规则和来源组成。 |
+| `@deepseek-ai/dsh-doctor` | `doctor` | `ctx.tools`, `ctx.dafeiyu` | `tool/call`, `tool/result` | `doctor`: read | `doctor`: read | 只读诊断：报告自研 bundle 与通用贡献健康、依赖阻止和陈旧旧配置，不写配置、不修复任何内容、不重建贡献。 |
+| `@deepseek-ai/dsh-memory` | `memory_forget`, `memory_search`, `memory_write`, `refresh_global` | `ctx.tools`, `ctx.dafeiyu`, `ctx.dshStore` | `tool/call`, ``$DSH_HOME/memory/GLOBAL.md``, `tool/result` | `memory_forget`: exempt<br>`memory_search`: read<br>`memory_write`: exempt<br>`refresh_global`: exempt | `memory_forget`: exempt<br>`memory_search`: read<br>`memory_write`: exempt<br>`refresh_global`: exempt | 四个仅作用于全局的 memory 工具：写入、搜索、遗忘与 refresh_global。memory 插件行启用期间，组织者把它们接到 root agent 上；存储位于 `$DSH_HOME/memory/GLOBAL.md`，与调用者所在工作区无关；refresh_global 共用中立 refresh 内核，先以原因 refresh 归档并校验，再条件移除活动条目。 |
+| `@deepseek-ai/dsh-refresh` | `refresh` | `ctx.tools`, `ctx.dafeiyu` | `archive `.dsh/refresh/archive/<runId>/<candidateId>/``, `audit `.dsh/refresh/audit/<runId>/``, `rules/skills/terms active retirement`, `tool/call`, `tool/result` | `refresh`: exempt | - | FWK 工作区刷新：一个 agent 工具，动作 scan\|propose\|apply，管理当前工作区的规则、技能与术语。从不接受原始路径、通配、跨工作区目标、全局记忆目标或归档/审计目标；证据来自通过 sessionQuery 读取的宿主会话事件，退场先归档校验再条件删除。 |
 | `@deepseek-ai/dsh-models-dev` | `models_route` | `ctx.tools`、`ctx.modelsDev`、保存时的 `ctx.settings` 与 `ctx.credentials` | `tool/call`、保存时的 `llm-pi-ai` 设置命名空间、保存时新建的一次性凭据引用、`tool/result` | `models_route`: exempt | `models_route`: exempt | `models_route` 工具暴露宿主路由服务：列出目录提供商/模型、获取宿主拥有的默认草稿、只读校验/预览草稿批次，或以条件 settings/凭据写入与回滚保存新路由及缺失的一次性凭据。它从不通过工具参数接收一次性 apiKey，也从不返回凭据值。 |
 | `@deepseek-ai/dsh-tool-writing-lint` | `writing_lint` | `ctx.tools` | `tool/call`, `tool/result` | `writing_lint`: read | `writing_lint`: read | - |
 | `@deepseek-ai/dsh-agent-loop` | `intent_check`, `intent_heuristic` | `ctx.tools`, `ctx.systemPrompt`, `a calling Agent session for intent_check without text` | `tool/call`, ``$DSH_HOME/data/agent-loop/intent-heuristics.json``, `tool/result` | `intent_check`: read<br>`intent_heuristic`: exempt | `intent_check`: read<br>`intent_heuristic`: exempt | preset 挂载的 `@deepseek-ai/dsh-agent-loop/intent-contract` 行注册只读分类器、用户级启发式存储编辑器以及静态 `harness:intent-contract` 提示段；挂载该行的 preset 必须让两个工具都在自己的工具面中可见。 |
@@ -1322,6 +1324,139 @@ One owner-isolated persistent bash tool; deployment composition supplies the PTY
 Source: [`packages/shell/tool-pwsh-persistent/src/index.ts`](../packages/shell/tool-pwsh-persistent/src/index.ts)
 
 One owner-isolated persistent pwsh tool, the Windows counterpart of the persistent bash tool; deployment composition supplies a pwsh-dialect PTY backend and may override the model-facing environment description.
+
+<a id="deepseek-aidsh-tool-dsh-store"></a>
+
+## `@deepseek-ai/dsh-tool-dsh-store`
+
+### `manage_rules`
+
+列出、读取、写入或删除 `.dsh/rules/` 下的工作区规则文件。写入要求 `expect` 为 `create` 或 `replace`：规则路径必须是 `rules/` 下的 Markdown，正文不得为空，且去空白后的正文不得与其它规则重复。处理 `.dsh/rules` 内容时用本工具而不是通用文件工具；技能用 `manage_skills`，项目记录用 `workspace_records`。
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "action": {
+      "type": "string",
+      "description": "`list` rules, `read` one rule, `write` a rule, or `delete` a rule.",
+      "enum": [
+        "list",
+        "read",
+        "write",
+        "delete"
+      ]
+    },
+    "path": {
+      "type": "string",
+      "description": "Target rule path relative to `.dsh`, for example `rules/api.md`."
+    },
+    "text": {
+      "type": "string",
+      "description": "`write`: complete rule text."
+    },
+    "expect": {
+      "type": "string",
+      "description": "`write`: whether the rule must be new or already exist.",
+      "enum": [
+        "create",
+        "replace"
+      ]
+    }
+  },
+  "required": [
+    "action"
+  ]
+}
+```
+
+Source: [`packages/uitstalie/tool-dsh-store/src/rules.ts`](../packages/uitstalie/tool-dsh-store/src/rules.ts)
+
+### `manage_skills`
+
+列出、读取、写入或删除 `.dsh/skills/` 下的工作区技能文档（`skills/<name>.md` 或 `skills/<name>/SKILL.md`）。写入要求 `expect` 为 `create` 或 `replace`，并带含 `name` 与 `description` 的 YAML frontmatter；路径名必须与 frontmatter 的 `name` 一致。处理 `.dsh/skills` 内容时用本工具而不是通用文件工具；规则用 `manage_rules`，项目记录用 `workspace_records`。
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "action": {
+      "type": "string",
+      "description": "`list` skills, `read` one skill, `write` a skill, or `delete` a skill.",
+      "enum": [
+        "list",
+        "read",
+        "write",
+        "delete"
+      ]
+    },
+    "path": {
+      "type": "string",
+      "description": "Target skill path relative to `.dsh`, for example `skills/review.md`."
+    },
+    "text": {
+      "type": "string",
+      "description": "`write`: complete skill document text."
+    },
+    "expect": {
+      "type": "string",
+      "description": "`write`: whether the document must be new or already exist.",
+      "enum": [
+        "create",
+        "replace"
+      ]
+    }
+  },
+  "required": [
+    "action"
+  ]
+}
+```
+
+Source: [`packages/uitstalie/tool-dsh-store/src/skills.ts`](../packages/uitstalie/tool-dsh-store/src/skills.ts)
+
+### `workspace_index`
+
+检查、刷新或校验工作区索引：全局 `.dsh/projects/index.md` 四列项目索引与本工作区 `.dsh/projects/<name>/structure.md` 六段结构快照，以及本工作区 `AGENTS.md` 中的指针块。`refresh` 幂等：只写发生变化的文件，原子写，内容未变时不写盘；`status` 只读；`check` 校验入口、计数、commit 与标记块，返回 `ok` 与 `problems` 清单而不抛异常。`scope` 默认 `all`；没有 `path` 参数。输出使用工具配置的 `indexRoot`（默认 `$DSH_HOME`）。
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "action": {
+      "type": "string",
+      "description": "`status` reports freshness, `refresh` regenerates targets, `check` returns check problems.",
+      "enum": [
+        "status",
+        "refresh",
+        "check"
+      ]
+    },
+    "scope": {
+      "type": "string",
+      "description": "Which files to address: `global` index only, `workspace` current structure and AGENTS.md block only, or `all` (default) for both.",
+      "enum": [
+        "global",
+        "workspace",
+        "all"
+      ]
+    },
+    "dryRun": {
+      "type": "boolean",
+      "description": "`refresh`: compute and report the changes without writing any file."
+    },
+    "maxEntries": {
+      "type": "integer",
+      "description": "Maximum entries per list section; changes only truncation lines, never the declared totals or counts."
+    }
+  },
+  "required": [
+    "action"
+  ]
+}
+```
+
+Source: [`packages/uitstalie/tool-dsh-store/src/index-tool.ts`](../packages/uitstalie/tool-dsh-store/src/index-tool.ts)
 
 <a id="deepseek-aidsh-tool-str-replace-editor"></a>
 
@@ -5059,6 +5194,25 @@ Source: [`packages/uitstalie/token-calculator/src/tool.ts`](../packages/uitstali
 
 计数完全离线且无副作用：tokenizer 资源随包分发，不写任何内容。`/tokens` 命令是注册在同一插件行上的人用界面。
 
+<a id="deepseek-aidsh-doctor"></a>
+
+## `@deepseek-ai/dsh-doctor`
+
+### `doctor`
+
+Run the read-only DeepSeek Harness doctor diagnostic. Reports each self-developed plugin bundle's installation, selection, and live enablement, every registered generic contribution state, failed contributions or plugin rows, dependency blocks, and stale legacy configuration. It never writes configuration, repairs anything, or rebuilds contributions.
+
+```json
+{
+  "type": "object",
+  "properties": {}
+}
+```
+
+Source: [`packages/uitstalie/doctor/src/tool.ts`](../packages/uitstalie/doctor/src/tool.ts)
+
+只读诊断：报告自研 bundle 与通用贡献健康、依赖阻止和陈旧旧配置，不写配置、不修复任何内容、不重建贡献。
+
 <a id="deepseek-aidsh-memory"></a>
 
 ## `@deepseek-ai/dsh-memory`
@@ -5249,22 +5403,92 @@ Source: [`packages/uitstalie/memory/src/tools.ts`](../packages/uitstalie/memory/
 
 ### `refresh`
 
-调用 `refresh` 让本工作区的 FWK 指引与工作区当前情况一致。指南或索引缺失时调用，约定、布局、流程、规则或文档变化时也调用，因为 Agent 需要一份最新的简短指南和一份索引来找到适用规则。只按工作区实际内容创建缺失的 FWK 文件；只重新生成与工作区不一致的 FWK 管理内容。指南和索引保持简短，用标题和子标题组织，用祈使句陈述指令并说明原因。把详细规则留在被引用的工作区文档里，不编造规则，不覆盖 FWK 管理内容之外的文字。
-
-已注册的文件所有者：
-- guide (AGENTS.md)：用标题和子标题组织简短的约定、布局和流程，用祈使句并给出原因；指向 `.dsh/workspace/index.md`，不抄写详细规则。内容来源：工作区实际的约定、布局、流程，以及受管区周围已有的项目指引内容。
-- index (.dsh/workspace/index.md)：用标题和子标题组织工作区文档和规则；每条给出简短说明和何时阅读，链接所属文档，不抄写它的规则正文。条目来源：`.dsh/workspace/docs/` 下实际存在的工作区文档和规则，以及它们的标题、用途、小标题和链接。
+通过退场过时的受管条目维护调用者当前工作区使用的知识。动作：`scan` 只读列出活动规则、技能与术语，带稳定引用、版本、内容摘要、生效时间、概要与各领域可用性；`propose` 校验退场一个已扫描目标的宿主会话事件证据，返回不透明一次性候选 id 与精确预览；`apply` 在归档原文、写入不可变审计后条件退场选中候选 id，并逐项报告 retired/stale/failed/not_attempted。从不接受原始路径、通配、`..` 或另一个工作区，从不编辑或改写文本，从不以全局记忆或归档/审计为目标，也绝不只凭工具观测或模型判断退场规则、技能、约定或偏好。`doctor` 仍是独立只读诊断。
 
 ```json
 {
   "type": "object",
-  "properties": {}
+  "properties": {
+    "action": {
+      "type": "string",
+      "description": "`scan` lists managed active entries read-only, `propose` previews one retirement candidate, `apply` executes selected candidate ids.",
+      "enum": [
+        "scan",
+        "propose",
+        "apply"
+      ]
+    },
+    "target": {
+      "type": "string",
+      "description": "`propose`: stable target reference returned by scan (never a raw path or wildcard)."
+    },
+    "reason": {
+      "type": "string",
+      "description": "`propose`: short agent judgment explaining why the target is obsolete (labelled agent judgment)."
+    },
+    "category": {
+      "type": "string",
+      "description": "`propose`: declared category of the target knowledge.",
+      "enum": [
+        "fact",
+        "convention",
+        "preference"
+      ]
+    },
+    "evidence": {
+      "type": "array",
+      "description": "`propose`: host session events supporting retirement (sessionId, seq, exact excerpt; optional claimed time/role/sourceKind).",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "sessionId": {
+            "type": "string"
+          },
+          "seq": {
+            "type": "integer"
+          },
+          "excerpt": {
+            "type": "string"
+          },
+          "time": {
+            "type": "string"
+          },
+          "role": {
+            "type": "string"
+          },
+          "sourceKind": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "sessionId",
+          "seq",
+          "excerpt"
+        ]
+      }
+    },
+    "newKnowledge": {
+      "type": "string",
+      "description": "`propose`: optional stable reference to newer current knowledge."
+    },
+    "candidateIds": {
+      "type": "array",
+      "description": "`apply`: selected candidate ids from this same user, session, and workspace; each id works once.",
+      "items": {
+        "type": "string"
+      }
+    }
+  },
+  "required": [
+    "action"
+  ]
 }
 ```
 
-Source: [`packages/uitstalie/refresh/src/api.ts`](../packages/uitstalie/refresh/src/api.ts)
+Source: [`packages/uitstalie/refresh/src/index.ts`](../packages/uitstalie/refresh/src/index.ts)
 
-FWK 工作区刷新：一个无参数的 agent 工具，让 AGENTS.md 指南区、工作区文档索引与所有者贡献的生成文件与当前工作区一致。工作区来自调用 Agent 的已登记工作区；描述由核心指示与每个已挂载所有者的写作规则和来源组成。
+FWK 工作区刷新：一个 agent 工具，动作 scan|propose|apply，管理当前工作区的规则、技能与术语。从不接受原始路径、通配、跨工作区目标、全局记忆目标或归档/审计目标；证据来自通过 sessionQuery 读取的宿主会话事件，退场先归档校验再条件删除。
 
 <a id="deepseek-aidsh-models-dev"></a>
 

@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "Refresh",
-    "description": "Reconcile the AGENTS.md guide region, the workspace index, and owner-contributed generated files with the workspace as it is now."
+    "description": "Обслуживает правила, навыки и термины текущего рабочего пространства: скан, предложение с проверкой доказательств и условный вывод после архивирования."
   }
 }

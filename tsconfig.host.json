@@ -493,7 +493,9 @@
     { "path": "./packages/uitstalie/writing-lint-bundle" },
     // END uitstalie-k3
     // uitstalie-k3, 2026/09/30, task16, 注册 plus loader 进 Host 聚合程序
+    { "path": "./packages/uitstalie/agent-instructions-plus" },
     // uitstalie-k3, 2026/09/30, task14, 注册 .dsh 存储工具进 Host 聚合程序
+    { "path": "./packages/uitstalie/tool-dsh-store" },
     // uitstalie-deepseek-flash, 2026/12/08, feature flag, 注册特性开关服务进 Host 聚合程序
     { "path": "./packages/core/feature" },
     // BEGIN uitstalie-k3, 2026/10/21, DH-7, 注册能力组织者 dafeiyu 进 Host 聚合程序
@@ -503,6 +505,7 @@
     { "path": "./packages/uitstalie/doctor" },
     // END uitstalie-k3
     // BEGIN uitstalie-k3, 2026/12/24, 注册 workspace refresh 与共享内核进 Host 聚合程序
+    { "path": "./packages/uitstalie/refresh-core" },
     { "path": "./packages/uitstalie/refresh" },
     // END uitstalie-k3
     // BEGIN uitstalie-k3, 2026/10/21, DH-7, 注册 memory 能力提供者进 Host 聚合程序

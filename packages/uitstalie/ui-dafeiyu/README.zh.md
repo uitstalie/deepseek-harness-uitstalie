@@ -1,5 +1,5 @@
 ---
-description: "FWK core 插件包的空配置外壳与 Plugins 页目录段；没有子 slot、能力列表、状态列表或组织者开关。"
+description: "FWK core bundle 插件页外壳：承载 .dsh 规则与存储配置段；不渲染能力列表、状态列表或组织者开关。"
 kind: "package-reference"
 ---
 
@@ -9,7 +9,7 @@ kind: "package-reference"
 
 ## 概述
 
-`dsh-client-ui-dafeiyu` 向 `plugins.bundle.config` 贡献空的 FWK core bundle 页，以及 FWK 与 Dafeiyu 的 Plugins 页目录段。页面没有子 slot，也不渲染能力列表、状态列表、启用开关、组织者表单或提供方设置链接：每个插件在 Plugins 页启用或停用，各插件自己的选项放在各自插件页。
+`dsh-client-ui-dafeiyu` 向 `plugins.bundle.config` 贡献 FWK core bundle 页，并声明其 `fwkCore.dsh` 子 slot。页面只渲染该子 slot，由 `ui-tool-dsh-store` 贡献 `.dsh` 规则浏览器与存储配置。它不渲染能力列表、状态列表、启用开关、组织者表单或提供方设置链接：每个插件在 Plugins 页启用或停用，各插件自己的选项放在各自插件页。
 
 ## 目录
 
@@ -21,12 +21,12 @@ kind: "package-reference"
 <a id="use-this-package"></a>
 ## 使用本包
 
-浏览器插件需要 `slots`，以 `@deepseek-ai/dsh-uitstalie-fwk-core` 为键贡献 `CoreBundlePage`。停用或移除插件行时，页面注册随 fiber 撤下。
+浏览器插件需要 `slots`，以 `@deepseek-ai/dsh-uitstalie-fwk-core` 为键、带 `fwkCore.dsh` 子 slot 贡献 `CoreBundlePage`。`ui-tool-dsh-store` 独立注册到该 slot；页面不运行时导入它，也没有提供方导航。停用或移除插件行时，页面注册随 fiber 撤下。
 
 <a id="understand-the-implementation"></a>
 ## 理解实现
 
-`src/client/index.ts` 通过 slot 注册表注册 `plugins.bundle.config` 页面与 Plugins 页目录段。`src/client/CoreBundlePage.tsx` 渲染空页面容器。`src/section.ts` 保存共享 bundle 名称。该包没有 Remote 命名空间、配置表单或能力状态 store。
+`src/client/index.ts` 通过 slot 注册表注册 `plugins.bundle.config` 页面并声明 `fwkCore.dsh` 子 slot。`src/client/CoreBundlePage.tsx` 渲染页面容器与 `renderSlot('fwkCore.dsh', {})`。`src/section.ts` 保存共享的 bundle 与 slot 名称。该包没有 Remote 命名空间、配置表单、文案字典或能力状态 store。
 
 <a id="model-experience"></a>
 ## 模型体验
@@ -48,7 +48,7 @@ kind: "package-reference"
 <a id="known-limitations-and-deferred-work"></a>
 ## 已知限制与延后工作
 
-- **页面刻意保持为空** — FWK core bundle 没有配置控件；其他功能设置放在各自 bundle 页，插件启停放在 Plugins 页。
+- **只承载 `.dsh` 段** — 页面只为 `.dsh` 规则与存储配置存在；其他功能设置在各 bundle 自己的页面，插件启用入口在 Plugins 页。
 
 <a id="dev-note"></a>
 ### 开发备注

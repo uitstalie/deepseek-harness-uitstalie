@@ -1,5 +1,5 @@
 ---
-description: "FWK refresh agent tool: reconcile the AGENTS.md guide region, the workspace index, and owner-contributed generated files with the workspace as it is now."
+description: "FWK refresh agent tool: read-only scan, evidence-validated propose, and archive-first conditional retirement for current-workspace rules, skills, and terms."
 kind: "package-reference"
 ---
 
@@ -9,7 +9,7 @@ English | [中文](README.zh.md)
 
 ## Summary
 
-`dsh-refresh` provides the single parameterless FWK model tool `refresh` and the owner registry it composes its prompt from. It resolves the calling Agent's registered workspace, asks each mounted owner for its owned files' desired content, validates ownership and workspace containment, compares deterministically with disk, and commits changed generated files through per-workspace serialized atomic writes. Built-in guide and index owners update the `AGENTS.md` guide region and render `.dsh/workspace/index.md` from Markdown documents under `.dsh/workspace/docs/`. Removed generated content is archived under `.dsh/workspace/archive/` before deletion; author documents and `.dsh/memory` are never targets.
+`dsh-refresh` is the FWK-owned `refresh` agent tool. It registers one `refresh` tool through a generic `dafeiyu` contribution with actions `scan`, `propose`, and `apply`; there is no delete action, UI, slash command, RPC, or confirmation card. It manages only the caller's currently registered workspace: `.dsh/rules` and `.dsh/skills` through store-atom, and current `.dsh/projects/terms.md` entries through the optional workspace-tools `workspaceTerms` service. It never reads or writes `$DSH_HOME/memory`, never targets archive or audit files, never edits text, and never touches raw paths, wildcards, parent segments, or another workspace. `doctor` stays unchanged and read-only and never calls refresh.
 
 ## Table of Contents
 
@@ -23,22 +23,19 @@ English | [中文](README.zh.md)
 
 ## Use this package
 
-FWK core inserts the `refresh` row; disabling or unloading that row withdraws the tool, the owner registry service, and the built-in owners. The plugin injects `ctx.tools` and `ctx.fs`; it reads the workspace registry per call and reports a clear error when the calling Session belongs to no registered workspace.
+FWK core inserts the `refresh` row beside `doctor` and `store-atom`; disabling or unloading that plugin row withdraws the tool and its in-memory candidates. The plugin needs `ctx.dafeiyu` and `ctx.tools`; `ctx.dshStore` and `ctx.workspaceTerms` are read per call so scan can report `unavailable` for an unmounted domain while a mounted domain's read failure is reported as `failed` with its diagnostic. The caller session must resolve to a registered workspace; there is no fallback to another workspace or the global root.
 
-The tool needs no configuration. The guide and index owners are registered in `apply()` through the same `registerOwner()` path external subplugins use. An owner registers its owned workspace-relative paths or patterns, its short model-visible writing prompt, and a `reconcile` callback. Registration refuses an empty id, an empty owned-file list, a duplicate id, and overlapping path claims. The disposer removes the contribution without touching files it created; an existing file with no mounted owner is left alone.
-
-Each refresh call reports per item the owner, workspace-relative path, outcome (`created`, `updated`, `unchanged`, `removed`, or `blocked`), source summary, blocked reason when relevant, and the archive path when generated content was removed. A callback failure blocks only that owner's items and leaves its existing files unchanged; other owners still report independently.
+`candidateTtlMs` configures candidate lifetime in milliseconds (default ten minutes). Restart or unload invalidates every candidate. Apply is refused for a read-only session.
 
 <a id="understand-the-implementation"></a>
 
 ## Understand the implementation
 
-- `src/api.ts` registers the tool, the `ctx.fwkRefresh` owner registry, and the built-in owners. The model-visible description is composed from the fixed core instruction plus each mounted owner's id, owned files, and prompt, so importing another owner changes the prompt without a second tool.
-- `src/workspace.ts` resolves the registered workspace from the calling Session and builds the read-only view. It rejects absolute paths, parent segments, symbolic-link components, and resolved targets outside the workspace root.
-- `src/guide.ts` renders the brief guide under the `<!-- fwk:guide:begin -->` / `<!-- fwk:guide:end -->` markers, preserves every byte outside the region, and blocks on legacy managed markers or an incomplete marker pair with the path and reason.
-- `src/index-owner.ts` scans Markdown files under `.dsh/workspace/docs/`, derives each title and first-paragraph description, groups them under headings, and links each document without copying its rules. An empty document area is stated plainly.
-- `src/engine.ts` serializes calls on one workspace, validates ownership and containment, creates missing directories, compares desired and current bytes, writes with `createIfAbsent` or `replaceIfVersion` through the filesystem service, and archives removed generated files before deleting them. Ordinary Markdown carries no version field, digest header, or companion state file.
-- `src/paths.ts` normalizes workspace paths and matches or intersects owner path patterns, including `*`, `?`, and `**` segments.
+- `src/index.ts` builds one shared `RefreshEngine` and registers the tool contribution; `src/adapter.ts` implements the workspace domain adapter.
+- Scan lists every managed rule and skill file with its observed store version, exact text content digest, effective write time, and first-line summary; terms come from the current `terms.md` snapshot with document version, document digest, line digest, and confirmation-derived effective time. Scan never creates `.dsh`, `refresh/`, archive, or audit paths.
+- Propose resolves evidence through `@deepseek-ai/dsh-refresh-core`: only host-recorded events read via `sessionQuery.readEvent` count. Real human decisions require `user/message` with host-recorded `source.kind === 'user'`; workspace/agent deliveries use the distinct `workspace-message` source kind added in dsh-llm and dsh-session-controller, and other injected user-role messages keep their own source kinds. Tool observations require a successful non-error `tool/result` from a workspace-tools tool and can retire only terms declared as `fact`; rules, skills, conventions, and preferences reject them. Evidence must be strictly later than the target effective time and the excerpt must appear verbatim.
+- Apply validates the whole selected id subset (unknown, expired, used, duplicate, bound to another user/session/workspace, or read-only are refused), consumes the subset synchronously, writes an immutable `.dsh/refresh/audit/<runId>/plan.json`, then per item re-reads and rechecks version/digest/evidence/newer knowledge. Rules and skills are archived as whole `content.md` plus `manifest.json` under `.dsh/refresh/archive/<runId>/<candidateId>/`; terms archive whole `terms.md` plus `entry.txt`. Archive content is read back and content digest verified before `deleteRule`, `deleteSkill`, or `workspaceTerms.retire` is called with expected version. Each archive checkpoint and result is a separate create-if-absent audit file. Archive failure leaves the target active; archive success with retire conflict/failure reports `stale`/`failed` with both archive and active locations and never retries blindly.
+- Restore is human-only: rules via `manage_rules`, skills via `manage_skills`, terms via `workspace_records append`; manifests and audit records name the path, digest, and tool.
 
 <a id="model-experience"></a>
 
@@ -48,28 +45,28 @@ Each refresh call reports per item the owner, workspace-relative path, outcome (
 
 #### What the model sees
 
-The model sees one parameterless `refresh` tool. Its description starts with the fixed core instruction and appends one line per mounted owner with the owner id, owned paths, and its writing rule and source. A call returns a short header summarizing outcomes and one line per item: owner, path, outcome, source summary, any blocked reason, and any archive path. The tool never accepts a raw path, another workspace, or replacement text.
+The model sees one `refresh` tool with `action: scan | propose | apply`. Scan returns domain availability and stable references. Propose returns an opaque single-use candidate id and exact preview with `reasonAuthor: agent judgment`. Apply returns per-item `retired`, `stale`, `failed`, or `not_attempted` with archive/active paths, last completed step, restore details, and counts; it never claims all-or-nothing.
 
 #### Token effect
 
-The declaration adds one small fixed schema per agent at or above the `agent` role. The description grows only with the number of mounted owners; each built-in owner contributes one concise prompt line. Results list one line per managed file and never dump document contents.
+The tool declaration adds a fixed schema to every root agent in the host tool face where the FWK core bundle is enabled. Scan output is bounded by the managed entry count; propose and apply render concise previews and per-item lines without dumping unrelated content.
 
 #### KV Cache effect
 
-The tool schema is stable between owner registration changes and contributes to the tool prefix. Owner mount and unload change the composed description, so a model turn after that change sees a new prefix. Refresh results are ordinary tool results appended after the reusable prompt prefix.
+The tool schema is stable and contributes to the tool prefix. Results are ordinary tool results appended after the reusable prefix; no prompt section changes on scan, propose, or apply.
 
 ## Known Limitations and Deferred Work
 
 <a id="known-limitations-and-deferred-work"></a>
 
-- The guide owner derives the brief guide from the workspace root's top-level directories and fixed guidance; workspace-specific wording must be written by the author outside the managed guide region.
-- The index owner indexes only Markdown documents under `.dsh/workspace/docs/`; other file kinds and author links are not rewritten.
-- Generated-content archival keeps files under `.dsh/workspace/archive/`; it is not a general archive service, and no pruning policy is provided.
-- Per-workspace serialization is process-local. Two processes refreshing the same workspace rely on the filesystem version guard to report a stale conflict instead of interleaving silently.
-- The design's separate real-workspace trial remains a later approved step.
+- Candidates are process-local and expire after `candidateTtlMs`; replay, unknown, expired, and cross-session/local-user/workspace ids are refused.
+- Rules and skills written before the process have effective time from the local backend's modification time when available; an unknown time prevents evidence-based retirement.
+- Terms confirmations have date granularity (UTC day start).
+- Refresh never rewrites or reformats text and does not touch AGENTS.md, generated indexes, source code, ordinary docs, historical decisions/outputs, in-progress state, session logs, configuration, credentials, archive, or audit files.
+- Automatic cleanup, UI, slash commands, RPC, and delete actions are deferred and not provided.
 
 <a id="dev-note"></a>
 
 ### Dev Note
 
-The tests mount the real plugin, local filesystem, workspace registry, and agent loop over isolated temporary workspaces. Run `pnpm exec vitest run packages/uitstalie/refresh/tests`.
+The real-composition tests use isolated temporary workspaces and an isolated `$DSH_HOME`, mounting local filesystem, store-atom, the real session query engine, workspace-tools, dafeiyu, and the refresh plugin. Run `pnpm exec vitest run packages/uitstalie/refresh/tests`.

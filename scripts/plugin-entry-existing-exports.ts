@@ -180,7 +180,7 @@ export const EXISTING_PLUGIN_ENTRY_EXPORTS = {
     'snapshotSubagentDescriptor', 'subprocessRunHandle',
   ],
   '@deepseek-ai/dsh-store-atom': [
-    'isPathInside', 'MAX_TERMS_ENTRIES', 'normalizeStorePath', 'PROJECTS_DIRECTORY',
+    'isPathInside', 'isSkillsPath', 'MAX_TERMS_ENTRIES', 'normalizeStorePath', 'PROJECTS_DIRECTORY',
     'renderProjectionDocument', 'resolveSessionStorePolicy', 'resolveStoreTarget', 'TERMS_DOCUMENT_HEADER',
     'TERMS_ENTRY_PATTERN', 'validateNamespaceContent',
   ],

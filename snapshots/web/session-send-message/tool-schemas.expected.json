@@ -259,6 +259,14 @@
       }
     },
     {
+      "name": "doctor",
+      "description": "Run the read-only DeepSeek Harness doctor diagnostic. Reports each self-developed plugin bundle's installation, selection, and live enablement, every registered generic contribution state, failed contributions or plugin rows, dependency blocks, and stale legacy configuration. It never writes configuration, repairs anything, or rebuilds contributions.",
+      "parameters": {
+        "type": "object",
+        "properties": {}
+      }
+    },
+    {
       "name": "edit",
       "description": "Edit an existing UTF-8 text file by replacing literal text.",
       "parameters": {
@@ -555,6 +563,82 @@
             "description": "Exact model id; requires provider."
           }
         }
+      }
+    },
+    {
+      "name": "manage_rules",
+      "description": "List, read, write, or delete workspace rule files under `.dsh/rules/`. Writes require `expect` of `create` or `replace`: a rule path must be Markdown under `rules/`, its text must not be empty, and its trimmed text must not repeat another rule. Use this tool instead of generic file tools for `.dsh/rules` content; use `manage_skills` for skills and `workspace_records` for project records.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "action": {
+            "type": "string",
+            "description": "`list` rules, `read` one rule, `write` a rule, or `delete` a rule.",
+            "enum": [
+              "list",
+              "read",
+              "write",
+              "delete"
+            ]
+          },
+          "path": {
+            "type": "string",
+            "description": "Target rule path relative to `.dsh`, for example `rules/api.md`."
+          },
+          "text": {
+            "type": "string",
+            "description": "`write`: complete rule text."
+          },
+          "expect": {
+            "type": "string",
+            "description": "`write`: whether the rule must be new or already exist.",
+            "enum": [
+              "create",
+              "replace"
+            ]
+          }
+        },
+        "required": [
+          "action"
+        ]
+      }
+    },
+    {
+      "name": "manage_skills",
+      "description": "List, read, write, or delete workspace skill documents under `.dsh/skills/` (`skills/<name>.md` or `skills/<name>/SKILL.md`). Writes require `expect` of `create` or `replace` and a YAML frontmatter with `name` and `description`; the path name must match the frontmatter `name`. Use this tool instead of generic file tools for `.dsh/skills` content; use `manage_rules` for rules and `workspace_records` for project records.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "action": {
+            "type": "string",
+            "description": "`list` skills, `read` one skill, `write` a skill, or `delete` a skill.",
+            "enum": [
+              "list",
+              "read",
+              "write",
+              "delete"
+            ]
+          },
+          "path": {
+            "type": "string",
+            "description": "Target skill path relative to `.dsh`, for example `skills/review.md`."
+          },
+          "text": {
+            "type": "string",
+            "description": "`write`: complete skill document text."
+          },
+          "expect": {
+            "type": "string",
+            "description": "`write`: whether the document must be new or already exist.",
+            "enum": [
+              "create",
+              "replace"
+            ]
+          }
+        },
+        "required": [
+          "action"
+        ]
       }
     },
     {
@@ -983,10 +1067,84 @@
     },
     {
       "name": "refresh",
-      "description": "Call `refresh` to keep this workspace's FWK guidance in line with the workspace as it is now. Call it when the guide or index is missing and when conventions, layout, workflow, rules, or documents change, because agents need a current short guide and one index to find applicable rules. Create only missing FWK files from what the workspace actually contains; regenerate only FWK-managed output that differs. Keep the guide and index brief, use headings and subheadings, and state instructions as imperatives with their reason. Leave detailed rules in referenced workspace documents, do not invent rules, and do not overwrite content outside FWK-managed output.\n\nRegistered file owners:\n- guide (AGENTS.md): Write brief conventions, layout, and workflow under headings and subheadings using imperatives with reasons; point to `.dsh/workspace/index.md` and do not copy detailed rules. Derive the content from the workspace's actual conventions, layout, workflow, and existing project instruction content around the managed region.\n- index (.dsh/workspace/index.md): Organize workspace documents and rules under headings and subheadings; give each entry a short description and when to read it, and link the owning document instead of copying its rule text. Derive the entries from the workspace documents and rules that actually exist under `.dsh/workspace/docs/`, their titles, purposes, headings, and links.",
+      "description": "Maintain the knowledge used from the caller's current workspace by retiring obsolete managed entries. Actions: `scan` lists active rules, skills, and terms read-only with stable references, versions, content digests, effective times, summaries, and per-domain availability; `propose` validates host session-event evidence for retiring one scanned target and returns an opaque single-use candidate id with an exact preview; `apply` conditionally retires selected candidate ids after archiving the original, writing an immutable audit trail and reporting per-item retired/stale/failed/not_attempted. It never accepts raw paths, wildcards, parent segments, or another workspace, never edits or rewrites text, never touches global memory or archives/audits as targets, and never retires rules, skills, conventions, or preferences on tool observation or model judgment alone. `doctor` remains separate and read-only.",
       "parameters": {
         "type": "object",
-        "properties": {}
+        "properties": {
+          "action": {
+            "type": "string",
+            "description": "`scan` lists managed active entries read-only, `propose` previews one retirement candidate, `apply` executes selected candidate ids.",
+            "enum": [
+              "scan",
+              "propose",
+              "apply"
+            ]
+          },
+          "target": {
+            "type": "string",
+            "description": "`propose`: stable target reference returned by scan (never a raw path or wildcard)."
+          },
+          "reason": {
+            "type": "string",
+            "description": "`propose`: short agent judgment explaining why the target is obsolete (labelled agent judgment)."
+          },
+          "category": {
+            "type": "string",
+            "description": "`propose`: declared category of the target knowledge.",
+            "enum": [
+              "fact",
+              "convention",
+              "preference"
+            ]
+          },
+          "evidence": {
+            "type": "array",
+            "description": "`propose`: host session events supporting retirement (sessionId, seq, exact excerpt; optional claimed time/role/sourceKind).",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "sessionId": {
+                  "type": "string"
+                },
+                "seq": {
+                  "type": "integer"
+                },
+                "excerpt": {
+                  "type": "string"
+                },
+                "time": {
+                  "type": "string"
+                },
+                "role": {
+                  "type": "string"
+                },
+                "sourceKind": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "sessionId",
+                "seq",
+                "excerpt"
+              ]
+            }
+          },
+          "newKnowledge": {
+            "type": "string",
+            "description": "`propose`: optional stable reference to newer current knowledge."
+          },
+          "candidateIds": {
+            "type": "array",
+            "description": "`apply`: selected candidate ids from this same user, session, and workspace; each id works once.",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "action"
+        ]
       }
     },
     {
@@ -1548,6 +1706,44 @@
           "next": {
             "type": "string",
             "description": "`write`: the one-line next step."
+          }
+        },
+        "required": [
+          "action"
+        ]
+      }
+    },
+    {
+      "name": "workspace_index",
+      "description": "Inspect, refresh, or check the workspace index: the global `.dsh/projects/index.md` four-column project index and the current workspace's `.dsh/projects/<name>/structure.md` six-section structure snapshot, plus the pointer block in this workspace's `AGENTS.md`. `refresh` is idempotent: it writes only changed files, atomically, and writes nothing when content is unchanged; `status` is read-only; `check` validates entries, counts, commits, and the marker block and returns `ok` plus a `problems` list instead of throwing. `scope` defaults to `all`; there is no `path` parameter. Outputs use the tool's configured `indexRoot` (default `$DSH_HOME`).",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "action": {
+            "type": "string",
+            "description": "`status` reports freshness, `refresh` regenerates targets, `check` returns check problems.",
+            "enum": [
+              "status",
+              "refresh",
+              "check"
+            ]
+          },
+          "scope": {
+            "type": "string",
+            "description": "Which files to address: `global` index only, `workspace` current structure and AGENTS.md block only, or `all` (default) for both.",
+            "enum": [
+              "global",
+              "workspace",
+              "all"
+            ]
+          },
+          "dryRun": {
+            "type": "boolean",
+            "description": "`refresh`: compute and report the changes without writing any file."
+          },
+          "maxEntries": {
+            "type": "integer",
+            "description": "Maximum entries per list section; changes only truncation lines, never the declared totals or counts."
           }
         },
         "required": [

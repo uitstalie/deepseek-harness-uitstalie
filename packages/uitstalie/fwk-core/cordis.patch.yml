@@ -1,5 +1,5 @@
-# FWK core 自研内置插件 bundle：通用贡献组织者、doctor 只读诊断、唯一的 refresh 工具、.dsh 存储与插件页组合为一层可拆装插件。
-# 内部包各自保留；合并只发生在 bundle 与插件页层。
+# FWK core 自研内置插件 bundle：通用贡献组织者、doctor 只读诊断、.dsh 存储、rules 工具、rules 侧栏入口与存储配置组合为一层可拆装插件。
+# 八个内部包各自保留；合并只发生在 bundle 与插件页层。
 - insert:
     - id: dafeiyu
       name: '@deepseek-ai/dsh-dafeiyu'
@@ -11,5 +11,11 @@
       name: '@deepseek-ai/dsh-store-atom'
     - id: system-environment
       name: '@deepseek-ai/dsh-system-environment'
+    - id: tool-dsh-store
+      name: '@deepseek-ai/dsh-tool-dsh-store'
+    - id: agent-instructions-plus
+      name: '@deepseek-ai/dsh-agent-instructions-plus'
+    - id: ui-tool-dsh-store
+      name: '@deepseek-ai/dsh-client-ui-tool-dsh-store'
     - id: ui-dafeiyu
       name: '@deepseek-ai/dsh-client-ui-dafeiyu'

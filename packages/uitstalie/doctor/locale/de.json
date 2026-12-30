@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "Doctor",
-    "description": "Read-only host health diagnostic for the self-developed plugin bundles, exposed as /doctor."
+    "description": "Schreibgeschützte Gesundheitsdiagnose für die selbst entwickelten Plugin-Bundles, verfügbar als Doctor-Tool und /doctor."
   }
 }

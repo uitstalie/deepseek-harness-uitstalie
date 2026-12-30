@@ -84,7 +84,7 @@ describe('workspace plugin bundle', () => {
     const reads = readFileSync(join(TOOLS_DIR, 'src/read-inputs.ts'), 'utf8')
     expect(reads).toContain('read_inputs')
     expect(readFileSync(join(TOOLS_DIR, 'src/startup.ts'), 'utf8'))
-      .toContain("export { inject, name } from '@deepseek-ai/dsh-workspace-storage'")
+      .toContain("export { apply, inject, name } from '@deepseek-ai/dsh-workspace-storage'")
     const storage = readFileSync(join(STORAGE_DIR, 'src/index.ts'), 'utf8')
     expect(storage).toContain('mountWorkspaceStorageRoute(ctx, home)')
     expect(storage).toContain('mountWorkspaceStorageMirror(scope, { home, mode })')

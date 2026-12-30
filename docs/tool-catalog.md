@@ -32,6 +32,7 @@ This table connects model-visible tool names to the plugin package and service s
 | `@deepseek-ai/dsh-tool-cordis` | `cordis_inspect` | `ctx.tools`, `ctx.cordisInspect` | `tool/call`, `tool/result` | `cordis_inspect`: read | - | Agent Mode, Legacy mode and the SDK profile provide one read-only runtime inspection tool. Omit query for the provider directory; pass query to inspect a declared method. The Cordis host runner supplies the inspection registry; Client queries require a connected page. Author persistent changes as bundles and install them with plugin_manager. |
 | `@deepseek-ai/dsh-tool-bash-persistent` | `bash` | `ctx.workingDirectory`, `ctx.tools`, `ctx.terminals`, `an owning Agent at execution time` | `tool/call`, `PTY shell state`, `tool/result` | `bash`: write | - | One owner-isolated persistent bash tool; deployment composition supplies the PTY backend and may override the model-facing environment description. |
 | `@deepseek-ai/dsh-tool-pwsh-persistent` | `pwsh` | `ctx.workingDirectory`, `ctx.tools`, `ctx.terminals`, `an owning Agent at execution time` | `tool/call`, `PTY shell state`, `tool/result` | `pwsh`: write | - | One owner-isolated persistent pwsh tool, the Windows counterpart of the persistent bash tool; deployment composition supplies a pwsh-dialect PTY backend and may override the model-facing environment description. |
+| `@deepseek-ai/dsh-tool-dsh-store` | `manage_rules`, `manage_skills`, `workspace_index` | `ctx.tools`, `ctx.fs`, `ctx.dafeiyu`, `an owning Agent session at execution time`, `ctx.sandboxPolicy in a confining composition` | `tool/call`, `fs/write-intent for writes and deletes`, `fs/observed after query presence/absence or successful mutation`, `tool/result` | `manage_rules`: write<br>`manage_skills`: write<br>`workspace_index`: write | - | - |
 | `@deepseek-ai/dsh-tool-str-replace-editor` | `str_replace_editor` | `ctx.tools`, `ctx.fs` | `tool/call`, `fs/observed after view presence/absence, edit absence, or successful mutation`, `tool/result` | `str_replace_editor`: write | - | Standalone view/create/unique literal replace/line insert tool over the filesystem seam; it composes with any shell or terminal API. |
 | `@deepseek-ai/dsh-tool-fs` | `apply_patch`, `edit`, `read`, `read_image`, `write` | `ctx.workingDirectory`, `ctx.tools`, `ctx.fs`, `ctx.systemPrompt`, `ctx.attachments (image-tool registration)`, `ctx.llm + an image-capable route (image-tool execution)` | `tool/call`, `fs/write-intent, fs/edit-intent, or fs/delete-intent for mutations`, `fs/observed after read presence/absence or successful file operation`, `durable attachment (read_image)`, `tool/result` | `apply_patch`: write<br>`edit`: write<br>`read`: read<br>`read_image`: read<br>`write`: write | - | The read-before-write/edit policy is added by `@deepseek-ai/dsh-fs-observation-policy` (an `fs/*` event-gate plugin, no schema change); the shipped compositions leave its row disabled, so mutations are unconditional unless a deployment enables it. The image tool is not registered without `ctx.attachments`; its schema is route-independent, and execution refuses unless the exact routed model declares image input. `apply_patch` registers when `applyPatch` resolves to true; unset, it follows `edit`, so every shipped composition that keeps `edit` offers it, including the Web `ptc` and `standard` presets. |
 | `@deepseek-ai/dsh-tool-fs-search` | `glob`, `grep` | `ctx.workingDirectory`, `ctx.tools`, `ctx.subprocess`, `ctx.systemPrompt` | `tool/call`, `tool/result` | `glob`: read<br>`grep`: read | - | glob and grep are unconditional discovery tools that spawn the packaged ripgrep binary (`@vscode/ripgrep`) through ctx.subprocess as ordinary foreground calls (never background jobs) — no host `rg` install and no shell layer. The catalog uses `sampleOverCapGlobResults: true`; deployments must choose that behavior explicitly. Capped results save the complete formatted list through the optional ctx.spillStore backend; returned locators are follow-up-readable/searchable when the backend exposes local paths in co-located deployments. |
@@ -55,8 +56,9 @@ This table connects model-visible tool names to the plugin package and service s
 | `@deepseek-ai/dsh-tool-web` | `web_fetch`, `web_search` | `ctx.tools`, `ctx.web`, `ctx.systemPrompt`, `ctx.agents` | `tool/call`, `tool/result` | `web_fetch`: read<br>`web_search`: read | - | web_search and web_fetch keep provider selection behind ctx.web so model-visible schemas stay stable across backend swaps. |
 | `@deepseek-ai/dsh-workspace-tools` | `ask_user_question_plus`, `read_inputs`, `workspace_artifacts`, `workspace_context`, `workspace_judgment`, `workspace_message`, `workspace_message_edit`, `workspace_message_read`, `workspace_message_retract`, `workspace_message_retry`, `workspace_message_send`, `workspace_message_status`, `workspace_overview`, `workspace_records`, `workspace_sessions`, `workspace_sessions_abort`, `workspace_sessions_append`, `workspace_sessions_archive`, `workspace_sessions_compact`, `workspace_sessions_delete`, `workspace_sessions_fork`, `workspace_sessions_get`, `workspace_sessions_job_adopt`, `workspace_sessions_job_kill`, `workspace_sessions_list`, `workspace_sessions_list_workspaces`, `workspace_sessions_prompt`, `workspace_sessions_run`, `workspace_sessions_start`, `workspace_sessions_stop`, `workspace_tasks`, `workspace_tasks_create`, `workspace_tasks_get`, `workspace_tasks_list`, `workspace_tasks_receipt`, `workspace_tasks_update` | `ctx.tools`, `ctx.dafeiyu`, `ctx.dshStore`, `ctx.sessionQuery`, `ctx.workspaceRegistry`, `ctx.fs`, `a calling Agent session` | `tool/call`, `workspace dispatch, roster, task, artifact, and project-record documents`, `tool/result` | `ask_user_question_plus`: read<br>`read_inputs`: read<br>`workspace_artifacts`: exempt<br>`workspace_context`: exempt<br>`workspace_judgment`: exempt<br>`workspace_message`: exempt<br>`workspace_message_edit`: exempt<br>`workspace_message_read`: exempt<br>`workspace_message_retract`: exempt<br>`workspace_message_retry`: exempt<br>`workspace_message_send`: exempt<br>`workspace_message_status`: exempt<br>`workspace_overview`: read<br>`workspace_records`: exempt<br>`workspace_sessions`: write<br>`workspace_sessions_abort`: exempt<br>`workspace_sessions_append`: exempt<br>`workspace_sessions_archive`: exempt<br>`workspace_sessions_compact`: exempt<br>`workspace_sessions_delete`: exempt<br>`workspace_sessions_fork`: exempt<br>`workspace_sessions_get`: exempt<br>`workspace_sessions_job_adopt`: exempt<br>`workspace_sessions_job_kill`: exempt<br>`workspace_sessions_list`: exempt<br>`workspace_sessions_list_workspaces`: exempt<br>`workspace_sessions_prompt`: exempt<br>`workspace_sessions_run`: exempt<br>`workspace_sessions_start`: exempt<br>`workspace_sessions_stop`: exempt<br>`workspace_tasks`: exempt<br>`workspace_tasks_create`: exempt<br>`workspace_tasks_get`: exempt<br>`workspace_tasks_list`: exempt<br>`workspace_tasks_receipt`: exempt<br>`workspace_tasks_update`: exempt | - | The super agent, dispatch, and workspace-governance tools: reads are shared by every agent in a workspace, while dispatch and receipts check the caller role inside the tool. `ask_user_question_plus` refuses inside a turn another agent started. |
 | `@deepseek-ai/dsh-token-calculator` | `count_tokens` | `ctx.tools`, `ctx.dafeiyu` | `tool/call`, `tool/result` | `count_tokens`: read | - | Counting is offline and pure: the tokenizer asset ships with the package and nothing is written. The `/tokens` command is a human surface registered on the same plugin row. |
-| `@deepseek-ai/dsh-memory` | `memory_forget`, `memory_search`, `memory_write`, `refresh_global` | `ctx.tools`, `ctx.dafeiyu`, `ctx.dshStore` | `tool/call`, ``$DSH_HOME/memory/GLOBAL.md``, `tool/result` | `memory_forget`: exempt<br>`memory_search`: read<br>`memory_write`: exempt<br>`refresh_global`: exempt | - | Four global-only memory tools: write, search, forget, and refresh_global. The organizer wires them onto root agents while the memory plugin row is enabled; the store lives at `$DSH_HOME/memory/GLOBAL.md` and is independent of the caller Workspace; refresh_global owns its refresh implementation and archives with reason refresh before conditional active removal. |
-| `@deepseek-ai/dsh-refresh` | `refresh` | `ctx.tools`, `ctx.fs`, `ctx.workspaceRegistry and an owning Agent session at execution time` | ``AGENTS.md` FWK guide region`, ``.dsh/workspace/index.md` and `.dsh/workspace/docs/``, ``.dsh/workspace/archive/` for removed generated content`, `tool/call`, `tool/result` | `refresh`: write | - | FWK workspace refresh: one parameterless agent tool that reconciles the AGENTS.md guide region, the workspace document index, and owner-contributed generated files with the workspace as it is now. The workspace comes from the calling Agent's registered workspace; the description composes the core instruction with every mounted owner's writing rule and source. |
+| `@deepseek-ai/dsh-doctor` | `doctor` | `ctx.tools`, `ctx.dafeiyu` | `tool/call`, `tool/result` | `doctor`: read | - | Read-only diagnostic: it reports self-developed bundle and generic contribution health, dependency blocks, and stale legacy configuration without writing configuration, repairing anything, or rebuilding contributions. |
+| `@deepseek-ai/dsh-memory` | `memory_forget`, `memory_search`, `memory_write`, `refresh_global` | `ctx.tools`, `ctx.dafeiyu`, `ctx.dshStore` | `tool/call`, ``$DSH_HOME/memory/GLOBAL.md``, `tool/result` | `memory_forget`: exempt<br>`memory_search`: read<br>`memory_write`: exempt<br>`refresh_global`: exempt | - | Four global-only memory tools: write, search, forget, and refresh_global. The organizer wires them onto root agents while the memory plugin row is enabled; the store lives at `$DSH_HOME/memory/GLOBAL.md` and is independent of the caller Workspace; refresh_global shares the neutral refresh kernel and archives with reason refresh before conditional active removal. |
+| `@deepseek-ai/dsh-refresh` | `refresh` | `ctx.tools`, `ctx.dafeiyu` | `archive `.dsh/refresh/archive/<runId>/<candidateId>/``, `audit `.dsh/refresh/audit/<runId>/``, `rules/skills/terms active retirement`, `tool/call`, `tool/result` | `refresh`: exempt | - | FWK workspace refresh: one agent tool with action scan\|propose\|apply over current-workspace rules, skills, and terms. It never accepts raw paths, wildcards, cross-workspace targets, global memory targets, or archive/audit targets; evidence comes from host session events through sessionQuery, and retirement archives and verifies first then conditionally deletes. |
 | `@deepseek-ai/dsh-models-dev` | `models_route` | `ctx.tools`, `ctx.modelsDev`, `ctx.settings and ctx.credentials for save` | `tool/call`, `llm-pi-ai settings namespace on save`, `one-time credential references on save`, `tool/result` | `models_route`: exempt | - | The `models_route` tool exposes the host route service: list catalog providers/models, request a host-owned default draft, validate/preview a draft batch read-only, or save new routes and missing one-time credentials with conditional settings/credential writes and rollback. It never accepts a one-time apiKey through tool arguments and never returns credential values. |
 | `@deepseek-ai/dsh-tool-writing-lint` | `writing_lint` | `ctx.tools` | `tool/call`, `tool/result` | `writing_lint`: read | - | - |
 | `@deepseek-ai/dsh-agent-loop` | `intent_check`, `intent_heuristic` | `ctx.tools`, `ctx.systemPrompt`, `a calling Agent session for intent_check without text` | `tool/call`, ``$DSH_HOME/data/agent-loop/intent-heuristics.json``, `tool/result` | `intent_check`: read<br>`intent_heuristic`: exempt | - | The preset-mounted `@deepseek-ai/dsh-agent-loop/intent-contract` row registers the read-only classifier and the user-level heuristic store editor together with its static `harness:intent-contract` prompt section; a preset that mounts the row must keep both tools visible in its tool face. |
@@ -1318,6 +1320,139 @@ Run commands in a persistent PowerShell shell. State, including the current dire
 Source: [`packages/shell/tool-pwsh-persistent/src/index.ts`](../packages/shell/tool-pwsh-persistent/src/index.ts)
 
 One owner-isolated persistent pwsh tool, the Windows counterpart of the persistent bash tool; deployment composition supplies a pwsh-dialect PTY backend and may override the model-facing environment description.
+
+<a id="deepseek-aidsh-tool-dsh-store"></a>
+
+## `@deepseek-ai/dsh-tool-dsh-store`
+
+### `manage_rules`
+
+List, read, write, or delete workspace rule files under `.dsh/rules/`. Writes require `expect` of `create` or `replace`: a rule path must be Markdown under `rules/`, its text must not be empty, and its trimmed text must not repeat another rule. Use this tool instead of generic file tools for `.dsh/rules` content; use `manage_skills` for skills and `workspace_records` for project records.
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "action": {
+      "type": "string",
+      "description": "`list` rules, `read` one rule, `write` a rule, or `delete` a rule.",
+      "enum": [
+        "list",
+        "read",
+        "write",
+        "delete"
+      ]
+    },
+    "path": {
+      "type": "string",
+      "description": "Target rule path relative to `.dsh`, for example `rules/api.md`."
+    },
+    "text": {
+      "type": "string",
+      "description": "`write`: complete rule text."
+    },
+    "expect": {
+      "type": "string",
+      "description": "`write`: whether the rule must be new or already exist.",
+      "enum": [
+        "create",
+        "replace"
+      ]
+    }
+  },
+  "required": [
+    "action"
+  ]
+}
+```
+
+Source: [`packages/uitstalie/tool-dsh-store/src/rules.ts`](../packages/uitstalie/tool-dsh-store/src/rules.ts)
+
+### `manage_skills`
+
+List, read, write, or delete workspace skill documents under `.dsh/skills/` (`skills/<name>.md` or `skills/<name>/SKILL.md`). Writes require `expect` of `create` or `replace` and a YAML frontmatter with `name` and `description`; the path name must match the frontmatter `name`. Use this tool instead of generic file tools for `.dsh/skills` content; use `manage_rules` for rules and `workspace_records` for project records.
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "action": {
+      "type": "string",
+      "description": "`list` skills, `read` one skill, `write` a skill, or `delete` a skill.",
+      "enum": [
+        "list",
+        "read",
+        "write",
+        "delete"
+      ]
+    },
+    "path": {
+      "type": "string",
+      "description": "Target skill path relative to `.dsh`, for example `skills/review.md`."
+    },
+    "text": {
+      "type": "string",
+      "description": "`write`: complete skill document text."
+    },
+    "expect": {
+      "type": "string",
+      "description": "`write`: whether the document must be new or already exist.",
+      "enum": [
+        "create",
+        "replace"
+      ]
+    }
+  },
+  "required": [
+    "action"
+  ]
+}
+```
+
+Source: [`packages/uitstalie/tool-dsh-store/src/skills.ts`](../packages/uitstalie/tool-dsh-store/src/skills.ts)
+
+### `workspace_index`
+
+Inspect, refresh, or check the workspace index: the global `.dsh/projects/index.md` four-column project index and the current workspace's `.dsh/projects/<name>/structure.md` six-section structure snapshot, plus the pointer block in this workspace's `AGENTS.md`. `refresh` is idempotent: it writes only changed files, atomically, and writes nothing when content is unchanged; `status` is read-only; `check` validates entries, counts, commits, and the marker block and returns `ok` plus a `problems` list instead of throwing. `scope` defaults to `all`; there is no `path` parameter. Outputs use the tool's configured `indexRoot` (default `$DSH_HOME`).
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "action": {
+      "type": "string",
+      "description": "`status` reports freshness, `refresh` regenerates targets, `check` returns check problems.",
+      "enum": [
+        "status",
+        "refresh",
+        "check"
+      ]
+    },
+    "scope": {
+      "type": "string",
+      "description": "Which files to address: `global` index only, `workspace` current structure and AGENTS.md block only, or `all` (default) for both.",
+      "enum": [
+        "global",
+        "workspace",
+        "all"
+      ]
+    },
+    "dryRun": {
+      "type": "boolean",
+      "description": "`refresh`: compute and report the changes without writing any file."
+    },
+    "maxEntries": {
+      "type": "integer",
+      "description": "Maximum entries per list section; changes only truncation lines, never the declared totals or counts."
+    }
+  },
+  "required": [
+    "action"
+  ]
+}
+```
+
+Source: [`packages/uitstalie/tool-dsh-store/src/index-tool.ts`](../packages/uitstalie/tool-dsh-store/src/index-tool.ts)
 
 <a id="deepseek-aidsh-tool-str-replace-editor"></a>
 
@@ -3207,7 +3342,7 @@ Source: [`packages/uitstalie/workspace-tools/src/read-inputs.ts`](../packages/ui
 
 ### `workspace_artifacts`
 
-Publish, reference, request, grant, and read artifact references in a workspace. `publish` registers one file inside the workspace root and returns an immutable reference (path, version, content digest, size); it never copies the file. `reference` attaches an existing reference to a message or task without copying it. `request` asks for one recorded version: in the caller's own workspace it resolves immediately; across workspaces it stays `pending` until the holder runs `grant` (a version-scoped decision with an expiry), and `denied` or `expired` never reveal a decision the holder did not make. `requests` lists the pending cross-workspace requests this workspace holds, so the holder can see who asked before deciding. `grant` records that decision; it is open to an agent in the artifact's workspace and to the super agent. `list` returns the latest reference per artifact, filtered by session, task, kind, or path prefix; `resolve` reports whether one recorded version still matches the file as `ok`, `changed`, `missing`, or `denied`, without returning content. Use `read` for the content. The caller's workspace is the default scope.
+Publish, reference, request, grant, and read artifact references in a workspace. `publish` registers one file inside the workspace root and returns an immutable reference (path, version, sha256, size); it never copies the file. `reference` attaches an existing reference to a message or task without copying it. `request` asks for one recorded version: in the caller's own workspace it resolves immediately; across workspaces it stays `pending` until the holder runs `grant` (a version-scoped decision with an expiry), and `denied` or `expired` never reveal a decision the holder did not make. `requests` lists the pending cross-workspace requests this workspace holds, so the holder can see who asked before deciding. `grant` records that decision; it is open to an agent in the artifact's workspace and to the super agent. `list` returns the latest reference per artifact, filtered by session, task, kind, or path prefix; `resolve` reports whether one recorded version still matches the file as `ok`, `changed`, `missing`, or `denied`, without returning content. Use `read` for the content. The caller's workspace is the default scope.
 
 ```json
 {
@@ -5051,6 +5186,25 @@ Source: [`packages/uitstalie/token-calculator/src/tool.ts`](../packages/uitstali
 
 Counting is offline and pure: the tokenizer asset ships with the package and nothing is written. The `/tokens` command is a human surface registered on the same plugin row.
 
+<a id="deepseek-aidsh-doctor"></a>
+
+## `@deepseek-ai/dsh-doctor`
+
+### `doctor`
+
+Run the read-only DeepSeek Harness doctor diagnostic. Reports each self-developed plugin bundle's installation, selection, and live enablement, every registered generic contribution state, failed contributions or plugin rows, dependency blocks, and stale legacy configuration. It never writes configuration, repairs anything, or rebuilds contributions.
+
+```json
+{
+  "type": "object",
+  "properties": {}
+}
+```
+
+Source: [`packages/uitstalie/doctor/src/tool.ts`](../packages/uitstalie/doctor/src/tool.ts)
+
+Read-only diagnostic: it reports self-developed bundle and generic contribution health, dependency blocks, and stale legacy configuration without writing configuration, repairing anything, or rebuilding contributions.
+
 <a id="deepseek-aidsh-memory"></a>
 
 ## `@deepseek-ai/dsh-memory`
@@ -5233,7 +5387,7 @@ Maintain active global memory (`$DSH_HOME/memory/GLOBAL.md`) by retiring obsolet
 
 Source: [`packages/uitstalie/memory/src/tools.ts`](../packages/uitstalie/memory/src/tools.ts)
 
-Four global-only memory tools: write, search, forget, and refresh_global. The organizer wires them onto root agents while the memory plugin row is enabled; the store lives at `$DSH_HOME/memory/GLOBAL.md` and is independent of the caller Workspace; refresh_global owns its refresh implementation and archives with reason refresh before conditional active removal.
+Four global-only memory tools: write, search, forget, and refresh_global. The organizer wires them onto root agents while the memory plugin row is enabled; the store lives at `$DSH_HOME/memory/GLOBAL.md` and is independent of the caller Workspace; refresh_global shares the neutral refresh kernel and archives with reason refresh before conditional active removal.
 
 <a id="deepseek-aidsh-refresh"></a>
 
@@ -5241,22 +5395,92 @@ Four global-only memory tools: write, search, forget, and refresh_global. The or
 
 ### `refresh`
 
-Call `refresh` to keep this workspace's FWK guidance in line with the workspace as it is now. Call it when the guide or index is missing and when conventions, layout, workflow, rules, or documents change, because agents need a current short guide and one index to find applicable rules. Create only missing FWK files from what the workspace actually contains; regenerate only FWK-managed output that differs. Keep the guide and index brief, use headings and subheadings, and state instructions as imperatives with their reason. Leave detailed rules in referenced workspace documents, do not invent rules, and do not overwrite content outside FWK-managed output.
-
-Registered file owners:
-- guide (AGENTS.md): Write brief conventions, layout, and workflow under headings and subheadings using imperatives with reasons; point to `.dsh/workspace/index.md` and do not copy detailed rules. Derive the content from the workspace's actual conventions, layout, workflow, and existing project instruction content around the managed region.
-- index (.dsh/workspace/index.md): Organize workspace documents and rules under headings and subheadings; give each entry a short description and when to read it, and link the owning document instead of copying its rule text. Derive the entries from the workspace documents and rules that actually exist under `.dsh/workspace/docs/`, their titles, purposes, headings, and links.
+Maintain the knowledge used from the caller's current workspace by retiring obsolete managed entries. Actions: `scan` lists active rules, skills, and terms read-only with stable references, versions, content digests, effective times, summaries, and per-domain availability; `propose` validates host session-event evidence for retiring one scanned target and returns an opaque single-use candidate id with an exact preview; `apply` conditionally retires selected candidate ids after archiving the original, writing an immutable audit trail and reporting per-item retired/stale/failed/not_attempted. It never accepts raw paths, wildcards, parent segments, or another workspace, never edits or rewrites text, never touches global memory or archives/audits as targets, and never retires rules, skills, conventions, or preferences on tool observation or model judgment alone. `doctor` remains separate and read-only.
 
 ```json
 {
   "type": "object",
-  "properties": {}
+  "properties": {
+    "action": {
+      "type": "string",
+      "description": "`scan` lists managed active entries read-only, `propose` previews one retirement candidate, `apply` executes selected candidate ids.",
+      "enum": [
+        "scan",
+        "propose",
+        "apply"
+      ]
+    },
+    "target": {
+      "type": "string",
+      "description": "`propose`: stable target reference returned by scan (never a raw path or wildcard)."
+    },
+    "reason": {
+      "type": "string",
+      "description": "`propose`: short agent judgment explaining why the target is obsolete (labelled agent judgment)."
+    },
+    "category": {
+      "type": "string",
+      "description": "`propose`: declared category of the target knowledge.",
+      "enum": [
+        "fact",
+        "convention",
+        "preference"
+      ]
+    },
+    "evidence": {
+      "type": "array",
+      "description": "`propose`: host session events supporting retirement (sessionId, seq, exact excerpt; optional claimed time/role/sourceKind).",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "sessionId": {
+            "type": "string"
+          },
+          "seq": {
+            "type": "integer"
+          },
+          "excerpt": {
+            "type": "string"
+          },
+          "time": {
+            "type": "string"
+          },
+          "role": {
+            "type": "string"
+          },
+          "sourceKind": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "sessionId",
+          "seq",
+          "excerpt"
+        ]
+      }
+    },
+    "newKnowledge": {
+      "type": "string",
+      "description": "`propose`: optional stable reference to newer current knowledge."
+    },
+    "candidateIds": {
+      "type": "array",
+      "description": "`apply`: selected candidate ids from this same user, session, and workspace; each id works once.",
+      "items": {
+        "type": "string"
+      }
+    }
+  },
+  "required": [
+    "action"
+  ]
 }
 ```
 
-Source: [`packages/uitstalie/refresh/src/api.ts`](../packages/uitstalie/refresh/src/api.ts)
+Source: [`packages/uitstalie/refresh/src/index.ts`](../packages/uitstalie/refresh/src/index.ts)
 
-FWK workspace refresh: one parameterless agent tool that reconciles the AGENTS.md guide region, the workspace document index, and owner-contributed generated files with the workspace as it is now. The workspace comes from the calling Agent's registered workspace; the description composes the core instruction with every mounted owner's writing rule and source.
+FWK workspace refresh: one agent tool with action scan|propose|apply over current-workspace rules, skills, and terms. It never accepts raw paths, wildcards, cross-workspace targets, global memory targets, or archive/audit targets; evidence comes from host session events through sessionQuery, and retirement archives and verifies first then conditionally deletes.
 
 <a id="deepseek-aidsh-models-dev"></a>
 

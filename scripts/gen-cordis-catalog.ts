@@ -163,7 +163,7 @@ export const SERVICE_PAGE: Record<string, string> = {
   sessionTitle: 'session-title.md',
   skills: 'skills.md',
   upstreamSkills: 'skills.md',
-  fwkRefresh: 'branch-capabilities.md',
+  agentContextSources: 'branch-capabilities.md',
   agentInstructionsApi: 'branch-capabilities.md',
   dafeiyu: 'branch-capabilities.md',
   dshStore: 'branch-capabilities.md',
@@ -171,6 +171,7 @@ export const SERVICE_PAGE: Record<string, string> = {
   modelsDev: 'branch-capabilities.md',
   systemEnvironment: 'branch-capabilities.md',
   workspaceTasks: 'branch-capabilities.md',
+  workspaceTerms: 'branch-capabilities.md',
   personaCardAdmin: 'branch-capabilities.md',
   toolPolicy: 'sandbox.md',
   spillStore: 'spill.md',
@@ -1412,7 +1413,6 @@ export const FOUNDATION_TYPE_NAMES: ReadonlySet<string> = new Set([
 
 /** Project types deliberately documented outside the subsystems catalog. */
 export const TYPE_LINK_EXEMPTIONS: Readonly<Record<string, string>> = {
-  RefreshOwner: 'FWK refresh owner contribution is owned by packages/uitstalie/refresh/README.md',
   PersonaCardListingView: 'persona-card management view owned by packages/uitstalie/persona-card/README.md',
   PersonaCardReloadView: 'persona-card reload report owned by packages/uitstalie/persona-card/README.md',
   PersonaCardImportRequest: 'persona-card import preview input owned by packages/uitstalie/persona-card/README.md',
@@ -1489,6 +1489,7 @@ export const TYPE_LINK_EXEMPTIONS: Readonly<Record<string, string>> = {
   McpManagedServerView: 'managed-server list view is owned by packages/mcp/mcp-manager/README.md',
   // Branch-owned capability types: their package READMEs own the contracts, and
   // docs/subsystems/branch-capabilities.md links each package there.
+  AgentContextSource: 'always-on context source registration is owned by packages/uitstalie/agent-instructions-plus/README.md',
   ContributionProvider: 'contribution provider declaration is owned by packages/uitstalie/dafeiyu/README.md',
   ContributionStatus: 'contribution status snapshot is owned by packages/uitstalie/dafeiyu/README.md',
   CatalogOrigin: 'catalog origin union is owned by packages/uitstalie/models-dev/README.md',

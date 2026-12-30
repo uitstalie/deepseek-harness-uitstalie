@@ -11,7 +11,7 @@
 
 import type { Volatile } from '@deepseek-ai/cordis'
 import z from '@deepseek-ai/schemastery'
-import { DEFAULT_REFRESH_CANDIDATE_TTL_MS } from './refresh/index.ts'
+import { DEFAULT_REFRESH_CANDIDATE_TTL_MS } from '@deepseek-ai/dsh-refresh-core'
 import { DEFAULT_MEMORY_MAX_BYTES, DEFAULT_MEMORY_MAX_ENTRIES, DEFAULT_MEMORY_WINDOW } from './memory-file.ts'
 import type { MemoryWindow } from './memory-file.ts'
 import {

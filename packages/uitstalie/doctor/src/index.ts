@@ -1,10 +1,11 @@
 /**
- * doctor: the read-only host health diagnostic for the self-developed plugin
- * bundles. It registers only the `/doctor` human command through the command
- * registry; it is not a model tool and carries no rules.
+ * doctor: the read-only health diagnostic for the self-developed plugin
+ * bundles. It registers the agent `doctor` tool through a generic dafeiyu
+ * contribution and the `/doctor` human command through the command registry;
+ * both call the same `collectDoctorReport()` core.
  *
  * The plugin is assembled by the FWK core bundle. Disabling or unloading that
- * bundle withdraws the command with the plugin row; enabling it restores it.
+ * bundle withdraws both entries with the plugin row; enabling it restores both.
  * The diagnostic reads bundle state from the plugin manager, contribution
  * state from the organizer, and stale legacy configuration names from the
  * organizer, without writing configuration, repairing anything, or rebuilding
@@ -13,13 +14,14 @@
  */
 
 import type { Context } from '@deepseek-ai/cordis'
-import type {} from '@deepseek-ai/dsh-dafeiyu'
+import type { Contribution } from '@deepseek-ai/dsh-dafeiyu'
 import { registerDoctorCommand } from './command.ts'
+import { doctorTool } from './tool.ts'
 
 export const name = 'doctor'
 
-/** The command reads the organizer; the plugin manager is optional at execution time. */
-export const inject = ['dafeiyu']
+/** The organizer wires the tool; the plugin manager is read optionally at execution time. */
+export const inject = ['dafeiyu', 'tools']
 
 export type {
   DoctorBundleReport,
@@ -30,10 +32,18 @@ export type {
 } from './core.ts'
 
 /**
- * Register the `/doctor` host command.
- * @param ctx - plugin context carrying optional organizer and plugin manager services.
+ * Register the `doctor` tool contribution and the `/doctor` command.
+ * @param ctx - plugin context carrying the organizer and tool registry.
  */
 export function apply(ctx: Context): void {
+  const registration = ctx.dafeiyu.register({
+    id: 'doctor',
+    create: (): Contribution => ({
+      tools: () => [{ ...doctorTool(ctx), minRole: 'agent' }],
+    }),
+  })
+  ctx.effect(() => registration, 'doctor.register()')
+
   ctx.inject(['commands'], (commandCtx) => {
     ctx.effect(() => registerDoctorCommand(commandCtx, ctx), 'doctor.commands()')
   })

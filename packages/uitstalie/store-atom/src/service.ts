@@ -5,12 +5,14 @@
  * Every file create is an atomic `createIfAbsent`, every file replace requires
  * the version observed by an earlier read or write and runs as
  * `replaceIfVersion`, and every file delete requires the observed version.
- * There is no unconditional overwrite path. Project record documents are
- * validated before persistence; other store files keep only the guarded write.
+ * There is no unconditional overwrite path. Rules and skills are authored
+ * through one domain layer that validates the namespace, refuses duplicates,
+ * serializes rule/skill mutations per store root, and persists conditionally.
  * @module @deepseek-ai/dsh-store-atom/service
  */
 
 import { dirname, join, resolve } from 'node:path'
+import { createHash } from 'node:crypto'
 import type { Context } from '@deepseek-ai/cordis'
 import type { Session } from '@deepseek-ai/dsh-session'
 import { canonicalPath } from '@deepseek-ai/dsh-sandbox'
@@ -18,14 +20,21 @@ import type { SandboxExecutionPolicy } from '@deepseek-ai/dsh-sandbox'
 import type {} from '@deepseek-ai/dsh-system-environment'
 import { SYSTEM_ENVIRONMENT_SERVICE } from '@deepseek-ai/dsh-feature/constant'
 import { FsError, FsVersion } from '@deepseek-ai/dsh-fs'
-import type { FileSystem } from '@deepseek-ai/dsh-fs'
+import type { FileSystem, FsTarget } from '@deepseek-ai/dsh-fs'
 import { resolveDshHome } from '@deepseek-ai/dsh-home-paths'
 import { STORE_DIR_NAME, isPathInside, normalizeStorePath, resolveStoreTarget } from './paths.ts'
 import type { NormalizedStorePath } from './paths.ts'
+import { trimmedInstructionDigest } from './rules.ts'
 import {
+  SKILLS_NAMESPACE_PATTERN,
   isMemoryPath,
+  isRulesPath,
+  RULES_NAMESPACE_PATTERN,
+  skillFrontmatterName,
   validateNamespaceContent,
 } from './namespaces.ts'
+import { scanWorkspaceRules } from './rules.ts'
+import type { RulesScan } from './rules.ts'
 import {
   createStoreFolder,
   ensureStoreRoot,
@@ -58,6 +67,9 @@ const findProjectRoot = async (
     current = parent
   }
 }
+
+/** The per-file cap applied when the rules namespace is scanned for duplicates. */
+const RULE_SOURCE_MAX_BYTES = 256 * 1024
 
 /** Version guard that the provider-side write builder insists on. */
 const requireExpected = (expected: unknown, displayPath: string, action: string): string => {
@@ -112,6 +124,16 @@ export interface StoreObservedWriteOptions extends StoreCallOptions {
   expected?: string
 }
 
+/** The unguarded filesystem mutations the store's own validated writes use. */
+export interface StoreFileMutations {
+  /** Provider write primitive captured before the model-facing boundary wraps `ctx.fs`. */
+  readonly writeText: FileSystem['writeText']
+  /** Provider file-delete primitive captured before the boundary wraps `ctx.fs`. */
+  readonly deleteFile: FileSystem['deleteFile']
+  /** Provider directory-removal primitive captured before the boundary wraps `ctx.fs`. */
+  readonly remove: FileSystem['remove']
+}
+
 /** Result of a store file write. */
 export interface StoreWriteResult {
   /** Written path relative to `.dsh`. */
@@ -128,6 +150,22 @@ export interface StoreReadResult {
   text?: string
   /** Opaque version of the observed file; pass it as the next write's `expected`. */
   version?: string
+}
+
+/** One listed managed rule or skill with its observed version and write time. */
+export interface StoreListedEntry {
+  /** `.dsh`-relative path such as `rules/api.md` or `skills/demo/SKILL.md`. */
+  readonly path: string
+  /** Store version observed for the file, usable as `deleteRule`/`deleteSkill` expected. */
+  readonly version: string
+  /** SHA-256 of the exact file text bytes. */
+  readonly sha256: string
+  /** Effective write time bound to the observed version, or null when unavailable. */
+  readonly effectiveAt: string | null
+  /** First non-empty line as a short summary. */
+  readonly summary: string
+  /** Exact full file text. */
+  readonly text: string
 }
 
 /**
@@ -148,11 +186,42 @@ export interface DshStore {
    */
   normalizePath(path: string): string
   /**
+   * Whether a normalized path belongs to the rules namespace.
+   * @param path - store-relative display path.
+   * @returns `true` for `rules` itself and every path below it.
+   */
+  isRulesPath(path: string): boolean
+  /**
    * Whether a normalized path belongs to the memory namespace.
    * @param path - store-relative display path.
    * @returns `true` when the first path segment is `memory`, case-insensitively.
    */
   isMemoryPath(path: string): boolean
+  /**
+   * Scan one workspace root's rules with the loader's own retention and deduplication rules.
+   * @param projectRoot - canonical workspace root.
+   * @param options - source byte cap and cancellation.
+   * @returns the retained rule files and set digest.
+   */
+  scanRules(projectRoot: string, options: { readonly maxSourceBytes: number; readonly signal?: AbortSignal }): Promise<RulesScan>
+  /**
+   * List every managed rule file under the caller workspace's `.dsh/rules` with
+   * observed store versions, exact content SHA-256, and write time. Never writes
+   * or creates the store root.
+   * @param session - calling session whose project owns the store.
+   * @param options - cancellation.
+   * @returns managed rules in stable path order.
+   */
+  listRules(session: Session, options?: StoreCallOptions): Promise<StoreListedEntry[]>
+  /**
+   * List every managed skill document under the caller workspace's `.dsh/skills`
+   * with observed store versions, exact content SHA-256, and write time. Never
+   * writes or creates the store root.
+   * @param session - calling session whose project owns the store.
+   * @param options - cancellation.
+   * @returns managed skills in stable path order.
+   */
+  listSkills(session: Session, options?: StoreCallOptions): Promise<StoreListedEntry[]>
   /**
    * Query one target below a workspace root's store without a Session.
    * @param projectRoot - canonical workspace root.
@@ -187,7 +256,8 @@ export interface DshStore {
   /**
    * Create one file below the store root with an atomic `createIfAbsent`.
    * An existing target is refused with `FS_ALREADY_EXISTS`; it is never overwritten.
-   * Project record paths pass namespace validation before the guarded create.
+   * Rules and skills pass namespace validation, duplicate refusal, and the
+   * per-root domain lock before the guarded create.
    * @param session - session whose policy gates the call; for `global` the root is
    *   `$DSH_HOME` and the session supplies only the mode.
    * @param path - store-relative target path.
@@ -206,7 +276,8 @@ export interface DshStore {
    * Replace one existing file below the store root under an observed version guard.
    * `expected` is required; the write is `replaceIfVersion`. A missing target
    * fails with `FS_NOT_FOUND` and a changed target with `FS_STALE_VERSION`.
-   * Project record paths pass namespace validation before the guarded replace.
+   * Rules and skills pass namespace validation, duplicate refusal, and the
+   * per-root domain lock before the guarded replace.
    * @param session - session whose policy gates the call; for `global` the root is
    *   `$DSH_HOME` and the session supplies only the mode.
    * @param path - store-relative target path; the root itself is refused.
@@ -223,7 +294,7 @@ export interface DshStore {
    * Persist one file from an observation: an observed version replaces it with
    * `replaceIfVersion`; an observed absence creates it with `createIfAbsent`.
    * There is no unconditional overwrite: an omitted `expected` never replaces
-   * an existing file. Project record paths receive the same validation as
+   * an existing file. Rules and skills receive the same domain checks as
    * {@link createFile} and {@link writeFile}.
    * @param session - session whose policy gates the call.
    * @param path - store-relative target path.
@@ -232,6 +303,62 @@ export interface DshStore {
    * @returns the written path and the version after the write.
    */
   writeObserved(session: Session | undefined, path: string, content: string, options?: StoreObservedWriteOptions): Promise<StoreWriteResult>
+  /**
+   * Create one rule document with full namespace validation, duplicate refusal,
+   * domain serialization, and an atomic `createIfAbsent`.
+   * @param session - owning session whose project owns the workspace store.
+   * @param path - store-relative rule path, for example `rules/api.md`.
+   * @param text - complete rule text.
+   * @param options - cancellation.
+   * @returns the created path and its version.
+   */
+  createRule(session: Session, path: string, text: string, options?: StoreCallOptions): Promise<StoreWriteResult>
+  /**
+   * Replace one existing rule under the observed version guard, with namespace
+   * validation, duplicate refusal, and domain serialization.
+   * @param session - owning session whose project owns the workspace store.
+   * @param path - store-relative rule path.
+   * @param text - complete replacement rule text.
+   * @param options - cancellation and the required observed version.
+   * @returns the written path and its version.
+   */
+  replaceRule(session: Session, path: string, text: string, options: StoreWriteOptions): Promise<StoreWriteResult>
+  /**
+   * Delete one rule using the version observed by this call's own read.
+   * @param session - owning session.
+   * @param path - store-relative rule path.
+   * @param options - cancellation and an optional version from the caller's read.
+   * @returns the removed path and kind.
+   */
+  deleteRule(session: Session, path: string, options?: StoreCallOptions & { readonly expected?: string }): Promise<StoreRemoveResult>
+  /**
+   * Create one skill document with namespace/frontmatter/path validation,
+   * duplicate-name refusal, domain serialization, and an atomic `createIfAbsent`.
+   * @param session - owning session whose project owns the workspace store.
+   * @param path - store-relative skill path.
+   * @param text - complete skill document.
+   * @param options - cancellation.
+   * @returns the created path and its version.
+   */
+  createSkill(session: Session, path: string, text: string, options?: StoreCallOptions): Promise<StoreWriteResult>
+  /**
+   * Replace one existing skill under the observed version guard, with namespace
+   * validation, duplicate-name refusal, and domain serialization.
+   * @param session - owning session whose project owns the workspace store.
+   * @param path - store-relative skill path.
+   * @param text - complete replacement skill document.
+   * @param options - cancellation and the required observed version.
+   * @returns the written path and its version.
+   */
+  replaceSkill(session: Session, path: string, text: string, options: StoreWriteOptions): Promise<StoreWriteResult>
+  /**
+   * Delete one skill document using the version observed by this call's own read.
+   * @param session - owning session.
+   * @param path - store-relative skill path.
+   * @param options - cancellation and an optional version from the caller's read.
+   * @returns the removed path and kind.
+   */
+  deleteSkill(session: Session, path: string, options?: StoreCallOptions & { readonly expected?: string }): Promise<StoreRemoveResult>
   /**
    * Read one store file without the session policy gate, because reading is
    * allowed in every mode.
@@ -301,20 +428,43 @@ const requireWorkspaceSession = (session: Session | undefined): Session => {
  * Build the `.dsh` store service.
  * @param ctx - plugin context carrying the filesystem and optional sandbox-policy services.
  * @param ensureRoot - whether a writable session gets its store root created on demand.
+ * @param mutations - pre-boundary filesystem primitives for the store's own validated writes.
  * @returns the service value registered as `ctx.dshStore`.
  */
-export function createDshStore(ctx: Context, ensureRoot: boolean): DshStore {
-  const writeText: FileSystem['writeText'] = (target, content, expected, signal, sandboxPolicy) =>
-    ctx.fs.writeText(target, content, expected, signal, sandboxPolicy)
-  const deleteFile: FileSystem['deleteFile'] = (target, expected, signal, sandboxPolicy) =>
-    ctx.fs.deleteFile(target, expected, signal, sandboxPolicy)
-  const removeTarget: FileSystem['remove'] = (target, options, signal, sandboxPolicy) =>
-    ctx.fs.remove(target, options, signal, sandboxPolicy)
+export function createDshStore(ctx: Context, ensureRoot: boolean, mutations?: StoreFileMutations): DshStore {
+  const writeText: FileSystem['writeText'] = mutations?.writeText
+    ?? ((target, content, expected, signal, sandboxPolicy) => ctx.fs.writeText(target, content, expected, signal, sandboxPolicy))
+  const deleteFile: FileSystem['deleteFile'] = mutations?.deleteFile
+    ?? ((target, expected, signal, sandboxPolicy) => ctx.fs.deleteFile(target, expected, signal, sandboxPolicy))
+  const removeTarget: FileSystem['remove'] = mutations?.remove
+    ?? ((target, options, signal, sandboxPolicy) => ctx.fs.remove(target, options, signal, sandboxPolicy))
   const projectRoots = new WeakMap<Session, string>()
   const roots = new WeakMap<Session, string>()
   const prepared = new WeakSet<Session>()
   let globalRoot: string | undefined
   let globalPrepared = false
+  const writeTimes = new Map<string, { readonly version: string; readonly at: string }>()
+
+  // Domain-level serialization for rules/skills mutations per store root. A
+  // promise chain serializes the validate/scan/persist sequence inside this
+  // process; the filesystem guard still protects against other processes.
+  const rootLocks = new Map<string, Promise<void>>()
+
+  const withRootLock = async <T>(root: string, run: () => Promise<T>): Promise<T> => {
+    const previous = rootLocks.get(root) ?? Promise.resolve()
+    let release!: () => void
+    const gate = new Promise<void>((resolveGate) => { release = resolveGate })
+    const tail = previous.then(() => gate, () => gate)
+    rootLocks.set(root, tail)
+    await previous.catch(() => undefined)
+    try {
+      return await run()
+    } finally {
+      release()
+      if (rootLocks.get(root) === tail) rootLocks.delete(root)
+    }
+  }
+
   // The environment atom may mount after this row in a composition (the branch layer lists
   // `store-atom` first), so the service is resolved per call rather than captured at load. An
   // independently composed atom without that row keeps the host-native behavior below.
@@ -412,6 +562,60 @@ export function createDshStore(ctx: Context, ensureRoot: boolean): DshStore {
     return root
   }
 
+  /** Refuse a duplicate rule before the write; the load-time set dedups by content. */
+  const refuseDuplicateRule = async (
+    root: string,
+    displayPath: string,
+    content: string,
+    signal?: AbortSignal,
+  ): Promise<void> => {
+    const scan = await scanWorkspaceRules(ctx.fs, {
+      projectRoot: dirname(root),
+      maxSourceBytes: RULE_SOURCE_MAX_BYTES,
+      ...signal === undefined ? {} : { signal },
+    })
+    const digest = trimmedInstructionDigest(content)
+    const ownDisplay = `${STORE_DIR_NAME}/${displayPath}`
+    const duplicate = scan.files.find(file => file.displayPath !== ownDisplay && trimmedInstructionDigest(file.content) === digest)
+    if (duplicate !== undefined) {
+      throw /* plain-error: legacy */ new Error(`duplicate rule: ${duplicate.displayPath} already carries this text; edit that file instead of adding a copy`)
+    }
+  }
+
+  /** Read every skill document under `<root>/skills` and refuse another path declaring the same name. */
+  const refuseDuplicateSkill = async (
+    root: string,
+    displayPath: string,
+    content: string,
+    signal?: AbortSignal,
+  ): Promise<void> => {
+    const name = skillFrontmatterName(content)
+    if (name.length === 0) return
+    const skillsRoot = await ctx.fs.resolve(join(root, 'skills'), signal === undefined ? {} : { signal })
+    const info = await ctx.fs.stat(skillsRoot, signal)
+    if (info === undefined || info.type !== 'directory') return
+    const visit = async (directory: FsTarget, relativeDirectory: string): Promise<void> => {
+      const entries = await ctx.fs.listDir(directory, signal)
+      for (const entry of entries) {
+        const childRelative = `${relativeDirectory}/${entry.name}`
+        if (entry.type === 'directory') {
+          await visit(entry.target, childRelative)
+          continue
+        }
+        if (entry.type !== 'file' || !SKILLS_NAMESPACE_PATTERN.test(childRelative)) continue
+        if (childRelative === displayPath) continue
+        const text = await ctx.fs.readText(entry.target, signal)
+        if (skillFrontmatterName(text) === name) {
+          throw /* plain-error: legacy */ new Error(
+            `duplicate skill: .dsh/${childRelative} already declares name ${JSON.stringify(name)}; `
+            + 'edit that document instead of adding a copy',
+          )
+        }
+      }
+    }
+    await visit(skillsRoot, 'skills')
+  }
+
   /**
    * Persist one file under an explicit guard and classify conflicts.
    * @param scope - addressed store root.
@@ -443,6 +647,7 @@ export function createDshStore(ctx: Context, ensureRoot: boolean): DshStore {
           createMode: 0o644,
           expected: { kind: 'replaceIfVersion', version: FsVersion(intent.expected) },
         }, signal, policy)
+      writeTimes.set(`${root}\u0000${displayPath}`, { version: String(outcome.version), at: new Date().toISOString() })
       return { path: displayPath, version: outcome.version }
     } catch (error: unknown) {
       if (!(error instanceof FsError)) throw error
@@ -476,7 +681,7 @@ export function createDshStore(ctx: Context, ensureRoot: boolean): DshStore {
   }
 
   /**
-   * Validate and persist one namespace write.
+   * Validate, deduplicate under the domain lock, and persist one namespace write.
    * @param scope - addressed store root.
    * @param session - session whose policy gates the call.
    * @param root - absolute store root.
@@ -495,8 +700,18 @@ export function createDshStore(ctx: Context, ensureRoot: boolean): DshStore {
     intent: { kind: 'create' } | { kind: 'replace'; expected: string },
     signal?: AbortSignal,
   ): Promise<StoreWriteResult> => {
-    validateNamespaceContent(normalized.displayPath, content)
-    return await persist(scope, session, root, normalized, content, intent, signal)
+    const displayPath = normalized.displayPath
+    const reserved = isRulesPath(displayPath) || displayPath.startsWith('skills/') || displayPath === 'skills'
+    const run = async (): Promise<StoreWriteResult> => {
+      validateNamespaceContent(displayPath, content)
+      if (scope === 'workspace' && isRulesPath(displayPath)) {
+        await refuseDuplicateRule(root, displayPath, content, signal)
+      } else if (scope === 'workspace' && displayPath.startsWith('skills/')) {
+        await refuseDuplicateSkill(root, displayPath, content, signal)
+      }
+      return await persist(scope, session, root, normalized, content, intent, signal)
+    }
+    return reserved ? await withRootLock(root, run) : await run()
   }
 
   /**
@@ -540,6 +755,7 @@ export function createDshStore(ctx: Context, ensureRoot: boolean): DshStore {
     const target = await ctx.fs.resolve(resolveStoreTarget(root, normalized, under), resolveOptions)
     try {
       await deleteFile(target, { version: FsVersion(expected) }, signal, policyFor(scope, session))
+      writeTimes.delete(`${root}\u0000${displayPath}`)
     } catch (error: unknown) {
       if (error instanceof FsError && error.code === 'FS_STALE_VERSION') {
         const current = await ctx.fs.stat(target, signal).catch(() => undefined)
@@ -557,10 +773,150 @@ export function createDshStore(ctx: Context, ensureRoot: boolean): DshStore {
     return { path: displayPath, kind: 'file' }
   }
 
+  /**
+   * Read one file's observed version under the domain lock.
+   * @param session - session whose project owns the file.
+   * @param root - absolute store root.
+   * @param normalized - normalized store path.
+   * @param signal - cancellation.
+   * @returns the observed version.
+   * @throws FsError `FS_NOT_FOUND` when the file is absent.
+   */
+  const observeVersion = async (
+    root: string,
+    normalized: NormalizedStorePath,
+    signal?: AbortSignal,
+  ): Promise<{ version: string; text: string }> => {
+    const displayPath = normalized.displayPath
+    const resolveOptions = signal === undefined ? {} : { signal }
+    const target = await ctx.fs.resolve(resolveStoreTarget(root, normalized, under), resolveOptions)
+    const info = await ctx.fs.stat(target, signal)
+    if (info === undefined || info.type !== 'file') {
+      throw new FsError(`not found: .dsh/${displayPath}; nothing was deleted`, 'FS_NOT_FOUND')
+    }
+    const text = await ctx.fs.readText(target, signal)
+    return { version: info.version, text }
+  }
+
+  /**
+   * Delete one semantically authored file under the domain lock.
+   * @param namespace - `rules` or `skills`.
+   * @param session - owning session.
+   * @param path - store-relative path.
+   * @param options - optional caller-observed version and cancellation.
+   * @returns the removed target record.
+   */
+  const deleteAuthored = async (
+    namespace: 'rules' | 'skills',
+    session: Session,
+    path: string,
+    options: StoreCallOptions & { readonly expected?: string } = {},
+  ): Promise<StoreRemoveResult> => {
+    const signal = options.signal
+    const root = await rootFor('workspace', session, signal)
+    const normalized = normalizeStorePath(path)
+    const displayPath = normalized.displayPath
+    if (namespace === 'rules' && (!isRulesPath(displayPath) || displayPath === 'rules')) {
+      throw /* plain-error: legacy */ new Error('invalid rule: a rule file is Markdown under `rules/`, for example `rules/api.md`')
+    }
+    if (namespace === 'skills' && (!displayPath.startsWith('skills/') || !SKILLS_NAMESPACE_PATTERN.test(displayPath))) {
+      throw /* plain-error: legacy */ new Error('invalid skill: a skill is `skills/<name>.md` or `skills/<name>/SKILL.md`')
+    }
+    return await withRootLock(root, async () => {
+      const observed = await observeVersion(root, normalized, signal)
+      const expected = requireExpected(options.expected ?? observed.version, displayPath, 'delete')
+      return await deleteFileAt('workspace', session, root, normalized, expected, signal)
+    })
+  }
+
+  /** Validate one authored rule/skill path and content through the domain checks. */
+  const validateAuthored = (namespace: 'rules' | 'skills', displayPath: string, text: string): void => {
+    if (namespace === 'rules' && (!isRulesPath(displayPath) || displayPath === 'rules')) {
+      throw /* plain-error: legacy */ new Error('invalid rule: a rule file is Markdown under `rules/`, for example `rules/api.md`')
+    }
+    if (namespace === 'skills' && !SKILLS_NAMESPACE_PATTERN.test(displayPath)) {
+      throw /* plain-error: legacy */ new Error('invalid skill: a skill is `skills/<name>.md` or `skills/<name>/SKILL.md`')
+    }
+    validateNamespaceContent(displayPath, text)
+  }
+
+  /**
+   * List managed rule or skill files with observed versions and write times.
+   * @param namespace - `rules` or `skills`.
+   * @param session - calling session.
+   * @param options - cancellation.
+   * @returns sorted managed entries.
+   */
+  const listAuthored = async (
+    namespace: 'rules' | 'skills',
+    session: Session,
+    options: StoreCallOptions = {},
+  ): Promise<StoreListedEntry[]> => {
+    const root = await rootFor('workspace', session, options.signal)
+    const directoryPath = join(root, namespace)
+    const directory = await ctx.fs.resolve(directoryPath, options.signal === undefined ? {} : { signal: options.signal })
+    const info = await ctx.fs.stat(directory, options.signal)
+    if (info === undefined) return []
+    if (info.type !== 'directory') {
+      throw /* plain-error: legacy */ new Error(`managed ${namespace} path .dsh/${namespace} is not a directory`)
+    }
+    const found: { path: string; target: FsTarget }[] = []
+    const visit = async (parent: FsTarget, prefix: string, depth: number): Promise<void> => {
+      if (depth > 16) return
+      const entries = await ctx.fs.listDir(parent, options.signal)
+      for (const entry of [...entries].sort((left, right) => left.name.localeCompare(right.name))) {
+        const relative = prefix.length === 0 ? entry.name : `${prefix}/${entry.name}`
+        const displayPath = `${namespace}/${relative}`
+        if (entry.type === 'directory') {
+          await visit(entry.target, relative, depth + 1)
+          continue
+        }
+        if (entry.type !== 'file') continue
+        if (namespace === 'rules' && !RULES_NAMESPACE_PATTERN.test(displayPath)) continue
+        if (namespace === 'skills' && !SKILLS_NAMESPACE_PATTERN.test(displayPath)) continue
+        found.push({ path: displayPath, target: entry.target })
+      }
+    }
+    await visit(directory, '', 0)
+    const result: StoreListedEntry[] = []
+    for (const candidate of found) {
+      const fileInfo = await ctx.fs.stat(candidate.target, options.signal)
+      if (fileInfo === undefined || fileInfo.type !== 'file') continue
+      const text = await ctx.fs.readText(candidate.target, options.signal)
+      const version = String(fileInfo.version)
+      const recorded = writeTimes.get(`${root}\u0000${candidate.path}`)
+      let effectiveAt: string | null = null
+      if (recorded !== undefined && recorded.version === version) {
+        effectiveAt = recorded.at
+      } else {
+        const modified = await ctx.fs.modifiedAt(candidate.target, options.signal)
+        effectiveAt = modified === undefined ? null : modified
+      }
+      const firstLine = text.split(/\r?\n/u).map(line => line.trim()).find(line => line.length > 0) ?? ''
+      result.push({
+        path: candidate.path,
+        version,
+        sha256: createHash('sha256').update(text, 'utf8').digest('hex'),
+        effectiveAt,
+        summary: firstLine.slice(0, 160),
+        text,
+      })
+    }
+    return result.sort((left, right) => left.path.localeCompare(right.path))
+  }
+
   return {
     directoryName: STORE_DIR_NAME,
     normalizePath: (path: string): string => normalizeStorePath(path).displayPath,
+    isRulesPath,
     isMemoryPath,
+    scanRules: async (projectRoot, options) => await scanWorkspaceRules(ctx.fs, {
+      projectRoot,
+      maxSourceBytes: options.maxSourceBytes,
+      ...options.signal === undefined ? {} : { signal: options.signal },
+    }),
+    listRules: async (session, options = {}) => await listAuthored('rules', session, options),
+    listSkills: async (session, options = {}) => await listAuthored('skills', session, options),
     queryAt: async (projectRoot, path, options = {}) => {
       const normalized = normalizeStorePath(path)
       const target = resolveStoreTarget(join(projectRoot, STORE_DIR_NAME), normalized, under)
@@ -615,6 +971,38 @@ export function createDshStore(ctx: Context, ensureRoot: boolean): DshStore {
         ? { kind: 'create' as const }
         : { kind: 'replace' as const, expected: requireExpected(options.expected, normalized.displayPath, 'write') }
       return await authorFile(scope, session, root, normalized, content, intent, options.signal)
+    },
+    async createRule(session, path, text, options = {}) {
+      const root = await prepare('workspace', session, options.signal)
+      const normalized = normalizeStorePath(path)
+      validateAuthored('rules', normalized.displayPath, text)
+      return await authorFile('workspace', session, root, normalized, text, { kind: 'create' }, options.signal)
+    },
+    async replaceRule(session, path, text, options) {
+      const expected = requireExpected(options.expected, normalizeStorePath(path).displayPath, 'replace')
+      const root = await prepare('workspace', session, options.signal)
+      const normalized = normalizeStorePath(path)
+      validateAuthored('rules', normalized.displayPath, text)
+      return await authorFile('workspace', session, root, normalized, text, { kind: 'replace', expected }, options.signal)
+    },
+    async deleteRule(session, path, options = {}) {
+      return await deleteAuthored('rules', session, path, options)
+    },
+    async createSkill(session, path, text, options = {}) {
+      const root = await prepare('workspace', session, options.signal)
+      const normalized = normalizeStorePath(path)
+      validateAuthored('skills', normalized.displayPath, text)
+      return await authorFile('workspace', session, root, normalized, text, { kind: 'create' }, options.signal)
+    },
+    async replaceSkill(session, path, text, options) {
+      const expected = requireExpected(options.expected, normalizeStorePath(path).displayPath, 'replace')
+      const root = await prepare('workspace', session, options.signal)
+      const normalized = normalizeStorePath(path)
+      validateAuthored('skills', normalized.displayPath, text)
+      return await authorFile('workspace', session, root, normalized, text, { kind: 'replace', expected }, options.signal)
+    },
+    async deleteSkill(session, path, options = {}) {
+      return await deleteAuthored('skills', session, path, options)
     },
     async readFile(
       session: Session | undefined,
@@ -683,7 +1071,9 @@ export function createDshStore(ctx: Context, ensureRoot: boolean): DshStore {
         const expected = requireExpected(options.expected, normalized.displayPath, 'delete')
         return await deleteFileAt(scope, session, root, normalized, expected, options.signal)
       }
-      return await run()
+      return isRulesPath(normalized.displayPath) || normalized.displayPath === 'skills' || normalized.displayPath.startsWith('skills/')
+        ? await withRootLock(root, run)
+        : await run()
     },
   }
 }

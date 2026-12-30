@@ -1,0 +1,43 @@
+# Bilingual-pair consistency record for README.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write packages/uitstalie/refresh-core/README.md
+/:
+  en: f31b268c6b657fa0
+  zh: 0e6ae5907c3318af
+/deepseek-ai-dsh-refresh-core:
+  en: 96d93739af17a195
+  zh: 2751d8a07cd4ca50
+/deepseek-ai-dsh-refresh-core/summary:
+  en: a629cd114f4bd338
+  zh: 3dfd83a05dcdfebb
+/deepseek-ai-dsh-refresh-core/table-of-contents:
+  en: 122f0d41696980b1
+  zh: 1db43417f4c6de57
+/deepseek-ai-dsh-refresh-core/use-this-package:
+  en: 4ab81e760a3c704b
+  zh: 61521f676b653a37
+/deepseek-ai-dsh-refresh-core/understand-the-implementation:
+  en: 366782fc55b41488
+  zh: f388791281640dd1
+/deepseek-ai-dsh-refresh-core/model-experience:
+  en: 215e7ba838619b7b
+  zh: a311da3843709f90
+/deepseek-ai-dsh-refresh-core/model-experience/the-shared-refresh-protocol-tools:
+  en: 8b6cdf8d90b7bc9d
+  zh: 8b6cdf8d90b7bc9d
+/deepseek-ai-dsh-refresh-core/model-experience/the-shared-refresh-protocol-tools/what-the-model-sees:
+  en: 579b3fdb8b2eed07
+  zh: dcd93ffe42fc9838
+/deepseek-ai-dsh-refresh-core/model-experience/the-shared-refresh-protocol-tools/token-effect:
+  en: 28affc67ed3a8e81
+  zh: d80bbd13b2cd9267
+/deepseek-ai-dsh-refresh-core/model-experience/the-shared-refresh-protocol-tools/kv-cache-effect:
+  en: 0daa2f2ef380cb45
+  zh: 80c984b309c10c04
+/deepseek-ai-dsh-refresh-core/known-limitations-and-deferred-work:
+  en: 54793a74e6066674
+  zh: 1d68473bb12a712e
+/deepseek-ai-dsh-refresh-core/known-limitations-and-deferred-work/dev-note:
+  en: e7689ed15310f2e4
+  zh: 4482089aca27f7ef

@@ -11,8 +11,11 @@
     { "path": "../../../vendor/cordis" },
     { "path": "../../core/tools" },
     { "path": "../../fs/fs" },
-    { "path": "../../core/session" },
+    { "path": "../../../vendor/schemastery" },
+    { "path": "../dafeiyu" },
+    { "path": "../refresh-core" },
     { "path": "../store-atom" },
+    { "path": "../workspace-tools" },
     { "path": "../../workspace/workspace" }
   ]
 }

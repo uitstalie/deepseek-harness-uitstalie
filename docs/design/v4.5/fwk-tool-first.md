@@ -2,7 +2,7 @@
 
 English | [中文](fwk-tool-first.zh.md)
 
-Status: implemented | 2026-12-30 | Source: the user rejected the earlier FWK design and implementation, dropped those changes, and directed that the whole FWK be redesigned by usage scenario: an agent carries rules by operating tools, tool prompts hold the short rule and its reason, detailed rules live in referenced workspace documents, and mechanics exist only where a specific tool needs them. The design and prompt are approved; this document is the single target design for FWK and the implementation replaced the earlier FWK surface, rules delivery, and refresh mechanics.
+Status: complete redesign draft for the whole FWK; awaiting review; no implementation | 2026-12-30 | Source: the user rejected the earlier FWK design and implementation, dropped those changes, and directed that the whole FWK be redesigned by usage scenario: an agent carries rules by operating tools, tool prompts hold the short rule and its reason, detailed rules live in referenced workspace documents, and mechanics exist only where a specific tool needs them. The latest direction collapses the surface to one tool: `refresh` handles both initialization when required files are missing and refreshed output when the workspace changes. Other subplugins register their prompts and callbacks for the files they own with FWK's refresh tool, showing each file's writing rules and where its content comes from. Splitting guide, index, document, directory, and archive is internal organization, not a model tool surface. This document supersedes earlier FWK target design, including the five-tool and two-tool drafts in this file's history and the FWK target parts of older records. It changes no code, configuration, package README, or workspace data.
 
 ## Conclusion
 
@@ -102,11 +102,11 @@ A registration has only what its files require:
 
 - **Owned files.** The workspace-relative paths or path patterns for files this owner generates. One path has one owner; an overlapping claim is refused when the contribution registers.
 - **Prompt for its files.** A short model-visible instruction stating the writing rules for those files and their source: what belongs there, how to organize it with headings and subheadings, when to use imperative sentences with reasons, what to leave in referenced documents, and which current workspace facts the content must be derived from. Each prompt follows the same form as the tool's own: imperative plus reason, pointing to detail instead of repeating it.
-- **Callbacks for its files.** Owner-supplied functions that read its actual source in the workspace and produce the desired state of its owned files. A callback returns each file's target path, desired content or removal, a short source summary, and any blocked diagnostic. Reading and rendering stay with the owner because it knows its format and source; writing does not.
+- **Callbacks for its files.** Owner-supplied functions that read its actual source in the workspace and produce the desired state of its owned files. A callback returns each file's target path, desired content or removal, a short source summary that becomes provenance, and any blocked diagnostic. Reading and rendering stay with the owner because it knows its format and source; writing does not.
 
 The prompt shown to the model for `refresh` is composed from the core instruction plus the registered prompts, each identified by its owner. When the agent calls the tool, it sees the writing rules and source for the guide, the index, and every other file that participating subplugins contribute. This guidance is part of the one `refresh` prompt; no subplugin registers another tool.
 
-The result reports the source summary per item: owner, target path, outcome, and the workspace facts the callback derived it from. A person or agent can tell which subplugin owns a file, what rules it was written under, and what workspace facts it came from.
+The result reports provenance per item: owner, target path, outcome, and the source summary the callback derived it from. A person or agent can tell which subplugin owns a file, what rules it was written under, and what workspace facts it came from.
 
 | Owner subplugin | Files it owns | Writing rule and source it registers |
 |---|---|---|

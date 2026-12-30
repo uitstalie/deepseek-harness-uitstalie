@@ -4,7 +4,7 @@ English | [中文](knowledge-refresh-and-refresh-global.zh.md)
 
 Status: implemented (user approved “先按照这个标准实现” on 2026-12-24) | 2026-12-24; status synced 2026-12-26 | Source: user decision to add refresh and refresh_global to V4.5 FWK. Implemented in source and `origin/cli-desktop` and included in the currently installed Windows build; no decision remains pending.
 
-> Implemented history (2026-12-30): the workspace `refresh` and shared `refresh-core` kernel described here have been replaced by the single tool-first FWK `refresh` tool; `refresh_global` keeps its own implementation and scope in the memory provider. This page remains the historical record of the earlier implemented design. See [Tool-first FWK redesign](fwk-tool-first.md) for the current FK design.
+> Target-design status (2026-12-30): this page records the earlier implemented FWK refresh design and remains current-implementation history until replacement code lands. For FWK's target design see [Tool-first FWK redesign](fwk-tool-first.md); that document supersedes this page's tool surface, shared refresh kernel, candidate lifetime, ownership, and retirement contract; in the target design the single `refresh` tool initializes or refreshes generated workspace guidance and no longer performs the retirement described here. Current source still contains the version described below.
 
 ## User decisions
 

@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "FWK core",
-    "description": "The empty FWK core bundle page shell and Plugins-page catalog sections."
+    "description": "The FWK core bundle configuration page with the .dsh rules and store settings."
   }
 }

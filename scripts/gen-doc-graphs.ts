@@ -139,6 +139,14 @@ const SERVICE_ROLES: ServiceRole[] = [
     note: 'Resolves each experimental feature flag from validated configuration, falls back to its runtime default, and persists a user override through settings.',
   },
   {
+    key: 'workspaceTerms',
+    pkg: 'workspace-tools',
+    title: 'Workspace terms',
+    mode: 'service',
+    consumers: ['refresh'],
+    note: "Lists and reads the current workspace's terms.md entries and conditionally retires one entry for FWK refresh.",
+  },
+  {
     key: 'pluginRecommendations',
     pkg: 'plugin-recommendations',
     title: 'Explicit-need plugin recommendations',
@@ -1298,12 +1306,11 @@ const SERVICE_ROLES: ServiceRole[] = [
   // BEGIN uitstalie-deepseek-flash, 2026/10/28, DH-12, 分支自有服务（能力总代/存储/台账/宿主环境/models.dev）在 docs/subsystems 之外的契约登记
   // Branch-owned services documented outside docs/subsystems.
   {
-    key: 'fwkRefresh',
-    pkg: 'refresh',
-    title: 'FWK refresh owner registry',
+    key: 'agentContextSources',
+    pkg: 'agent-instructions-plus',
+    title: 'Always-on agent context source registry',
     mode: 'service',
-    consumers: ['refresh'],
-    note: 'Collects refresh owner contributions with their owned paths, writing prompts, and reconcile callbacks; overlapping claims are refused and unloading an owner leaves its files untouched.',
+    note: 'Collects sources whose rendered text joins the native instruction baseline; registration order and the per-source digest are the contract.',
   },
   {
     key: 'dafeiyu',
@@ -1326,8 +1333,8 @@ const SERVICE_ROLES: ServiceRole[] = [
     pkg: 'store-atom',
     title: '.dsh store base interface',
     mode: 'service',
-    consumers: ['memory', 'personality', 'workspace-tools'],
-    note: 'Owns path-confined .dsh store operations and the per-session policy gate; workspace records and the memory and personality providers consume it.',
+    consumers: ['memory', 'personality', 'workspace-tools', 'tool-dsh-store'],
+    note: 'Owns path-confined .dsh store operations and the per-session policy gate; the domain tools, workspace records, and sidebar Remote consume it.',
   },
   {
     key: 'systemEnvironment',
@@ -1341,7 +1348,8 @@ const SERVICE_ROLES: ServiceRole[] = [
     pkg: 'agent-instructions',
     title: 'Instruction baseline API',
     mode: 'service',
-    note: 'Exposes native instruction baseline state, project-root discovery, and config resolution.',
+    consumers: ['agent-instructions-plus'],
+    note: 'Exposes native instruction baseline state, project-root discovery, and config resolution to branch instruction sources.',
   },
   {
     key: 'workspaceTasks',

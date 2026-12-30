@@ -37,9 +37,10 @@ import LocalSubprocessRuntime from '@deepseek-ai/dsh-subprocess-local'
 import LocalFileSystem from '@deepseek-ai/dsh-fs-local'
 import WorkingDirectory from '@deepseek-ai/dsh-working-directory'
 import * as ToolSessionControl from '@deepseek-ai/dsh-tool-session-control'
+import * as ToolDshStore from '@deepseek-ai/dsh-tool-dsh-store'
 import * as StoreAtom from '@deepseek-ai/dsh-store-atom'
 import Dafeiyu from '@deepseek-ai/dsh-dafeiyu'
-import { createDetachedSession } from '@deepseek-ai/dsh-agent-loop-testkit'
+import { mountAgentLoopTestHarness, createDetachedSession } from '@deepseek-ai/dsh-agent-loop-testkit'
 import * as ToolWritingLint from '@deepseek-ai/dsh-tool-writing-lint'
 import * as ToolWorktree from '@deepseek-ai/dsh-experimental-tool-worktree'
 import * as IntentContractPlugin from '@deepseek-ai/dsh-agent-loop/intent-contract'
@@ -73,11 +74,12 @@ import * as ToolDocument from '@deepseek-ai/dsh-tool-document'
 import * as ToolFs from '@deepseek-ai/dsh-tool-fs'
 import * as ToolFsSearch from '@deepseek-ai/dsh-tool-fs-search'
 import * as ToolStrReplaceEditor from '@deepseek-ai/dsh-tool-str-replace-editor'
-// BEGIN uitstalie-k3, 2026/10/12, task28, 分支自有工具包曾未进目录清单，导致 verify-tool-catalog 直接失败
+// BEGIN uitstalie-k3, 2026/10/12, task28, 分支自有工具包 dsh-tool-dsh-store 此前未进目录清单，导致 verify-tool-catalog 直接失败
 import * as WorkspaceTools from '@deepseek-ai/dsh-workspace-tools'
 import * as TokenCalculator from '@deepseek-ai/dsh-token-calculator'
 import * as Memory from '@deepseek-ai/dsh-memory'
 import ModelsDevCatalog from '@deepseek-ai/dsh-models-dev'
+import * as Doctor from '@deepseek-ai/dsh-doctor'
 import * as Refresh from '@deepseek-ai/dsh-refresh'
 // END uitstalie-k3
 import TerminalSessionService from '@deepseek-ai/dsh-terminal'
@@ -271,6 +273,7 @@ export interface ToolPackage {
  * guard proves it is exhaustive against the on-disk glob.
  */
 /** Scope agent created by an agent-level entry's mount, read by its scope selector. */
+const catalogScopeAgent = new WeakMap<Context, Agent>()
 
 const TOOL_PACKAGES: ToolPackage[] = [
   {
@@ -532,6 +535,32 @@ const TOOL_PACKAGES: ToolPackage[] = [
       'One owner-isolated persistent pwsh tool, the Windows counterpart of the persistent bash tool; deployment composition supplies a pwsh-dialect PTY backend and may override the model-facing environment description.',
   },
 
+  {
+    pkg: '@deepseek-ai/dsh-tool-dsh-store',
+    dir: 'tool-dsh-store',
+    source: {
+      manage_rules: 'packages/uitstalie/tool-dsh-store/src/rules.ts',
+      manage_skills: 'packages/uitstalie/tool-dsh-store/src/skills.ts',
+      workspace_index: 'packages/uitstalie/tool-dsh-store/src/index-tool.ts',
+    },
+    requires: ['ctx.tools', 'ctx.fs', 'ctx.dafeiyu', 'an owning Agent session at execution time', 'ctx.sandboxPolicy in a confining composition'],
+    writes: ['tool/call', 'fs/write-intent for writes and deletes', 'fs/observed after query presence/absence or successful mutation', 'tool/result'],
+    async mount(ctx) {
+      await ctx.plugin(LlmRuntime)
+      await ctx.plugin(SessionStore)
+      await ctx.plugin(AgentRegistry)
+      await ctx.plugin(StoreAtom, {})
+      await ctx.plugin(Dafeiyu, {})
+      await ctx.plugin(ToolDshStore)
+      const harness = await mountAgentLoopTestHarness(ctx)
+      catalogScopeAgent.set(ctx, await harness.create(brandString<SessionId>('catalog-dsh-store'), {}, { cwd: process.cwd() }))
+    },
+    scope(ctx) {
+      const agent = catalogScopeAgent.get(ctx)
+      if (agent === undefined) throw new Error('gen-tool-catalog: tool-dsh-store mount created no scope agent')
+      return agent
+    },
+  },
   {
     pkg: '@deepseek-ai/dsh-tool-str-replace-editor',
     dir: 'tool-str-replace-editor',
@@ -969,6 +998,21 @@ const TOOL_PACKAGES: ToolPackage[] = [
       'Counting is offline and pure: the tokenizer asset ships with the package and nothing is written. The `/tokens` command is a human surface registered on the same plugin row.',
   },
   {
+    pkg: '@deepseek-ai/dsh-doctor',
+    dir: 'doctor',
+    source: 'packages/uitstalie/doctor/src/tool.ts',
+    requires: ['ctx.tools', 'ctx.dafeiyu'],
+    writes: ['tool/call', 'tool/result'],
+    async mount(ctx) {
+      await mountCatalogOrganizerAgent(ctx, 'tool-catalog-doctor', async (inner) => {
+        await inner.plugin(Dafeiyu)
+        await inner.plugin(Doctor)
+      })
+    },
+    note:
+      'Read-only diagnostic: it reports self-developed bundle and generic contribution health, dependency blocks, and stale legacy configuration without writing configuration, repairing anything, or rebuilding contributions.',
+  },
+  {
     pkg: '@deepseek-ai/dsh-memory',
     dir: 'memory',
     source: 'packages/uitstalie/memory/src/tools.ts',
@@ -982,21 +1026,22 @@ const TOOL_PACKAGES: ToolPackage[] = [
       })
     },
     note:
-      'Four global-only memory tools: write, search, forget, and refresh_global. The organizer wires them onto root agents while the memory plugin row is enabled; the store lives at `$DSH_HOME/memory/GLOBAL.md` and is independent of the caller Workspace; refresh_global owns its refresh implementation and archives with reason refresh before conditional active removal.',
+      'Four global-only memory tools: write, search, forget, and refresh_global. The organizer wires them onto root agents while the memory plugin row is enabled; the store lives at `$DSH_HOME/memory/GLOBAL.md` and is independent of the caller Workspace; refresh_global shares the neutral refresh kernel and archives with reason refresh before conditional active removal.',
   },
   {
     pkg: '@deepseek-ai/dsh-refresh',
     dir: 'refresh',
-    source: 'packages/uitstalie/refresh/src/api.ts',
-    requires: ['ctx.tools', 'ctx.fs', 'ctx.workspaceRegistry and an owning Agent session at execution time'],
-    writes: ['`AGENTS.md` FWK guide region', '`.dsh/workspace/index.md` and `.dsh/workspace/docs/`', '`.dsh/workspace/archive/` for removed generated content', 'tool/call', 'tool/result'],
+    source: 'packages/uitstalie/refresh/src/index.ts',
+    requires: ['ctx.tools', 'ctx.dafeiyu'],
+    writes: ['archive `.dsh/refresh/archive/<runId>/<candidateId>/`', 'audit `.dsh/refresh/audit/<runId>/`', 'rules/skills/terms active retirement', 'tool/call', 'tool/result'],
     async mount(ctx) {
       await mountCatalogOrganizerAgent(ctx, 'tool-catalog-refresh', async (inner) => {
+        await inner.plugin(Dafeiyu)
         await inner.plugin(Refresh)
       })
     },
     note:
-      'FWK workspace refresh: one parameterless agent tool that reconciles the AGENTS.md guide region, the workspace document index, and owner-contributed generated files with the workspace as it is now. The workspace comes from the calling Agent\'s registered workspace; the description composes the core instruction with every mounted owner\'s writing rule and source.',
+      'FWK workspace refresh: one agent tool with action scan|propose|apply over current-workspace rules, skills, and terms. It never accepts raw paths, wildcards, cross-workspace targets, global memory targets, or archive/audit targets; evidence comes from host session events through sessionQuery, and retirement archives and verifies first then conditionally deletes.',
   },
   {
     pkg: '@deepseek-ai/dsh-models-dev',

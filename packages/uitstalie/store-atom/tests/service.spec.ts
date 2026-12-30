@@ -293,34 +293,127 @@ test('a global write uses the session policy and grants the global root', async 
 })
 
 test('queryAt reads a target without a session and forwards cancellation', async () => {
-  await mkdir(absolute('notes'), { recursive: true })
-  await writeFile(absolute('notes/api.md'), 'note body')
-  expect(await store.queryAt(project, 'notes/api.md')).toMatchObject({
-    path: 'notes/api.md', kind: 'file', text: 'note body',
+  await mkdir(absolute('rules'), { recursive: true })
+  await writeFile(absolute('rules/api.md'), 'rule body')
+  expect(await store.queryAt(project, 'rules/api.md')).toMatchObject({
+    path: 'rules/api.md', kind: 'file', text: 'rule body',
   })
-  expect((await store.queryAt(project, 'notes/api.md', { signal: new AbortController().signal })).text).toBe('note body')
-  expect((await store.queryAt(project, 'notes/absent.md')).kind).toBe('missing')
+  expect((await store.queryAt(project, 'rules/api.md', { signal: new AbortController().signal })).text).toBe('rule body')
+  expect((await store.queryAt(project, 'rules/absent.md')).kind).toBe('missing')
+})
+
+test('scanRules forwards its byte cap and optional cancellation', async () => {
+  await mkdir(absolute('rules'), { recursive: true })
+  await writeFile(absolute('rules/a.md'), 'rule a')
+  const plain = await store.scanRules(project, { maxSourceBytes: 1024 })
+  expect(plain.files.map(file => file.displayPath)).toEqual(['.dsh/rules/a.md'])
+  const withSignal = await store.scanRules(project, {
+    maxSourceBytes: 1024,
+    signal: new AbortController().signal,
+  })
+  expect(withSignal.files.map(file => file.displayPath)).toEqual(['.dsh/rules/a.md'])
 })
 
 test('query and remove forward cancellation options', async () => {
   const signal = new AbortController().signal
-  const created = await store.createFile(session, 'notes/a.md', 'note a')
-  expect((await store.query(session, 'notes')).kind).toBe('directory')
-  expect((await store.query(session, 'notes', { signal })).kind).toBe('directory')
-  expect(await store.remove(session, 'notes/a.md', { expected: versionOf(created), signal }))
-    .toEqual({ path: 'notes/a.md', kind: 'file' })
+  const created = await store.createFile(session, 'rules/a.md', 'rule a')
+  expect((await store.query(session, 'rules')).kind).toBe('directory')
+  expect((await store.query(session, 'rules', { signal })).kind).toBe('directory')
+  expect(await store.remove(session, 'rules/a.md', { expected: versionOf(created), signal }))
+    .toEqual({ path: 'rules/a.md', kind: 'file' })
 })
 
 test('remove refuses the store root and a missing path', async () => {
   await expect(store.remove(session, '')).rejects.toThrow(/refusing to delete/)
-  await expect(store.remove(session, 'notes/absent.md')).rejects.toThrow(/not found: \.dsh\/notes\/absent\.md/)
+  await expect(store.remove(session, 'rules/absent.md')).rejects.toThrow(/not found: \.dsh\/rules\/absent\.md/)
 })
 
-test('a stale delete never removes a concurrently rewritten file', async () => {
-  const first = await store.createFile(session, 'notes/race.md', 'First.')
-  const second = await store.writeFile(session, 'notes/race.md', 'Second.', { expected: versionOf(first) })
-  expect(second.path).toBe('notes/race.md')
-  await expect(store.remove(session, 'notes/race.md', { expected: versionOf(first) }))
+test('rules domain atoms create, replace, and delete with namespace validation and duplicate refusal', async () => {
+  const created = await store.createRule(session, 'rules/api.md', 'Always document public APIs.')
+  expect(await readFile(absolute('rules/api.md'), 'utf8')).toBe('Always document public APIs.')
+
+  await expect(store.createRule(session, 'rules/copy.md', '  Always document public APIs.  '))
+    .rejects.toThrow(/duplicate rule/)
+  await expect(store.createRule(session, 'rules/api.md', 'Other rule.'))
+    .rejects.toMatchObject({ code: 'FS_ALREADY_EXISTS' })
+  await expect(store.createRule(session, 'rules/api.txt', 'Not markdown')).rejects.toThrow(/invalid rule/)
+  await expect(store.createRule(session, 'rules/empty.md', '   ')).rejects.toThrow(/must not be empty/)
+  await expect(store.createFile(session, 'rules/plain.txt', 'x')).rejects.toThrow(/invalid rule/)
+  await expect(store.writeObserved(session, 'rules/empty.md', '')).rejects.toThrow(/must not be empty/)
+
+  await expect(store.replaceRule(session, 'rules/api.md', 'Changed.', { expected: 'stale-version' }))
     .rejects.toMatchObject({ code: 'FS_STALE_VERSION' })
-  expect(await readFile(absolute('notes/race.md'), 'utf8')).toBe('Second.')
+  expect(await readFile(absolute('rules/api.md'), 'utf8')).toBe('Always document public APIs.')
+  await store.replaceRule(session, 'rules/api.md', 'Document the changed API.', { expected: versionOf(created) })
+  expect(await readFile(absolute('rules/api.md'), 'utf8')).toBe('Document the changed API.')
+
+  await store.createRule(session, 'rules/other.md', 'Another rule.')
+  await expect(store.replaceRule(session, 'rules/other.md', 'Document the changed API.', { expected: (await store.readFile(session, 'rules/other.md')).version as string }))
+    .rejects.toThrow(/duplicate rule/)
+
+  await expect(store.deleteRule(session, 'rules/other.md')).resolves.toEqual({ path: 'rules/other.md', kind: 'file' })
+  await expect(store.deleteRule(session, 'rules/other.md')).rejects.toMatchObject({ code: 'FS_NOT_FOUND' })
+})
+
+test('concurrent rule creates allow at most one of two same-content or same-path creations', async () => {
+  const sameContent = await Promise.allSettled([
+    store.createRule(session, 'rules/a.md', 'Shared rule text.'),
+    store.createRule(session, 'rules/b.md', '  Shared rule text.  '),
+  ])
+  expect(sameContent.filter(result => result.status === 'fulfilled')).toHaveLength(1)
+  expect(sameContent.filter(result => result.status === 'rejected')).toHaveLength(1)
+  expect(await readFile(absolute('rules/a.md'), 'utf8').catch(() => undefined)
+    ?? await readFile(absolute('rules/b.md'), 'utf8')).toBeTruthy()
+
+  await rm(absolute('rules'), { recursive: true, force: true })
+  const samePath = await Promise.allSettled([
+    store.createRule(session, 'rules/same.md', 'One.'),
+    store.createRule(session, 'rules/same.md', 'Two.'),
+  ])
+  expect(samePath.filter(result => result.status === 'fulfilled')).toHaveLength(1)
+  expect(samePath.filter(result => result.status === 'rejected')).toHaveLength(1)
+  expect(['One.', 'Two.']).toContain(await readFile(absolute('rules/same.md'), 'utf8'))
+})
+
+test('skills domain atoms validate frontmatter and path, refuse duplicate names, and guard replace/delete', async () => {
+  const review = '---\nname: review\ndescription: Review a diff.\n---\n\nSteps.\n'
+  const created = await store.createSkill(session, 'skills/review.md', review)
+  expect(await readFile(absolute('skills/review.md'), 'utf8')).toBe(review)
+
+  const reviewNested = '---\nname: review\ndescription: Second copy.\n---\n\nOther steps.\n'
+  await expect(store.createSkill(session, 'skills/review/SKILL.md', reviewNested)).rejects.toThrow(/duplicate skill/)
+  await expect(store.createSkill(session, 'skills/plain.md', 'No frontmatter.')).rejects.toThrow(/frontmatter/)
+  await expect(store.createSkill(session, 'skills/plain.md', '---\nname: wrong\ndescription: X.\n---\n'))
+    .rejects.toThrow(/names "plain"/)
+  await expect(store.createSkill(session, 'skills/nested/SKILL.md', '---\nname: nested\ndescription: X.\n---\n'))
+    .resolves.toMatchObject({ path: 'skills/nested/SKILL.md' })
+  await expect(store.createFile(session, 'skills/broken.md', '---\nname: broken\n---\n')).rejects.toThrow(/description/)
+
+  await expect(store.replaceSkill(session, 'skills/review.md', review, { expected: 'stale' }))
+    .rejects.toMatchObject({ code: 'FS_STALE_VERSION' })
+  const replaced = '---\nname: review\ndescription: Review a changed diff.\n---\n\nNew steps.\n'
+  await store.replaceSkill(session, 'skills/review.md', replaced, { expected: versionOf(created) })
+  expect(await readFile(absolute('skills/review.md'), 'utf8')).toBe(replaced)
+
+  await expect(store.deleteSkill(session, 'skills/review.md')).resolves.toEqual({ path: 'skills/review.md', kind: 'file' })
+  await expect(store.deleteSkill(session, 'skills/review.md')).rejects.toMatchObject({ code: 'FS_NOT_FOUND' })
+})
+
+test('concurrent skill creates with the same declared name let only one succeed', async () => {
+  const flat = '---\nname: shared\ndescription: One.\n---\n'
+  const nested = '---\nname: shared\ndescription: Two.\n---\n'
+  const results = await Promise.allSettled([
+    store.createSkill(session, 'skills/shared.md', flat),
+    store.createSkill(session, 'skills/shared/SKILL.md', nested),
+  ])
+  expect(results.filter(result => result.status === 'fulfilled')).toHaveLength(1)
+  expect(results.filter(result => result.status === 'rejected')).toHaveLength(1)
+})
+
+test('a stale delete never removes a concurrently replaced file', async () => {
+  const first = await store.createRule(session, 'rules/race.md', 'First.')
+  await store.replaceRule(session, 'rules/race.md', 'Second.', { expected: versionOf(first) })
+  await expect(store.remove(session, 'rules/race.md', { expected: versionOf(first) }))
+    .rejects.toMatchObject({ code: 'FS_STALE_VERSION' })
+  expect(await readFile(absolute('rules/race.md'), 'utf8')).toBe('Second.')
 })

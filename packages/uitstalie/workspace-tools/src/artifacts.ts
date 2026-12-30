@@ -233,7 +233,7 @@ export function workspaceArtifactsTool(ctx: Context): ToolDefinition {
     name: 'workspace_artifacts',
     description:
       'Publish, reference, request, grant, and read artifact references in a workspace. `publish` registers one file '
-      + 'inside the workspace root and returns an immutable reference (path, version, content digest, size); it never copies '
+      + 'inside the workspace root and returns an immutable reference (path, version, sha256, size); it never copies '
       + 'the file. `reference` attaches an existing reference to a message or task without copying it. `request` asks '
       + 'for one recorded version: in the caller\'s own workspace it resolves immediately; across workspaces it stays '
       + '`pending` until the holder runs `grant` (a version-scoped decision with an expiry), and `denied` or '

@@ -1,6 +1,6 @@
 /**
- * The FWK core bundle page's browser plugin: contributes the empty page shell
- * and the FWK and Dafeiyu Plugins-page catalog sections. The page has no
+ * The FWK core bundle page's browser plugin: contributes the page shell that
+ * hosts the `.dsh` rules and store configuration child slot. The page has no
  * capability list, status list, switch, or organizer configuration of its own;
  * each plugin is enabled from the Plugins page.
  *
@@ -25,6 +25,11 @@ export type { BundledPluginCatalogEntry, BundledPluginDetailFace } from './bundl
 export type { UiDafeiyuLocaleKey } from './locales.ts'
 
 declare module '@deepseek-ai/dsh-client-ui-slots/client' {
+  interface SlotMap {
+    /** The `.dsh` rules and store configuration section inside the FWK core bundle page. */
+    'fwkCore.dsh': { kind: 'single'; scope: 'root'; owner: {} }
+  }
+
   interface LocaleNamespaceMap {
     /** Plugins-page catalog section copy owned by this plugin. */
     'uiDafeiyu': UiDafeiyuLocaleKey
@@ -41,8 +46,8 @@ export const name = 'ui-dafeiyu'
 export const inject = ['slots', 'locale']
 
 /**
- * Contribute the FWK core bundle page and register the FWK and Dafeiyu
- * Plugins-page catalog sections.
+ * Contribute the FWK core bundle page, declare its `.dsh` child slot, and
+ * register the FWK and Dafeiyu Plugins-page catalog sections.
  * @param ctx - browser plugin context carrying the slot registry and locale service.
  */
 export function apply(ctx: ClientContext): void {
@@ -52,6 +57,7 @@ export function apply(ctx: ClientContext): void {
     scoped.slots.inject('plugins.bundle.config', () => scoped.slots.register({
       name: 'plugins.bundle.config',
       key: FWK_CORE_BUNDLE,
+      children: { 'fwkCore.dsh': { kind: 'single', scope: 'root' } },
     }, CoreBundlePage))
   })
   ctx.inject(['pluginSections', 'pluginPackages'], (scope) => {

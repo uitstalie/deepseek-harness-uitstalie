@@ -1,5 +1,5 @@
 ---
-description: "Read-only host doctor diagnostic for the self-developed plugin bundles behind the /doctor command."
+description: "Read-only doctor diagnostic for the self-developed plugin bundles: one structured health report behind the doctor agent tool and the /doctor command."
 kind: "package-reference"
 ---
 
@@ -9,7 +9,7 @@ English | [中文](README.zh.md)
 
 ## Summary
 
-`dsh-doctor` checks the health of the self-developed plugin bundles and exposes one read-only core through the human `/doctor` host command. It is not a model tool and carries no rules. The report covers each bundle's installation, selection, and live enablement, every registered generic contribution and its state or failure summary, dependency blocks or missing entries, and stale legacy `dafeiyu.capabilities` keys. It never writes configuration, repairs a plugin, rebuilds a contribution, or returns credentials or configured values. The FWK core bundle mounts it; disabling that bundle withdraws the command, and enabling it restores it.
+`dsh-doctor` checks the health of the self-developed plugin bundles and exposes one shared read-only core through the agent-callable `doctor` tool and the human `/doctor` command. The report covers each bundle's installation, selection, and live enablement, every registered generic contribution and its state or failure summary, dependency blocks or missing entries, and stale legacy `dafeiyu.capabilities` keys. It never writes configuration, repairs a plugin, rebuilds a contribution, or returns credentials or configured values. The FWK core bundle mounts it; disabling that bundle withdraws both entries, and enabling it restores them.
 
 ## Table of Contents
 
@@ -21,15 +21,39 @@ English | [中文](README.zh.md)
 
 ## Use this package
 
-The FWK core bundle inserts the `doctor` row after the `dafeiyu` organizer. It needs `ctx.dafeiyu`; it reads `ctx.pluginManager` when composed and registers `/doctor` when `ctx.commands` exists.
+The FWK core bundle inserts the `doctor` row after the `dafeiyu` organizer. It needs `ctx.dafeiyu` and `ctx.tools`; it reads `ctx.pluginManager` when composed and registers `/doctor` when `ctx.commands` exists.
 
-Type:
+From the agent side, call the `doctor` tool with no arguments:
+
+```text
+doctor()
+```
+
+From the human side, type:
 
 ```text
 /doctor
 ```
 
-The command returns the structured report's formatted text with `kind: 'success'` when healthy and `kind: 'error'` when any issue exists. The text begins `Doctor: healthy — no issues found.` when nothing is wrong, lists every bundle with its `installed`, `selected`, `enabled`, and `availability` facts, every registered contribution with its state and failure summary, and every issue with its severity, code, subject, and message.
+Both entries return the same report. The tool's canonical value is the structured report and its rendered text is the formatted report; `/doctor` returns that same formatted text with `kind: 'success'` when healthy and `kind: 'error'` when any issue exists. The text begins `Doctor: healthy — no issues found.` when nothing is wrong, lists every bundle with its `installed`, `selected`, `enabled`, and `availability` facts, every registered contribution with its state and failure summary, and every issue with its severity, code, subject, and message.
+
+Healthy output looks like:
+
+```text
+Doctor: healthy — no issues found.
+
+Bundles (8):
+  [ok] @deepseek-ai/dsh-uitstalie-fwk-core: installed=yes, selected=yes, enabled=yes, availability=profile
+  ...
+
+Contributions (5):
+  [active] doctor
+  ...
+
+Issues: none.
+```
+
+When something is wrong, the header reports the issue count and each issue names its code and subject, for example `[error] contribution-failed (broken): Contribution "broken" failed: ...`, `[warning] bundle-disabled (name): ...`, `[error] bundle-dependency-blocked (name): ...`, or `[warning] legacy-capability-config (dafeiyu.capabilities.memory): ...`.
 
 The shared report has this structure:
 
@@ -51,21 +75,31 @@ Legacy configuration: a profile that still contains `dafeiyu.capabilities.<id>.e
 
 `src/core.ts` owns `collectDoctorReport(ctx)` and `formatDoctorReport(report)`. It reads `ctx.dafeiyu.status()`, `ctx.dafeiyu.legacyConfig()`, and, when mounted, `ctx.pluginManager.listBundles({ names })` plus `ctx.pluginManager.listPlugins()`. A missing plugin manager or an unreadable plugin inventory becomes an explicit issue, never a guessed healthy state. A bundle that is not selected is `bundle-disabled`; one with no reported record is `bundle-missing`; a `bundle-requires` management error is `bundle-dependency-blocked`; a selected bundle row with no live entry, disabled, failed, or not active is reported with its own issue code. Contribution `failed`, `starting`, and `stopped` states are reported with their summaries.
 
-`src/command.ts` defines `/doctor`; `src/index.ts` registers the command when `ctx.commands` is present. There is no model tool registration and no tool schema. The core calls no mutating plugin manager method, no contribution rebuild, and no filesystem write.
+`src/tool.ts` defines the `doctor` tool with an empty parameter schema and the report's JSON output schema; `src/command.ts` defines `/doctor`; `src/index.ts` registers the tool through one generic `ctx.dafeiyu.register({ id: 'doctor', create })` contribution with `minRole: 'agent'` and registers the command when `ctx.commands` is present. Both handlers call `collectDoctorReport(ctx)`; there is no second check implementation. Tool registration follows the organizer's host tool face, so a preset `tool-face` can hide `doctor` like any other host-registered tool.
+
+The core calls no mutating plugin manager method, no contribution rebuild, and no filesystem write. It is independent of whether the inspected feature plugins are enabled: it only needs the organizer, the plugin manager (optional), and the tool/command services that host it.
 
 ## Model Experience
 
-None, as the package registers no tool, prompt section, context source, or session message; the human command result stays outside model requests.
+### The `doctor` tool
+
+#### What the model sees
+
+The tool declaration `doctor` with an empty parameter object and a description stating that it is a read-only health diagnostic for the self-developed plugin bundles. A call returns the formatted report as text and the structured report as the canonical value.
+
+#### Token effect
+
+The tool declaration adds a fixed schema to every agent role at or above `agent` that the host tool face exposes; the default preset sees it. A call returns the compact report text; no prompt section is added.
 
 #### KV Cache effect
 
-None. The package adds no prompt or tool surface.
+The tool schema is stable and contributes to the tool prefix. Call results appear only in the conversation after a call.
 
 ## Known Limitations and Deferred Work
 
 - **Bundle list is fixed** — the core knows the eight shipped self-developed bundle package names; a new self-developed bundle must be added to `SELF_DEVELOPED_BUNDLES`.
 - **Live enablement needs the plugin manager** — without `pluginManager` the bundle states are reported `unknown` with an explicit issue rather than inferred.
-- **No automatic repair** — the diagnostic only reports; the user removes stale configuration or fixes the disabled or failed plugin.
+- **No automatic repair** — the diagnostic only reports; the user or agent removes stale configuration or fixes the disabled or failed plugin.
 
 <a id="dev-note"></a>
 ### Dev Note

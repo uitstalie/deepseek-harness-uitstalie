@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 /**
- * The FWK core page is an empty configuration shell: it registers no child
- * slot, capability list, status list, switch, or organizer configuration.
+ * The FWK core page is a shell for the `.dsh` settings slot: it registers no
+ * capability list, status list, switch, or organizer configuration surface.
  */
 import { Context } from '@deepseek-ai/cordis'
 import { SlotRegistry } from '@deepseek-ai/dsh-client-ui-renderer/client'
@@ -28,7 +28,7 @@ async function mountPlugin(): Promise<{ slots: SlotRegistry }> {
   return { slots }
 }
 
-it('registers only the FWK core page shell and withdraws it with the fiber', async () => {
+it('registers only the FWK core shell with its .dsh child slot and withdraws it with the fiber', async () => {
   const ctx = new Context()
   onTestFinished(async () => { await ctx.fiber.dispose() })
   await ctx.plugin(SlotRegistry).await()
@@ -45,18 +45,19 @@ it('registers only the FWK core page shell and withdraws it with the fiber', asy
   expect(entry?.options.key).toBe('@deepseek-ai/dsh-uitstalie-fwk-core')
   expect(entry?.component).toBe(CoreBundlePage)
   expect(entry?.inject).toBeUndefined()
-  expect(entry?.options !== undefined && 'children' in entry.options).toBe(false)
 
   await fiber.dispose()
   expect(slots.entries('plugins.bundle.config')).toEqual([])
 })
 
-it('renders the empty page shell without any child slot, capability list, or switch', () => {
+it('renders the .dsh child slot without any capability list or switch', () => {
   render(CoreBundlePage({
     view: 'page',
-    renderSlot: () => null,
+    renderSlot: (name: string) => name === 'fwkCore.dsh'
+      ? <div data-testid="dsh-section">dsh settings</div>
+      : null,
   } as never))
-  expect(screen.queryByTestId('dsh-section')).toBeNull()
+  expect(screen.getByTestId('dsh-section').textContent).toBe('dsh settings')
   expect(screen.queryByRole('switch')).toBeNull()
   expect(screen.queryByRole('list')).toBeNull()
   expect(document.body.textContent).not.toMatch(/capabilit/iu)

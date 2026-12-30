@@ -9,8 +9,8 @@
   en: bc0833033eca897d
   zh: 856d14e1884d4efe
 /tool-schema-catalog/tool-package-map:
-  en: 829823030aa1d735
-  zh: fea6f0c76482e8dc
+  en: 2ad32e1b9b1cfff1
+  zh: e7512fbc980170cb
 /tool-schema-catalog/deepseek-ai-dsh-im:
   en: 707c35f0d3451baa
   zh: 707c35f0d3451baa
@@ -159,8 +159,20 @@
   en: 40a053607298a4c5
   zh: 40a053607298a4c5
 /tool-schema-catalog/deepseek-ai-dsh-tool-pwsh-persistent/pwsh:
-  en: 214866b3419c8e12
-  zh: c8488799be017aac
+  en: db59adabdf32e1b9
+  zh: 87e319d95abbd928
+/tool-schema-catalog/deepseek-ai-dsh-tool-dsh-store:
+  en: 0b8dab662a32527b
+  zh: 0b8dab662a32527b
+/tool-schema-catalog/deepseek-ai-dsh-tool-dsh-store/manage-rules:
+  en: b256669644b57245
+  zh: a27dd3a97c22abc5
+/tool-schema-catalog/deepseek-ai-dsh-tool-dsh-store/manage-skills:
+  en: 6985b1ecb33d3e31
+  zh: 25021b8191023157
+/tool-schema-catalog/deepseek-ai-dsh-tool-dsh-store/workspace-index:
+  en: 8362969473d31b7a
+  zh: 1aaa41356098e875
 /tool-schema-catalog/deepseek-ai-dsh-tool-str-replace-editor:
   en: 591f6e54dbbc38fe
   zh: 591f6e54dbbc38fe
@@ -399,7 +411,7 @@
   en: e16bdc3a1da9dd6b
   zh: 951093cbfa195bd3
 /tool-schema-catalog/deepseek-ai-dsh-workspace-tools/workspace-artifacts:
-  en: df2b879d0b3f0d0a
+  en: 716219a7eab8628f
   zh: 26cae7e782eb7002
 /tool-schema-catalog/deepseek-ai-dsh-workspace-tools/workspace-context:
   en: 3eda11776f4c642e
@@ -504,8 +516,14 @@
   en: a7e93da59644dd6c
   zh: a7e93da59644dd6c
 /tool-schema-catalog/deepseek-ai-dsh-token-calculator/count-tokens:
-  en: 476a00e6573fc855
-  zh: 449098c41febbd1a
+  en: c375a2799c3239b3
+  zh: 45ca3fb9842c6f5e
+/tool-schema-catalog/deepseek-ai-dsh-doctor:
+  en: 33a5c4e189859bfe
+  zh: 33a5c4e189859bfe
+/tool-schema-catalog/deepseek-ai-dsh-doctor/doctor:
+  en: 5ddc60e42d2b6f9a
+  zh: 93aecba5f35385c7
 /tool-schema-catalog/deepseek-ai-dsh-memory:
   en: f82fad0555801413
   zh: f82fad0555801413
@@ -519,14 +537,14 @@
   en: 8653a1676689f391
   zh: 0e7cd71f21f90108
 /tool-schema-catalog/deepseek-ai-dsh-memory/refresh-global:
-  en: 471d4b84fe7ecc9a
+  en: 8c8c209d16b7429a
   zh: a854f0aa5bc5fe32
 /tool-schema-catalog/deepseek-ai-dsh-refresh:
   en: 8168a0f1299b0678
   zh: 8168a0f1299b0678
 /tool-schema-catalog/deepseek-ai-dsh-refresh/refresh:
-  en: 3fa81ee2b95cbe92
-  zh: a463c0f7a1dcf8d0
+  en: 4ebe96b5ac55c494
+  zh: 2c1b287cea0cfead
 /tool-schema-catalog/deepseek-ai-dsh-models-dev:
   en: c8229071081c83bc
   zh: c8229071081c83bc

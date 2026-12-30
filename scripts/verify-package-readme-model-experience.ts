@@ -99,9 +99,7 @@ const SENTENCE_MODEL_EXPERIENCE: Readonly<Record<string, SentenceContract>> = {
   'packages/client/ui-creation-recommendations': { kind: 'indirect', reason: 'The page card body starts a subagent in Agent Mode through the Host page kind. The Host owns its logged task.' },
   'packages/experimental/client-ui-connectors': { kind: 'indirect', reason: 'The tab installs connector bundles through the Plugins page and saves custom MCP servers; each installed connector and the MCP manager own their model-facing contributions.' },
   'packages/uitstalie/models': { kind: 'indirect', reason: 'The bundle only composes models-dev, llm-plus, and the models.dev browser page; the pi-ai adapter owns request assembly and the model-visible wire format.' },
-  'packages/uitstalie/doctor': { kind: 'none', reason: 'The package registers only the read-only host /doctor command; it adds no tool, prompt section, context source, or session message.' },
-  'packages/uitstalie/fwk-core': { kind: 'indirect', reason: 'The bundle composes the organizer, refresh tool, doctor command, and store packages; those packages own their model-facing tools and prompt sections.' },
-  'packages/uitstalie/store-atom': { kind: 'none', reason: 'The store has no model tool, prompt section, or instruction source; consumers own their model-visible text.' },
+  'packages/uitstalie/fwk-core': { kind: 'indirect', reason: 'The bundle composes the capability organizer and .dsh store packages; those packages own their model-facing tools and prompt sections.' },
   'packages/uitstalie/token-calculator-bundle': { kind: 'indirect', reason: 'The bundle only composes the token-calculator package and declares its FWK core requirement; that package owns the count_tokens tool schema, results, and tokenizer.' },
   'packages/uitstalie/home-backup-bundle': { kind: 'indirect', reason: 'The bundle composes the home-backup package; that package owns the home_backup tool schema, results, and offline restore entry.' },
   'packages/uitstalie/memory-bundle': { kind: 'indirect', reason: 'The bundle composes the memory provider and ui-memory settings page; the provider owns the fixed prompt section and the global memory tool schemas and results.' },
@@ -341,10 +339,12 @@ const SENTENCE_MODEL_EXPERIENCE: Readonly<Record<string, SentenceContract>> = {
   'packages/experimental/im-telegram-store': { kind: 'none', reason: 'The store keeps chat platform session state that no model request reads.' },
   'packages/uitstalie/llm-plus': { kind: 'indirect', reason: 'The extension contributes model entries to the pi-ai catalog seam; dsh-llm-pi-ai owns request assembly and every model-visible wire detail.' },
   'packages/uitstalie/models-dev': { kind: 'indirect', reason: 'The catalog resolves model routes, harness-shaped defaults, and extra request parameters for LLM consumers, which own the assembled request.' },
+  'packages/uitstalie/store-atom': { kind: 'indirect', reason: 'The store discovers and validates workspace rules that the always-on instruction source renders into the prompt context; the store itself builds no message.' },
   'packages/uitstalie/system-environment': { kind: 'none', reason: 'The service answers host platform, path, and environment questions for other plugins; it constructs no prompt, tool schema, or result text.' },
   'packages/uitstalie/ui-memory': { kind: 'none', reason: 'The settings page edits the memory row volatile fields; the memory provider owns every prompt section, tool schema, and memory write.' },
   'packages/uitstalie/ui-personality': { kind: 'none', reason: 'The settings pages edit output-style and writing-rules files through the personality Remote; the personality provider owns every prompt section and tool.' },
   'packages/uitstalie/ui-models-dev': { kind: 'none', reason: 'The browser settings section edits catalog-backed routes; the host services that register and serve them own every model-visible effect.' },
+  'packages/uitstalie/ui-tool-dsh-store': { kind: 'none', reason: 'The sidebar panel reads workspace rules through the store Remote namespace and writes nothing.' },
 }
 
 interface Failure {

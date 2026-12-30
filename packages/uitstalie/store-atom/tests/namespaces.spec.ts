@@ -28,7 +28,57 @@ test('is case-insensitive because case-insensitive filesystems alias the prefix'
 test('does not match a sibling whose name merely starts with memory', () => {
   expect(isMemoryPath('memoryx')).toBe(false)
   expect(isMemoryPath('memory-backup/x.md')).toBe(false)
-  expect(isMemoryPath('notes/memory.md')).toBe(false)
+  expect(isMemoryPath('rules/memory.md')).toBe(false)
+})
+
+test('a skill with a valid frontmatter block passes the write check', () => {
+  expect(() => {
+    validateNamespaceContent('skills/example/SKILL.md', [
+      '---',
+      'name: example',
+      'description: One example skill.',
+      '---',
+      '',
+      'Body.',
+    ].join('\n'))
+  }).not.toThrow()
+})
+
+test('a missing frontmatter block is reported as missing, not as a YAML error', () => {
+  expect(() => {
+    validateNamespaceContent('skills/example/SKILL.md', 'No frontmatter here.')
+  }).toThrow('starts with a YAML frontmatter block')
+})
+
+test('a present but malformed frontmatter block reports the YAML error instead of "missing"', () => {
+  const malformed = ['---', 'name: [unclosed', 'description: broken', '---', '', 'Body.'].join('\n')
+
+  let message = ''
+  try {
+    validateNamespaceContent('skills/example/SKILL.md', malformed)
+  } catch (error: unknown) {
+    message = error instanceof Error ? error.message : String(error)
+  }
+  expect(message).toContain('frontmatter is not valid YAML')
+  expect(message).not.toContain('starts with a YAML frontmatter block')
+})
+
+test('a skill with a BOM prefix or a non-mapping frontmatter is judged on its content', () => {
+  expect(() => {
+    validateNamespaceContent('skills/example/SKILL.md', '\uFEFF---\nname: example\ndescription: One example.\n---\nBody.\n')
+  }).not.toThrow()
+  expect(() => {
+    validateNamespaceContent('skills/example/SKILL.md', '---\n- not\n- a mapping\n---\nBody.\n')
+  }).toThrow('frontmatter must be a YAML mapping')
+})
+
+test('a skill name must be lower-case hyphenated and legacy frontmatter keys are refused', () => {
+  expect(() => {
+    validateNamespaceContent('skills/example/SKILL.md', '---\nname: Bad Name\ndescription: X.\n---\n')
+  }).toThrow('lowercase words joined by single hyphens')
+  expect(() => {
+    validateNamespaceContent('skills/example/SKILL.md', '---\nname: example\ndescription: X.\nuserInvocable: true\n---\n')
+  }).toThrow('is unsupported')
 })
 
 test('recognizes the projects root and its descendants', () => {

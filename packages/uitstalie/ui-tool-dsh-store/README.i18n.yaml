@@ -1,0 +1,40 @@
+# Bilingual-pair consistency record for README.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write packages/uitstalie/ui-tool-dsh-store/README.md
+/:
+  en: 0f85593a24d03bda
+  zh: 518204e19afc2fab
+/deepseek-ai-dsh-client-ui-tool-dsh-store:
+  en: d18420022677b01d
+  zh: 83f14da73792c0ea
+/deepseek-ai-dsh-client-ui-tool-dsh-store/summary:
+  en: 859c33bbafa8e900
+  zh: ba95279228f517ef
+/deepseek-ai-dsh-client-ui-tool-dsh-store/table-of-contents:
+  en: 4e53164159b5ce41
+  zh: 89582dc0294d0776
+/deepseek-ai-dsh-client-ui-tool-dsh-store/use-this-package:
+  en: bbff250eba0f1b89
+  zh: 0a618f05cc88ee2b
+/deepseek-ai-dsh-client-ui-tool-dsh-store/use-this-package/where-the-entry-appears:
+  en: ecfe5c71028d4ff8
+  zh: 9d6c09d929bba087
+/deepseek-ai-dsh-client-ui-tool-dsh-store/use-this-package/what-the-entry-and-dialog-show:
+  en: 00605949e4e2a1b9
+  zh: cf963bfa2fa3ae98
+/deepseek-ai-dsh-client-ui-tool-dsh-store/use-this-package/data-and-failures:
+  en: 1e9645a7bbc8cc11
+  zh: 0e4eaa75cb7118bc
+/deepseek-ai-dsh-client-ui-tool-dsh-store/model-experience:
+  en: 224ee87903e1bb34
+  zh: ce672cc6ab28cb3b
+/deepseek-ai-dsh-client-ui-tool-dsh-store/model-experience/kv-cache-effect:
+  en: fe9177acb834880a
+  zh: 2994a911a7da2217
+/deepseek-ai-dsh-client-ui-tool-dsh-store/known-limitations-and-deferred-work:
+  en: b15535adc888069b
+  zh: fc3fa5feb420d359
+/deepseek-ai-dsh-client-ui-tool-dsh-store/known-limitations-and-deferred-work/dev-note:
+  en: 363190d8ffa87dad
+  zh: 9c7305898ef81264

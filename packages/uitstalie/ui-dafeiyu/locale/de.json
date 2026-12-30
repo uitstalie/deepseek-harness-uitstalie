@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "Fähigkeitseinstellungen",
-    "description": "The empty FWK core bundle page shell and Plugins-page catalog sections."
+    "description": "Listet jeden Fähigkeitsanbieter mit Status, Schalter und Link zu seinen Einstellungen."
   }
 }
