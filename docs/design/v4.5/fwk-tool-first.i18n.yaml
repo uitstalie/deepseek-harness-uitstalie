@@ -3,62 +3,47 @@
 # After editing either side, bring the other along and re-record with:
 #   pnpm run verify-translation-pairing --write docs/design/v4.5/fwk-tool-first.md
 /tool-first-fwk-redesign:
-  en: baba727cb7e5754e
-  zh: d7cbaf25f8d131ef
+  en: e42b977375b9ea3c
+  zh: 64b449aaf7de567a
 /tool-first-fwk-redesign/conclusion:
-  en: 743796c37b6c3691
-  zh: 6d5fd6e968f0b41c
+  en: 5df5c0e950788bff
+  zh: 0fd132fa89caf5e0
+/tool-first-fwk-redesign/one-tool-reconciled-per-piece:
+  en: 04fd8b8e51566a18
+  zh: 2fbae118317b1d3f
 /tool-first-fwk-redesign/what-fwk-has-now-and-what-the-redesign-replaces:
-  en: 0d5428d4f2fc1701
-  zh: d7816741219252a5
-/tool-first-fwk-redesign/design-from-the-callable-operation:
-  en: b9e1537a859354dc
-  zh: ca5fa170b41f6ccc
+  en: 1b32afccdab2c481
+  zh: c7bd1456d5203357
 /tool-first-fwk-redesign/rules-travel-with-the-action:
   en: 420c13dc46683559
   zh: 80fcd7defb35cdbc
-/tool-first-fwk-redesign/rules-travel-with-the-action/tool-prompts-state-the-short-rule-and-its-reason:
-  en: 662a37f691f0d892
-  zh: 3ef4ef1e9f99ada0
+/tool-first-fwk-redesign/rules-travel-with-the-action/the-tool-prompt-states-the-short-rule-and-its-reason:
+  en: f20a5a6c0c73fca5
+  zh: 3166684cb2e7bd3c
 /tool-first-fwk-redesign/rules-travel-with-the-action/agents-md-holds-the-brief-always-loaded-guide:
-  en: e98033944ceb7d0a
-  zh: aca68f3cff35e2a8
-/tool-first-fwk-redesign/rules-travel-with-the-action/index-md-holds-the-map:
-  en: 90d285067380f377
-  zh: c3b9cb5d70006aea
-/tool-first-fwk-redesign/rules-travel-with-the-action/dedicated-documents-hold-the-detail:
-  en: 967949ceb551d89d
-  zh: e6f95e1840f68293
-/tool-first-fwk-redesign/the-complete-fwk-tool-surface:
-  en: c1aaeba3d9867d68
-  zh: 4239af247cd913e1
-/tool-first-fwk-redesign/the-complete-fwk-tool-surface/fwk-guide:
-  en: c09375dec24b923d
-  zh: 6d7d14a7902aacc7
-/tool-first-fwk-redesign/the-complete-fwk-tool-surface/fwk-index:
-  en: dfe0dc8fa54e274e
-  zh: 34a69a08fd319e86
-/tool-first-fwk-redesign/the-complete-fwk-tool-surface/fwk-doc:
-  en: 0eb7d856354c75af
-  zh: 7b48bf698a6e3fd0
-/tool-first-fwk-redesign/the-complete-fwk-tool-surface/fwk-dir:
-  en: 71785c768156e372
-  zh: dee6e436092f678a
-/tool-first-fwk-redesign/the-complete-fwk-tool-surface/fwk-retire:
-  en: c5c065eb09e9c096
-  zh: eca08bee554a3592
-/tool-first-fwk-redesign/the-complete-fwk-tool-surface/doctor-read-only-diagnostic-not-a-rule-carrier:
-  en: 69695d9afce3a27e
-  zh: a2918a5a34240e89
+  en: f9a1c76164b1030d
+  zh: bfdb314c25443422
+/tool-first-fwk-redesign/rules-travel-with-the-action/index-md-holds-the-map-and-manages-the-workspace-rules:
+  en: 997b1a7a4496c241
+  zh: ee71359d6cfe3b7e
+/tool-first-fwk-redesign/rules-travel-with-the-action/workspace-documents-hold-the-detail-including-rules:
+  en: 7af4c76fd9a0b22d
+  zh: 1ddd204d6fe84f09
+/tool-first-fwk-redesign/how-the-single-refresh-works:
+  en: 3c1a1fa72cad9f64
+  zh: 4499bc1052cf429a
+/tool-first-fwk-redesign/other-subplugins-register-prompts-and-callbacks-with-refresh:
+  en: 269220e94b348729
+  zh: 78fa8f647a5b7d20
+/tool-first-fwk-redesign/what-stays-small-behind-the-one-tool:
+  en: e66d60ac5a7f8e5b
+  zh: 29bf7f8c863862c7
 /tool-first-fwk-redesign/typical-flows:
-  en: f91a5bf2808be604
-  zh: 0501b0e3e1317fe3
-/tool-first-fwk-redesign/what-stays-small-behind-the-tools:
-  en: 14c00528d19ee1bd
-  zh: 47f950b4df6a0c53
+  en: a04748ad8fbe04db
+  zh: cddba64df9be4b52
 /tool-first-fwk-redesign/replacement-documentation-and-order:
-  en: 1c26dc1d5a27d332
-  zh: 8bf37ec3c2d31ebe
+  en: 73a9f58137244c31
+  zh: bc546a6f6585d81a
 /tool-first-fwk-redesign/document-set-after-this-rewrite:
-  en: 627349df76d48ff1
-  zh: b633561eb82e203d
+  en: 25ddbbb2fabeda30
+  zh: b36514ed4dbb8cdc

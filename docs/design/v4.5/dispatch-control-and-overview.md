@@ -4,7 +4,7 @@ English | [中文](dispatch-control-and-overview.zh.md)
 
 Status: implemented; code and offline test coverage are in source and `origin/cli-desktop`; not included in the currently installed Windows build | 2026-12-25; status synced 2026-12-26 | Source: user instruction to improve dispatch capability and big-picture awareness (“调度能力和大局观现在变得如此之差，dev需要改进。写入v4.5的设计变更去”) and the 2026-12-25 reply on the open points | Open points a–f confirmed as recommended; g keeps the 2026-12-24 audit status; no product decision remains pending. Final isolated-scenario replay and completion-notice noise observation have not been run and require authorization; see section 8.
 
-> Target-design note (2026-12-30): the `workspace_index` behavior described here, including its `AGENTS.md` pointer block, records the current implementation. Under [Tool-first FWK redesign](fwk-tool-first.md), `fwk_guide` is the single FWK writer of `AGENTS.md` and `fwk_index` replaces the FWK workspace map. Update this record together with the implementation.
+> Target-design note (2026-12-30): the `workspace_index` behavior described here, including its `AGENTS.md` pointer block, records the current implementation. Under [Tool-first FWK redesign](fwk-tool-first.md), the single model-facing `refresh` tool generates and refreshes FWK-managed guidance, including the guide region in `AGENTS.md` and the workspace index `.dsh/workspace/index.md`; `workspace_index` stops writing `AGENTS.md` and its generated-map role is replaced. Update this record together with the implementation.
 
 ## 1. Problem and evidence
 
