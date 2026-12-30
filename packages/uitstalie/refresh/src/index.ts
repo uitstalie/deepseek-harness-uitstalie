@@ -1,72 +1,72 @@
 /**
- * FWK refresh: the workspace-only `refresh` agent tool.
- *
- * It registers one tool with actions `scan`, `propose`, and `apply` through the
- * generic dafeiyu organizer. It manages only the caller's current workspace:
- * `.dsh` rules and skills from store-atom and current `.dsh/projects/terms.md`
- * entries from workspace-tools. It never addresses `$DSH_HOME/memory`, archive
- * files, or audit files as targets. The tool and its in-memory candidates follow
- * this plugin row's load/unload lifecycle.
+ * FWK refresh plugin: registers the single `refresh` model tool master shell
+ * and the built-in validation-only `project_overview` sub-maintenance item.
  * @module @deepseek-ai/dsh-refresh
  */
 
 import type { Context } from '@deepseek-ai/cordis'
-import z from '@deepseek-ai/schemastery'
 import type { Contribution } from '@deepseek-ai/dsh-dafeiyu'
 import type {} from '@deepseek-ai/dsh-fs'
-import type {} from '@deepseek-ai/dsh-store-atom'
-import type {} from '@deepseek-ai/dsh-workspace'
-import type {} from '@deepseek-ai/dsh-workspace-tools'
-import {
-  createRefreshTool,
-  DEFAULT_REFRESH_CANDIDATE_TTL_MS,
-} from '@deepseek-ai/dsh-refresh-core'
-import { createWorkspaceRefreshAdapter } from './adapter.ts'
+import { RefreshItemRegistry } from './registry.ts'
+import { createRefreshTool } from './tool.ts'
+import { createProjectOverviewItem } from './project-overview.ts'
+import type { RefreshService } from './types.ts'
 
 export const name = 'refresh'
 
-/** Services needed to register the tool; domain services are read optionally per call. */
+/** Organizer registers the tool; the filesystem is read per item call and its absence is an explicit failure. */
 export const inject = ['dafeiyu', 'tools']
 
-/** Refresh plugin configuration. */
-export interface Config {
-  /** Lifetime of an in-memory candidate in milliseconds; default ten minutes. */
-  candidateTtlMs?: number
-}
-
-/** Schemastery schema for the refresh plugin row. */
-export const Config: z<Config> = z.object({
-  candidateTtlMs: z.number().step(1).min(1).default(DEFAULT_REFRESH_CANDIDATE_TTL_MS),
-})
+export { REFRESH_DESCRIPTION } from './tool.ts'
+export {
+  PROJECT_OVERVIEW_DESCRIPTION,
+  PROJECT_OVERVIEW_ITEM,
+  PROJECT_OVERVIEW_OWNER,
+  PROJECT_OVERVIEW_PATHS,
+  PROJECT_OVERVIEW_WRITING_RULES,
+  renderProjectOverviewResult,
+} from './project-overview.ts'
+export type {
+  ProjectOverviewDiagnostic,
+  ProjectOverviewResult,
+  ProjectOverviewStateResult,
+  ProjectOverviewTargetResult,
+} from './project-overview.ts'
+export { lintDocument } from './lint.ts'
+export type { LintDiagnostic, LintInput, LintRuleId, ProjectOverviewPath } from './lint.ts'
+export { STATE_PATH } from './state.ts'
+export type { StateComparison, StateEntry } from './state.ts'
+export type {
+  RefreshItemInvocation,
+  RefreshItemParameter,
+  RefreshItemRegistration,
+  RefreshService,
+  RefreshWorkspace,
+} from './types.ts'
+export { RefreshToolError } from './errors.ts'
+export type { RefreshToolErrorCode } from './errors.ts'
 
 /**
- * Register the `refresh` agent tool and its candidate store lifecycle.
- * @param ctx - plugin context carrying the organizer and tool registry.
- * @param config - candidate TTL configuration.
+ * Register the refresh shell tool, its item registration service, and the
+ * built-in project_overview item.
+ * @param ctx - plugin context carrying organizer, tools, and filesystem.
  */
-export function apply(ctx: Context, config: Config = {}): void {
-  const handle = createRefreshTool(ctx, {
-    name: 'refresh',
-    description:
-      'Maintain the knowledge used from the caller\'s current workspace by retiring obsolete managed entries. '
-      + 'Actions: `scan` lists active rules, skills, and terms read-only with stable references, versions, content digests, '
-      + 'effective times, summaries, and per-domain availability; `propose` validates host session-event evidence for retiring '
-      + 'one scanned target and returns an opaque single-use candidate id with an exact preview; `apply` conditionally retires '
-      + 'selected candidate ids after archiving the original, writing an immutable audit trail and reporting per-item '
-      + 'retired/stale/failed/not_attempted. It never accepts raw paths, wildcards, parent segments, or another workspace, '
-      + 'never edits or rewrites text, never touches global memory or archives/audits as targets, and never retires rules, skills, '
-      + 'conventions, or preferences on tool observation or model judgment alone. `doctor` remains separate and read-only.',
-    adapterFor: (context, session, workspace) => createWorkspaceRefreshAdapter(context, session, workspace),
-    requireWorkspaceForScan: true,
-    engineOptions: { candidateTtlMs: config.candidateTtlMs ?? DEFAULT_REFRESH_CANDIDATE_TTL_MS },
-  })
-  ctx.effect(() => () => { handle.dispose() }, 'refresh.candidates()')
+export function apply(ctx: Context): void {
+  const registry = new RefreshItemRegistry()
+  const service: RefreshService = { register: item => registry.register(item) }
+  ctx.provide('refresh', service)
+  const disposeBuiltin = registry.register(createProjectOverviewItem(ctx))
+  const tool = createRefreshTool(ctx, registry)
   const registration = ctx.dafeiyu.register({
     id: 'refresh',
     create: (): Contribution => ({
-      tools: () => [{ ...handle.tool, minRole: 'agent' }],
-      dispose: () => { handle.dispose() },
+      tools: () => [{ ...tool, minRole: 'agent' }],
+      dispose: () => { registry.dispose() },
     }),
   })
-  ctx.effect(() => registration, 'refresh.register()')
+  ctx.effect(() => () => {
+    disposeBuiltin()
+    registration()
+    registry.dispose()
+  }, 'refresh.items()')
 }

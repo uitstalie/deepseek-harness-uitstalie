@@ -3,8 +3,8 @@
 # After editing either side, bring the other along and re-record with:
 #   pnpm run verify-translation-pairing --write docs/design/v4.5/fwk-tool-first.md
 /tool-first-fwk-redesign:
-  en: 85e67ce64e031530
-  zh: aac5ee873649ff9c
+  en: 191573401e49904c
+  zh: e1c935d92ab1fd6d
 /tool-first-fwk-redesign/conclusion:
   en: 392a8887e5e6d511
   zh: ef47649a16122bbd

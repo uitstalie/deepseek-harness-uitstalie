@@ -1,5 +1,5 @@
 ---
-description: "FWK refresh agent tool: read-only scan, evidence-validated propose, and archive-first conditional retirement for current-workspace rules, skills, and terms."
+description: "FWK refresh agent tool: master-command shell with list/help and item routing plus the validation-only project_overview item with P1-P9 lint and .dsh/state.json entries."
 kind: "package-reference"
 ---
 
@@ -9,7 +9,7 @@ English | [中文](README.zh.md)
 
 ## Summary
 
-`dsh-refresh` is the FWK-owned `refresh` agent tool. It registers one `refresh` tool through a generic `dafeiyu` contribution with actions `scan`, `propose`, and `apply`; there is no delete action, UI, slash command, RPC, or confirmation card. It manages only the caller's currently registered workspace: `.dsh/rules` and `.dsh/skills` through store-atom, and current `.dsh/projects/terms.md` entries through the optional workspace-tools `workspaceTerms` service. It never reads or writes `$DSH_HOME/memory`, never targets archive or audit files, never edits text, and never touches raw paths, wildcards, parent segments, or another workspace. `doctor` stays unchanged and read-only and never calls refresh.
+`dsh-refresh` is the FWK-owned `refresh` agent tool. It registers one `refresh` tool through a generic `dafeiyu` contribution as a master-command shell. The shell provides only `list` (sub-maintenance items, total count, owner, description), `help` (item parameters and description), and routing to registered items; subplugins define item parameters, writing rules, validation logic, and operations. The built-in `project_overview` item validates `AGENTS.md` and `.dsh/workspace/index.md` with deterministic P1-P9 mechanical format lint. It never generates, writes, updates, archives, deletes, or modifies documents; its only write is its own `.dsh/state.json` entry when validation passes and coverage changes. It works only in the caller's registered workspace and provides no document tool, UI, slash command, RPC, or confirmation card. `doctor` stays unchanged and read-only and never calls refresh.
 
 ## Table of Contents
 
@@ -23,19 +23,20 @@ English | [中文](README.zh.md)
 
 ## Use this package
 
-FWK core inserts the `refresh` row beside `doctor` and `store-atom`; disabling or unloading that plugin row withdraws the tool and its in-memory candidates. The plugin needs `ctx.dafeiyu` and `ctx.tools`; `ctx.dshStore` and `ctx.workspaceTerms` are read per call so scan can report `unavailable` for an unmounted domain while a mounted domain's read failure is reported as `failed` with its diagnostic. The caller session must resolve to a registered workspace; there is no fallback to another workspace or the global root.
+FWK core inserts the `refresh` row beside `doctor` and `store-atom`; disabling or unloading that plugin row withdraws the tool, the built-in item, and the `ctx.refresh` registration service. The plugin needs `ctx.dafeiyu` and `ctx.tools`; `ctx.fs` is read per item call and its absence is an explicit failure. The caller session must resolve to a registered workspace; there is no fallback to another workspace.
 
-`candidateTtlMs` configures candidate lifetime in milliseconds (default ten minutes). Restart or unload invalidates every candidate. Apply is refused for a read-only session.
+The plugin provides `ctx.refresh` with `register(item)` for owner subplugins. Registration requires a unique non-empty item name, owner, description, and execute function, and refuses owned-path overlap with an already registered item. The returned disposer removes the item and its owned paths. Item-defined parameters travel in the `params` field unchanged; the shell does not validate, normalize, or add item parameters. Item calls in the same workspace are serialized in registration order.
 
 <a id="understand-the-implementation"></a>
 
 ## Understand the implementation
 
-- `src/index.ts` builds one shared `RefreshEngine` and registers the tool contribution; `src/adapter.ts` implements the workspace domain adapter.
-- Scan lists every managed rule and skill file with its observed store version, exact text content digest, effective write time, and first-line summary; terms come from the current `terms.md` snapshot with document version, document digest, line digest, and confirmation-derived effective time. Scan never creates `.dsh`, `refresh/`, archive, or audit paths.
-- Propose resolves evidence through `@deepseek-ai/dsh-refresh-core`: only host-recorded events read via `sessionQuery.readEvent` count. Real human decisions require `user/message` with host-recorded `source.kind === 'user'`; workspace/agent deliveries use the distinct `workspace-message` source kind added in dsh-llm and dsh-session-controller, and other injected user-role messages keep their own source kinds. Tool observations require a successful non-error `tool/result` from a workspace-tools tool and can retire only terms declared as `fact`; rules, skills, conventions, and preferences reject them. Evidence must be strictly later than the target effective time and the excerpt must appear verbatim.
-- Apply validates the whole selected id subset (unknown, expired, used, duplicate, bound to another user/session/workspace, or read-only are refused), consumes the subset synchronously, writes an immutable `.dsh/refresh/audit/<runId>/plan.json`, then per item re-reads and rechecks version/digest/evidence/newer knowledge. Rules and skills are archived as whole `content.md` plus `manifest.json` under `.dsh/refresh/archive/<runId>/<candidateId>/`; terms archive whole `terms.md` plus `entry.txt`. Archive content is read back and content digest verified before `deleteRule`, `deleteSkill`, or `workspaceTerms.retire` is called with expected version. Each archive checkpoint and result is a separate create-if-absent audit file. Archive failure leaves the target active; archive success with retire conflict/failure reports `stale`/`failed` with both archive and active locations and never retries blindly.
-- Restore is human-only: rules via `manage_rules`, skills via `manage_skills`, terms via `workspace_records append`; manifests and audit records name the path, digest, and tool.
+- `src/index.ts` provides the item registration service, registers the built-in `project_overview` item, and registers the shell tool through the `dafeiyu` contribution.
+- `src/registry.ts` owns item lookup, duplicate-name refusal, and single-owner owned-path checks over exact paths, directory prefixes, and simple `*`/`**` patterns.
+- `src/tool.ts` defines the master-command prompt and `list`/`help`/`item`/`params` schema, returns list/help summaries, passes `params` through to the selected item, and serializes item calls per workspace path.
+- `src/project-overview.ts` reads `AGENTS.md` and `.dsh/workspace/index.md` without writing them, reports `missing` for absent files, reports `valid` or `rule-violation` with diagnostics from `src/lint.ts`, computes the coverage digest, and compares or updates only the `project_overview` entry in `.dsh/state.json`. Validation passes only when both documents are valid; state entries are written only when validation passes and the digest is unrecorded or changed.
+- `src/lint.ts` implements P1-P9 over file bytes: owned path and strict UTF-8 without NUL (P1), LF only and one trailing newline (P2), one physical line per prose paragraph (P3), unique H1 first with no skipped heading levels or empty headings (P4), balanced fences (P5), AGENTS.md link to `.dsh/workspace/index.md` (P6), absence of legacy `workspace-index` markers (P7), index links resolving to existing files under `.dsh/workspace/docs/` inside the workspace (P8), and index list items carrying a link and non-empty descriptive text (P9). It never writes files.
+- `src/state.ts` validates `{ version: 1, subcommands: { <name>: { sha256, updatedAt } } }`, preserves other entries and top-level fields when writing, and computes the digest over `AGENTS.md` plus `.dsh/workspace/` records: sorted `dir:<path>` and `file:<path>:<raw-sha256>` lines joined with newlines then hashed as UTF-8. A malformed state file or failed state write is an explicit failure.
 
 <a id="model-experience"></a>
 
@@ -45,28 +46,28 @@ FWK core inserts the `refresh` row beside `doctor` and `store-atom`; disabling o
 
 #### What the model sees
 
-The model sees one `refresh` tool with `action: scan | propose | apply`. Scan returns domain availability and stable references. Propose returns an opaque single-use candidate id and exact preview with `reasonAuthor: agent judgment`. Apply returns per-item `retired`, `stale`, `failed`, or `not_attempted` with archive/active paths, last completed step, restore details, and counts; it never claims all-or-nothing.
+The model sees one `refresh` tool with optional fields `list`, `help`, `item`, and `params`. `list` returns the workspace's sub-maintenance items with total count, owner, and description; `help` returns the selected item's parameters and description; an item call routes to the selected item and returns that item's result unchanged. The built-in `project_overview` item returns `valid`, `rule-violation`, or `missing` per document, lint diagnostics with rule id, path, line where addressable, message, and correction guidance, the writing rules for the agent, and the state comparison and update report.
 
 #### Token effect
 
-The tool declaration adds a fixed schema to every root agent in the host tool face where the FWK core bundle is enabled. Scan output is bounded by the managed entry count; propose and apply render concise previews and per-item lines without dumping unrelated content.
+The tool declaration adds a fixed schema to every root agent in the host tool face where the FWK core bundle is enabled. List and help output grow with the mounted item count and parameter list; validation output grows with the diagnostics of the two fixed target documents.
 
 #### KV Cache effect
 
-The tool schema is stable and contributes to the tool prefix. Results are ordinary tool results appended after the reusable prefix; no prompt section changes on scan, propose, or apply.
+The tool schema is stable and contributes to the tool prefix. Results are ordinary tool results appended after the reusable prefix; no prompt section changes on list, help, or validation.
 
 ## Known Limitations and Deferred Work
 
 <a id="known-limitations-and-deferred-work"></a>
 
-- Candidates are process-local and expire after `candidateTtlMs`; replay, unknown, expired, and cross-session/local-user/workspace ids are refused.
-- Rules and skills written before the process have effective time from the local backend's modification time when available; an unknown time prevents evidence-based retirement.
-- Terms confirmations have date granularity (UTC day start).
-- Refresh never rewrites or reformats text and does not touch AGENTS.md, generated indexes, source code, ordinary docs, historical decisions/outputs, in-progress state, session logs, configuration, credentials, archive, or audit files.
-- Automatic cleanup, UI, slash commands, RPC, and delete actions are deferred and not provided.
+- Content and organization rules are agent writing guidance returned by help and validation; lint hard-checks only mechanical rules P1-P9 and adds no semantic checks.
+- Lint parses Markdown line by line with ATX headings and inline links; setext headings and reference-style links are outside P1-P9.
+- Owned-path overlap checks exact paths, directory prefixes, and conservative pattern comparisons; richer pattern intersections await a concrete owner.
+- `project_overview` never writes documents, generates files, updates the index, or archives or deletes content; migration of rules into workspace documents, other owner items, retirement of old tools, and real-workspace trials are later design steps.
+- Per-workspace serialization is process-local; external processes can still change files or `.dsh/state.json` between reads and writes and are detected on the next call.
 
 <a id="dev-note"></a>
 
 ### Dev Note
 
-The real-composition tests use isolated temporary workspaces and an isolated `$DSH_HOME`, mounting local filesystem, store-atom, the real session query engine, workspace-tools, dafeiyu, and the refresh plugin. Run `pnpm exec vitest run packages/uitstalie/refresh/tests`.
+The real-composition tests mount the local filesystem, dafeiyu, the refresh plugin, and an in-memory workspace registry over isolated temporary workspaces. Run `pnpm exec vitest run packages/uitstalie/refresh/tests`.

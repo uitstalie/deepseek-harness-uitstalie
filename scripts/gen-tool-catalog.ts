@@ -1032,8 +1032,8 @@ const TOOL_PACKAGES: ToolPackage[] = [
     pkg: '@deepseek-ai/dsh-refresh',
     dir: 'refresh',
     source: 'packages/uitstalie/refresh/src/index.ts',
-    requires: ['ctx.tools', 'ctx.dafeiyu'],
-    writes: ['archive `.dsh/refresh/archive/<runId>/<candidateId>/`', 'audit `.dsh/refresh/audit/<runId>/`', 'rules/skills/terms active retirement', 'tool/call', 'tool/result'],
+    requires: ['ctx.tools', 'ctx.dafeiyu', 'ctx.fs'],
+    writes: ['`.dsh/state.json` project_overview entry', 'tool/call', 'tool/result'],
     async mount(ctx) {
       await mountCatalogOrganizerAgent(ctx, 'tool-catalog-refresh', async (inner) => {
         await inner.plugin(Dafeiyu)
@@ -1041,7 +1041,7 @@ const TOOL_PACKAGES: ToolPackage[] = [
       })
     },
     note:
-      'FWK workspace refresh: one agent tool with action scan|propose|apply over current-workspace rules, skills, and terms. It never accepts raw paths, wildcards, cross-workspace targets, global memory targets, or archive/audit targets; evidence comes from host session events through sessionQuery, and retirement archives and verifies first then conditionally deletes.',
+      'FWK refresh: one agent tool acting as a master-command shell with list (sub-maintenance items, total count, owner, description), help (item parameters and description), and item routing. The built-in project_overview item validates AGENTS.md and .dsh/workspace/index.md with P1-P9 mechanical format lint, never generates or modifies documents, and updates its own .dsh/state.json entry only when validation passes and coverage changes.',
   },
   {
     pkg: '@deepseek-ai/dsh-models-dev',

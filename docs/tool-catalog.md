@@ -58,7 +58,7 @@ This table connects model-visible tool names to the plugin package and service s
 | `@deepseek-ai/dsh-token-calculator` | `count_tokens` | `ctx.tools`, `ctx.dafeiyu` | `tool/call`, `tool/result` | `count_tokens`: read | - | Counting is offline and pure: the tokenizer asset ships with the package and nothing is written. The `/tokens` command is a human surface registered on the same plugin row. |
 | `@deepseek-ai/dsh-doctor` | `doctor` | `ctx.tools`, `ctx.dafeiyu` | `tool/call`, `tool/result` | `doctor`: read | - | Read-only diagnostic: it reports self-developed bundle and generic contribution health, dependency blocks, and stale legacy configuration without writing configuration, repairing anything, or rebuilding contributions. |
 | `@deepseek-ai/dsh-memory` | `memory_forget`, `memory_search`, `memory_write`, `refresh_global` | `ctx.tools`, `ctx.dafeiyu`, `ctx.dshStore` | `tool/call`, ``$DSH_HOME/memory/GLOBAL.md``, `tool/result` | `memory_forget`: exempt<br>`memory_search`: read<br>`memory_write`: exempt<br>`refresh_global`: exempt | - | Four global-only memory tools: write, search, forget, and refresh_global. The organizer wires them onto root agents while the memory plugin row is enabled; the store lives at `$DSH_HOME/memory/GLOBAL.md` and is independent of the caller Workspace; refresh_global shares the neutral refresh kernel and archives with reason refresh before conditional active removal. |
-| `@deepseek-ai/dsh-refresh` | `refresh` | `ctx.tools`, `ctx.dafeiyu` | `archive `.dsh/refresh/archive/<runId>/<candidateId>/``, `audit `.dsh/refresh/audit/<runId>/``, `rules/skills/terms active retirement`, `tool/call`, `tool/result` | `refresh`: exempt | - | FWK workspace refresh: one agent tool with action scan\|propose\|apply over current-workspace rules, skills, and terms. It never accepts raw paths, wildcards, cross-workspace targets, global memory targets, or archive/audit targets; evidence comes from host session events through sessionQuery, and retirement archives and verifies first then conditionally deletes. |
+| `@deepseek-ai/dsh-refresh` | `refresh` | `ctx.tools`, `ctx.dafeiyu`, `ctx.fs` | ``.dsh/state.json` project_overview entry`, `tool/call`, `tool/result` | `refresh`: exempt | - | FWK refresh: one agent tool acting as a master-command shell with list (sub-maintenance items, total count, owner, description), help (item parameters and description), and item routing. The built-in project_overview item validates AGENTS.md and .dsh/workspace/index.md with P1-P9 mechanical format lint, never generates or modifies documents, and updates its own .dsh/state.json entry only when validation passes and coverage changes. |
 | `@deepseek-ai/dsh-models-dev` | `models_route` | `ctx.tools`, `ctx.modelsDev`, `ctx.settings and ctx.credentials for save` | `tool/call`, `llm-pi-ai settings namespace on save`, `one-time credential references on save`, `tool/result` | `models_route`: exempt | - | The `models_route` tool exposes the host route service: list catalog providers/models, request a host-owned default draft, validate/preview a draft batch read-only, or save new routes and missing one-time credentials with conditional settings/credential writes and rollback. It never accepts a one-time apiKey through tool arguments and never returns credential values. |
 | `@deepseek-ai/dsh-tool-writing-lint` | `writing_lint` | `ctx.tools` | `tool/call`, `tool/result` | `writing_lint`: read | - | - |
 | `@deepseek-ai/dsh-agent-loop` | `intent_check`, `intent_heuristic` | `ctx.tools`, `ctx.systemPrompt`, `a calling Agent session for intent_check without text` | `tool/call`, ``$DSH_HOME/data/agent-loop/intent-heuristics.json``, `tool/result` | `intent_check`: read<br>`intent_heuristic`: exempt | - | The preset-mounted `@deepseek-ai/dsh-agent-loop/intent-contract` row registers the read-only classifier and the user-level heuristic store editor together with its static `harness:intent-contract` prompt section; a preset that mounts the row must keep both tools visible in its tool face. |
@@ -3342,7 +3342,7 @@ Source: [`packages/uitstalie/workspace-tools/src/read-inputs.ts`](../packages/ui
 
 ### `workspace_artifacts`
 
-Publish, reference, request, grant, and read artifact references in a workspace. `publish` registers one file inside the workspace root and returns an immutable reference (path, version, sha256, size); it never copies the file. `reference` attaches an existing reference to a message or task without copying it. `request` asks for one recorded version: in the caller's own workspace it resolves immediately; across workspaces it stays `pending` until the holder runs `grant` (a version-scoped decision with an expiry), and `denied` or `expired` never reveal a decision the holder did not make. `requests` lists the pending cross-workspace requests this workspace holds, so the holder can see who asked before deciding. `grant` records that decision; it is open to an agent in the artifact's workspace and to the super agent. `list` returns the latest reference per artifact, filtered by session, task, kind, or path prefix; `resolve` reports whether one recorded version still matches the file as `ok`, `changed`, `missing`, or `denied`, without returning content. Use `read` for the content. The caller's workspace is the default scope.
+Publish, reference, request, grant, and read artifact references in a workspace. `publish` registers one file inside the workspace root and returns an immutable reference (path, version, `sha256`, size); it never copies the file. `reference` attaches an existing reference to a message or task without copying it. `request` asks for one recorded version: in the caller's own workspace it resolves immediately; across workspaces it stays `pending` until the holder runs `grant` (a version-scoped decision with an expiry), and `denied` or `expired` never reveal a decision the holder did not make. `requests` lists the pending cross-workspace requests this workspace holds, so the holder can see who asked before deciding. `grant` records that decision; it is open to an agent in the artifact's workspace and to the super agent. `list` returns the latest reference per artifact, filtered by session, task, kind, or path prefix; `resolve` reports whether one recorded version still matches the file as `ok`, `changed`, `missing`, or `denied`, without returning content. Use `read` for the content. The caller's workspace is the default scope.
 
 ```json
 {
@@ -5395,92 +5395,34 @@ Four global-only memory tools: write, search, forget, and refresh_global. The or
 
 ### `refresh`
 
-Maintain the knowledge used from the caller's current workspace by retiring obsolete managed entries. Actions: `scan` lists active rules, skills, and terms read-only with stable references, versions, content digests, effective times, summaries, and per-domain availability; `propose` validates host session-event evidence for retiring one scanned target and returns an opaque single-use candidate id with an exact preview; `apply` conditionally retires selected candidate ids after archiving the original, writing an immutable audit trail and reporting per-item retired/stale/failed/not_attempted. It never accepts raw paths, wildcards, parent segments, or another workspace, never edits or rewrites text, never touches global memory or archives/audits as targets, and never retires rules, skills, conventions, or preferences on tool observation or model judgment alone. `doctor` remains separate and read-only.
+Use `refresh` to validate this workspace's FWK documents and rules. Call `refresh` with `list` to see the workspace's sub-maintenance items, their total count, owners, and descriptions; call `refresh` with `help` for an item's parameters and description. Write workspace documents with ordinary file tools, then call the owning item to validate them under its owner's rules: valid documents pass, invalid content returns the violated rules and correction guidance without writing any document. `project_overview` only validates `AGENTS.md` and `.dsh/workspace/index.md` and never generates or modifies documents. Do not copy detailed rules into `AGENTS.md` or the index.
 
 ```json
 {
   "type": "object",
   "properties": {
-    "action": {
+    "list": {
+      "type": "boolean",
+      "description": "Return the workspace's sub-maintenance items, total count, owners, and descriptions."
+    },
+    "help": {
+      "type": "boolean",
+      "description": "Return the selected item's parameters and description; requires item."
+    },
+    "item": {
       "type": "string",
-      "description": "`scan` lists managed active entries read-only, `propose` previews one retirement candidate, `apply` executes selected candidate ids.",
-      "enum": [
-        "scan",
-        "propose",
-        "apply"
-      ]
+      "description": "Registered sub-maintenance item name to call, or to describe with help."
     },
-    "target": {
-      "type": "string",
-      "description": "`propose`: stable target reference returned by scan (never a raw path or wildcard)."
-    },
-    "reason": {
-      "type": "string",
-      "description": "`propose`: short agent judgment explaining why the target is obsolete (labelled agent judgment)."
-    },
-    "category": {
-      "type": "string",
-      "description": "`propose`: declared category of the target knowledge.",
-      "enum": [
-        "fact",
-        "convention",
-        "preference"
-      ]
-    },
-    "evidence": {
-      "type": "array",
-      "description": "`propose`: host session events supporting retirement (sessionId, seq, exact excerpt; optional claimed time/role/sourceKind).",
-      "items": {
-        "type": "object",
-        "additionalProperties": false,
-        "properties": {
-          "sessionId": {
-            "type": "string"
-          },
-          "seq": {
-            "type": "integer"
-          },
-          "excerpt": {
-            "type": "string"
-          },
-          "time": {
-            "type": "string"
-          },
-          "role": {
-            "type": "string"
-          },
-          "sourceKind": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "sessionId",
-          "seq",
-          "excerpt"
-        ]
-      }
-    },
-    "newKnowledge": {
-      "type": "string",
-      "description": "`propose`: optional stable reference to newer current knowledge."
-    },
-    "candidateIds": {
-      "type": "array",
-      "description": "`apply`: selected candidate ids from this same user, session, and workspace; each id works once.",
-      "items": {
-        "type": "string"
-      }
+    "params": {
+      "description": "Item-defined parameters passed unchanged to the selected item; the item validates its own parameters."
     }
-  },
-  "required": [
-    "action"
-  ]
+  }
 }
 ```
 
 Source: [`packages/uitstalie/refresh/src/index.ts`](../packages/uitstalie/refresh/src/index.ts)
 
-FWK workspace refresh: one agent tool with action scan|propose|apply over current-workspace rules, skills, and terms. It never accepts raw paths, wildcards, cross-workspace targets, global memory targets, or archive/audit targets; evidence comes from host session events through sessionQuery, and retirement archives and verifies first then conditionally deletes.
+FWK refresh: one agent tool acting as a master-command shell with list (sub-maintenance items, total count, owner, description), help (item parameters and description), and item routing. The built-in project_overview item validates AGENTS.md and .dsh/workspace/index.md with P1-P9 mechanical format lint, never generates or modifies documents, and updates its own .dsh/state.json entry only when validation passes and coverage changes.
 
 <a id="deepseek-aidsh-models-dev"></a>
 

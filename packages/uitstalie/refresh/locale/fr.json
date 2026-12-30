@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "Refresh",
-    "description": "Maintient les règles, compétences et termes de l’espace de travail courant par analyse, proposition vérifiée et retrait conditionnel archivé."
+    "description": "Valide AGENTS.md et l’index de l’espace de travail ; enveloppe de commande maître pour les sous-éléments de maintenance FWK avec entrées d’état par sous-commande."
   }
 }

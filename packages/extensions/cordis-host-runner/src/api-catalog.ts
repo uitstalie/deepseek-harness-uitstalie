@@ -4664,6 +4664,19 @@ export const SERVICE_API: readonly ServiceApiEntry[] = [
     ],
   },
   {
+    key: 'refresh',
+    summary: 'Registration surface provided as `ctx.refresh`.',
+    description: 'Registration surface provided as `ctx.refresh`.',
+    methods: [
+      {
+        signature: 'register(item: RefreshItemRegistration): () => void',
+        description: 'Register one sub-maintenance item while the owner is mounted.',
+        parameters: [{ name: 'item', description: 'item definition, parameters, writing rules, and operation.' }],
+        returns: 'disposer that removes the registration.',
+      },
+    ],
+  },
+  {
     key: 'remoteAccess',
     summary: 'Registry of access policies, the Gateway\'s access decisions, list filtering, and the per-Peer access snapshot.',
     description: 'Registry of access policies, the Gateway\'s access decisions, list filtering, and the per-Peer access snapshot. Every composition that mounts the Gateway mounts this service too.',
@@ -13095,6 +13108,22 @@ export const TYPE_API: readonly TypeApiEntry[] = [
   {
     name: 'RedactedSecret',
     declaration: 'export interface RedactedSecret {\n    path: string[];\n    set: boolean;\n}',
+  },
+  {
+    name: 'RefreshItemInvocation',
+    declaration: 'export interface RefreshItemInvocation {\n    readonly params: JsonValue | undefined;\n    readonly workspace: RefreshWorkspace;\n    readonly session: Session;\n    readonly signal: AbortSignal;\n}',
+  },
+  {
+    name: 'RefreshItemParameter',
+    declaration: 'export interface RefreshItemParameter {\n    readonly name: string;\n    readonly type: string;\n    readonly required: boolean;\n    readonly description: string;\n}',
+  },
+  {
+    name: 'RefreshItemRegistration',
+    declaration: 'export interface RefreshItemRegistration {\n    readonly name: string;\n    readonly owner: string;\n    readonly description: string;\n    readonly parameters?: readonly RefreshItemParameter[];\n    readonly writingRules?: readonly string[];\n    readonly ownedPaths?: readonly string[];\n    execute(invocation: RefreshItemInvocation): Promise<JsonValue>;\n    render?(result: JsonValue): string;\n}',
+  },
+  {
+    name: 'RefreshWorkspace',
+    declaration: 'export interface RefreshWorkspace {\n    readonly id: string;\n    readonly path: string;\n}',
   },
   {
     name: 'Registration',

@@ -27,7 +27,7 @@ kind: "package-bundle"
 
 `dafeiyu` 是无功能门、无配置的通用贡献组织者。每个功能的主开关是 Plugins 页上它自己的插件行或它自己的插件设置；提供方按自己的配置与生命周期注册、撤销通用贡献（提示词段、提示词变量、工具、agent 或回合钩子、disposer 与作用域）。组织者拥有宿主层中立的 `name` 提示词变量（`an AI agent`）与按 agent 的 `promptVariables` 接口点，因此其他所有自研 bundle 都可以依赖 FWK core 获得 prompt 提供方接线，而无需改动 core 包。`doctor` 通过同一只读诊断核心注册 `doctor` 工具与 `/doctor` 命令；两个入口随 bundle 启停而撤下与恢复。原能力页以 `@deepseek-ai/dsh-uitstalie-fwk-core` 为键注册 `plugins.bundle.config`，现在只渲染 `fwkCore.dsh` 子 slot；`ui-tool-dsh-store` 通过该 slot 贡献 `.dsh` 存储设置（`store-atom.ensureRoot`、`tool-dsh-store.indexRoot`）与只读工作区规则浏览器，功能插件之间不需要运行时导入。不再保留独立的 `uitstalie-dsh` bundle、页面或依赖边。
 
-`refresh` 通过共享 `refresh-core` 内核注册 FWK 拥有的工作区 `refresh` 工具（`scan`/`propose`/`apply`）；其内存候选与工具注册随 bundle 行的加载/卸载生命周期存在或撤下。`doctor` 保持不变且只读，从不调用 refresh。refresh 没有 UI、斜杠命令、RPC 或确认卡片，也没有自动清理钩子。
+`refresh` 注册 FWK 拥有的 `refresh` 工具，作为提供 `list`、`help` 与子项路由的总命令外壳，并带内置纯校验 `project_overview` 子项：用 P1-P9 lint 校验 `AGENTS.md` 与 `.dsh/workspace/index.md`，只在校验通过且覆盖范围变化时更新自己的 `.dsh/state.json` 条目；它绝不生成或修改文档，工具、子项注册服务与注册随 bundle 行的加载/卸载生命周期存在或撤下。`doctor` 保持不变且只读，从不调用 refresh。refresh 没有 UI、斜杠命令、RPC 或确认卡片，也没有自动清理钩子。
 
 **fwk-core 存储写默认条件写，无条件覆盖不是受支持路径。** `store-atom` 用 `createIfAbsent` 创建，只按观察到的 `expected` 版本走 `replaceIfVersion` 替换，文件删除也只按观察到的版本执行；规则与技能的撰写经过带校验与查重的领域原子，通用文件工具或原始 `ctx.fs` 变更不能绕过该边界。`workspace_index` 在写入任何生成文件或标记之前校验模型完整性：挂载的 `workspaceRegistry` 抛错或必需扫描失败时显式失败。
 

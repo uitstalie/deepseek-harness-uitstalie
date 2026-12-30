@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "Refresh",
-    "description": "Mantiene reglas, habilidades y términos del espacio de trabajo actual mediante escaneo, propuesta con evidencia y retiro condicional archivado."
+    "description": "Valida AGENTS.md y el índice del espacio de trabajo; shell de comando maestro para subelementos de mantenimiento FWK con entradas de estado por subcomando."
   }
 }

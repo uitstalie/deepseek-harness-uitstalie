@@ -1078,84 +1078,26 @@
     },
     {
       "name": "refresh",
-      "description": "Maintain the knowledge used from the caller's current workspace by retiring obsolete managed entries. Actions: `scan` lists active rules, skills, and terms read-only with stable references, versions, content digests, effective times, summaries, and per-domain availability; `propose` validates host session-event evidence for retiring one scanned target and returns an opaque single-use candidate id with an exact preview; `apply` conditionally retires selected candidate ids after archiving the original, writing an immutable audit trail and reporting per-item retired/stale/failed/not_attempted. It never accepts raw paths, wildcards, parent segments, or another workspace, never edits or rewrites text, never touches global memory or archives/audits as targets, and never retires rules, skills, conventions, or preferences on tool observation or model judgment alone. `doctor` remains separate and read-only.",
+      "description": "Use `refresh` to validate this workspace's FWK documents and rules. Call `refresh` with `list` to see the workspace's sub-maintenance items, their total count, owners, and descriptions; call `refresh` with `help` for an item's parameters and description. Write workspace documents with ordinary file tools, then call the owning item to validate them under its owner's rules: valid documents pass, invalid content returns the violated rules and correction guidance without writing any document. `project_overview` only validates `AGENTS.md` and `.dsh/workspace/index.md` and never generates or modifies documents. Do not copy detailed rules into `AGENTS.md` or the index.",
       "parameters": {
         "type": "object",
         "properties": {
-          "action": {
+          "list": {
+            "type": "boolean",
+            "description": "Return the workspace's sub-maintenance items, total count, owners, and descriptions."
+          },
+          "help": {
+            "type": "boolean",
+            "description": "Return the selected item's parameters and description; requires item."
+          },
+          "item": {
             "type": "string",
-            "description": "`scan` lists managed active entries read-only, `propose` previews one retirement candidate, `apply` executes selected candidate ids.",
-            "enum": [
-              "scan",
-              "propose",
-              "apply"
-            ]
+            "description": "Registered sub-maintenance item name to call, or to describe with help."
           },
-          "target": {
-            "type": "string",
-            "description": "`propose`: stable target reference returned by scan (never a raw path or wildcard)."
-          },
-          "reason": {
-            "type": "string",
-            "description": "`propose`: short agent judgment explaining why the target is obsolete (labelled agent judgment)."
-          },
-          "category": {
-            "type": "string",
-            "description": "`propose`: declared category of the target knowledge.",
-            "enum": [
-              "fact",
-              "convention",
-              "preference"
-            ]
-          },
-          "evidence": {
-            "type": "array",
-            "description": "`propose`: host session events supporting retirement (sessionId, seq, exact excerpt; optional claimed time/role/sourceKind).",
-            "items": {
-              "type": "object",
-              "additionalProperties": false,
-              "properties": {
-                "sessionId": {
-                  "type": "string"
-                },
-                "seq": {
-                  "type": "integer"
-                },
-                "excerpt": {
-                  "type": "string"
-                },
-                "time": {
-                  "type": "string"
-                },
-                "role": {
-                  "type": "string"
-                },
-                "sourceKind": {
-                  "type": "string"
-                }
-              },
-              "required": [
-                "sessionId",
-                "seq",
-                "excerpt"
-              ]
-            }
-          },
-          "newKnowledge": {
-            "type": "string",
-            "description": "`propose`: optional stable reference to newer current knowledge."
-          },
-          "candidateIds": {
-            "type": "array",
-            "description": "`apply`: selected candidate ids from this same user, session, and workspace; each id works once.",
-            "items": {
-              "type": "string"
-            }
+          "params": {
+            "description": "Item-defined parameters passed unchanged to the selected item; the item validates its own parameters."
           }
-        },
-        "required": [
-          "action"
-        ]
+        }
       }
     },
     {
@@ -1559,7 +1501,7 @@
     },
     {
       "name": "workspace_artifacts",
-      "description": "Publish, reference, request, grant, and read artifact references in a workspace. `publish` registers one file inside the workspace root and returns an immutable reference (path, version, sha256, size); it never copies the file. `reference` attaches an existing reference to a message or task without copying it. `request` asks for one recorded version: in the caller's own workspace it resolves immediately; across workspaces it stays `pending` until the holder runs `grant` (a version-scoped decision with an expiry), and `denied` or `expired` never reveal a decision the holder did not make. `requests` lists the pending cross-workspace requests this workspace holds, so the holder can see who asked before deciding. `grant` records that decision; it is open to an agent in the artifact's workspace and to the super agent. `list` returns the latest reference per artifact, filtered by session, task, kind, or path prefix; `resolve` reports whether one recorded version still matches the file as `ok`, `changed`, `missing`, or `denied`, without returning content. Use `read` for the content. The caller's workspace is the default scope.",
+      "description": "Publish, reference, request, grant, and read artifact references in a workspace. `publish` registers one file inside the workspace root and returns an immutable reference (path, version, `sha256`, size); it never copies the file. `reference` attaches an existing reference to a message or task without copying it. `request` asks for one recorded version: in the caller's own workspace it resolves immediately; across workspaces it stays `pending` until the holder runs `grant` (a version-scoped decision with an expiry), and `denied` or `expired` never reveal a decision the holder did not make. `requests` lists the pending cross-workspace requests this workspace holds, so the holder can see who asked before deciding. `grant` records that decision; it is open to an agent in the artifact's workspace and to the super agent. `list` returns the latest reference per artifact, filtered by session, task, kind, or path prefix; `resolve` reports whether one recorded version still matches the file as `ok`, `changed`, `missing`, or `denied`, without returning content. Use `read` for the content. The caller's workspace is the default scope.",
       "parameters": {
         "type": "object",
         "properties": {

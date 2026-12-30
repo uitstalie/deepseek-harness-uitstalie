@@ -2,7 +2,7 @@
 
 [English](refresh-project-overview.md) | 中文
 
-状态：FWK `refresh project_overview` 子命令的设计草案；待评审；未实施｜2026-12-31 按用户澄清修正｜来源：用户要求按子命令拆分 FWK 设计，先设计对 `AGENTS.md` 与 `.dsh/workspace/index.md` 的校验命令 `refresh project_overview`；用户进一步澄清，本设计只约定文档协作规则与位置：Agent 用常规工作区文件工具自己写 `AGENTS.md` 与 `.dsh/workspace/index.md`，写完后运行 `refresh project_overview` 校验，`project_overview` 只校验，绝不生成、写入、更新、归档、删除或修改文档。内容与组织规则沿用之前设计，机械格式规则由只报告诊断的 lint 脚本硬性校验，按子命令的 `sha256` 校验值保存在单独的 `.dsh/state.json`。本文只设计这个子命令；[以工具为中心的 FWK 重设计](fwk-tool-first.zh.md) 负责总命令外壳，[refresh state.json](refresh-state-json.zh.md) 负责状态文件。它不改变任何代码、配置、包 README 或工作区数据。
+状态：第一片已在 `packages/uitstalie/refresh` 实现（纯校验子项、P1-P9 lint、project_overview 状态条目）；待评审｜2026-12-31 按用户澄清修正；第一片于 2026-12-31 实现｜来源：用户要求按子命令拆分 FWK 设计，先设计对 `AGENTS.md` 与 `.dsh/workspace/index.md` 的校验命令 `refresh project_overview`；用户进一步澄清，本设计只约定文档协作规则与位置：Agent 用常规工作区文件工具自己写 `AGENTS.md` 与 `.dsh/workspace/index.md`，写完后运行 `refresh project_overview` 校验，`project_overview` 只校验，绝不生成、写入、更新、归档、删除或修改文档。内容与组织规则沿用之前设计，机械格式规则由只报告诊断的 lint 脚本硬性校验，按子命令的 `sha256` 校验值保存在单独的 `.dsh/state.json`。本文只设计这个子命令；[以工具为中心的 FWK 重设计](fwk-tool-first.zh.md) 负责总命令外壳，[refresh state.json](refresh-state-json.zh.md) 负责状态文件。第一片已在 `packages/uitstalie/refresh` 实现并通过隔离组合测试验证；该子项仍然不写任何文档。
 
 ## 范围
 

@@ -30,7 +30,7 @@ kind: "package-group"
 | [`dafeiyu`](dafeiyu/README.zh.md) | 通用贡献组织者：注册表、含提示词变量的按 agent（智能体）接线、宿主层中立 `name` 兜底、轮次分发、失败隔离、重载清理与只读健康快照；无功能门或配置 | `ctx.dafeiyu` |
 | [`doctor`](doctor/README.zh.md) | 自研插件包的只读诊断：`doctor` 工具与 `/doctor` 共用同一份结构化健康报告 | `ctx.dafeiyu` 贡献；`/doctor` 命令 |
 | [`fwk-core`](fwk-core/README.zh.md) | 合并后的 FWK core 自研内置插件 bundle：通用贡献组织者与 prompt 接口点、doctor 诊断与 `.dsh` 存储、rules 工具、rules 侧栏入口、存储配置 | `dsh.bundle.patch` 行 |
-| [`refresh`](refresh/README.zh.md) | FWK 拥有的工作区 `refresh` 工具，管理规则、技能与术语：只读扫描、带证据校验的 propose、先归档后条件 apply | `ctx.dafeiyu` 贡献 |
+| [`refresh`](refresh/README.zh.md) | FWK 拥有的 `refresh` 总命令外壳（`list`/`help` 与子项路由），以及带 P1-P9 lint 与 `.dsh/state.json` 条目的纯校验 `project_overview` 子项 | `ctx.dafeiyu` 贡献；`ctx.refresh` 注册 |
 | [`refresh-core`](refresh-core/README.zh.md) | FWK refresh 与 memory refresh_global 共享的中立 refresh 协议内核：候选、证据校验、不可变归档与审计 | 普通库 |
 | [`home-backup`](home-backup/README.zh.md) | 把 sessions、storages 与 profile 配置定时快照到 `$DSH_HOME` 之外，并保留有限份数 | 宿主定时器；不注册 `ctx` 键 |
 | [`home-backup-bundle`](home-backup-bundle/README.zh.md) | FWK home backup 自研内置插件 bundle：组合 `home-backup` 并依赖 FWK core | `dsh.bundle.patch` 行 |

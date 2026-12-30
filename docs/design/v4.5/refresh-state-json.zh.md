@@ -2,7 +2,7 @@
 
 [English](refresh-state-json.md) | 中文
 
-状态：FWK 状态文件的设计草案；待评审；未实施｜2026-12-31 按用户澄清修正｜来源：用户要求按子命令把 `sha256` 校验值保存到单独的 `state.json`，取代 `.dsh/fwk-state.json` 中整个 `.dsh` 的单一 ID；设计记录位置与 JSON 结构、按子命令的条目、读取、比较与更新时机、外部修改检测，以及未变化不写盘。用户进一步澄清，`refresh project_overview` 是纯校验且绝不写入文档，因此只校验的子命令仅在校验通过且覆盖内容与记录摘要不同时更新自己的条目。本文就状态文件取代[以工具为中心的 FWK 重设计](fwk-tool-first.zh.md) 中的统一状态 ID 一节。它不改变任何代码、配置、包 README 或工作区数据。
+状态：第一片已在 `packages/uitstalie/refresh` 实现（project_overview 的 `.dsh/state.json` 读取、校验、比较与更新）；待评审｜2026-12-31 按用户澄清修正；第一片于 2026-12-31 实现｜来源：用户要求按子命令把 `sha256` 校验值保存到单独的 `state.json`，取代 `.dsh/fwk-state.json` 中整个 `.dsh` 的单一 ID；设计记录位置与 JSON 结构、按子命令的条目、读取、比较与更新时机、外部修改检测，以及未变化不写盘。用户进一步澄清，`refresh project_overview` 是纯校验且绝不写入文档，因此只校验的子命令仅在校验通过且覆盖内容与记录摘要不同时更新自己的条目。本文就状态文件取代[以工具为中心的 FWK 重设计](fwk-tool-first.zh.md) 中的统一状态 ID 一节。第一片已在 `packages/uitstalie/refresh` 实现 project_overview 校验条目的读写；不存在文档写入路径。
 
 ## 范围
 

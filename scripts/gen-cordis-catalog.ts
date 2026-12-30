@@ -164,6 +164,7 @@ export const SERVICE_PAGE: Record<string, string> = {
   skills: 'skills.md',
   upstreamSkills: 'skills.md',
   agentContextSources: 'branch-capabilities.md',
+  refresh: 'branch-capabilities.md',
   agentInstructionsApi: 'branch-capabilities.md',
   dafeiyu: 'branch-capabilities.md',
   dshStore: 'branch-capabilities.md',
@@ -1490,6 +1491,7 @@ export const TYPE_LINK_EXEMPTIONS: Readonly<Record<string, string>> = {
   // Branch-owned capability types: their package READMEs own the contracts, and
   // docs/subsystems/branch-capabilities.md links each package there.
   AgentContextSource: 'always-on context source registration is owned by packages/uitstalie/agent-instructions-plus/README.md',
+  RefreshItemRegistration: 'refresh item registration is owned by packages/uitstalie/refresh/README.md',
   ContributionProvider: 'contribution provider declaration is owned by packages/uitstalie/dafeiyu/README.md',
   ContributionStatus: 'contribution status snapshot is owned by packages/uitstalie/dafeiyu/README.md',
   CatalogOrigin: 'catalog origin union is owned by packages/uitstalie/models-dev/README.md',

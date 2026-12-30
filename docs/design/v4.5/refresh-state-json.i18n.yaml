@@ -3,8 +3,8 @@
 # After editing either side, bring the other along and re-record with:
 #   pnpm run verify-translation-pairing --write docs/design/v4.5/refresh-state-json.md
 /refresh-state-json:
-  en: c790a9d398c1e8b7
-  zh: 9d32cd5c8c8b97d6
+  en: 8a5955c42eea649d
+  zh: 7b905033484d2035
 /refresh-state-json/scope:
   en: e740bfdb509e1d0b
   zh: f0f36dffaa567b57

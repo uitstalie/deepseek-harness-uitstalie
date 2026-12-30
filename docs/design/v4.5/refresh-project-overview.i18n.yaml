@@ -3,8 +3,8 @@
 # After editing either side, bring the other along and re-record with:
 #   pnpm run verify-translation-pairing --write docs/design/v4.5/refresh-project-overview.md
 /refresh-project-overview-subcommand:
-  en: 1499b93c0cd8ca13
-  zh: edffeb2215f635c5
+  en: 362eff1c0f7bacad
+  zh: 7fea0452b28103e5
 /refresh-project-overview-subcommand/scope:
   en: f25c8978e75b23b4
   zh: 246def735a54948e

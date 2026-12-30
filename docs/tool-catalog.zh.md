@@ -62,7 +62,7 @@
 | `@deepseek-ai/dsh-token-calculator` | `count_tokens` | `ctx.tools`, `ctx.dafeiyu` | `tool/call`, `tool/result` | `count_tokens`: read | `count_tokens`: read | 计数完全离线且无副作用：tokenizer 资源随包分发，不写任何内容。`/tokens` 命令是注册在同一插件行上的人用界面。 |
 | `@deepseek-ai/dsh-doctor` | `doctor` | `ctx.tools`, `ctx.dafeiyu` | `tool/call`, `tool/result` | `doctor`: read | `doctor`: read | 只读诊断：报告自研 bundle 与通用贡献健康、依赖阻止和陈旧旧配置，不写配置、不修复任何内容、不重建贡献。 |
 | `@deepseek-ai/dsh-memory` | `memory_forget`, `memory_search`, `memory_write`, `refresh_global` | `ctx.tools`, `ctx.dafeiyu`, `ctx.dshStore` | `tool/call`, ``$DSH_HOME/memory/GLOBAL.md``, `tool/result` | `memory_forget`: exempt<br>`memory_search`: read<br>`memory_write`: exempt<br>`refresh_global`: exempt | `memory_forget`: exempt<br>`memory_search`: read<br>`memory_write`: exempt<br>`refresh_global`: exempt | 四个仅作用于全局的 memory 工具：写入、搜索、遗忘与 refresh_global。memory 插件行启用期间，组织者把它们接到 root agent 上；存储位于 `$DSH_HOME/memory/GLOBAL.md`，与调用者所在工作区无关；refresh_global 共用中立 refresh 内核，先以原因 refresh 归档并校验，再条件移除活动条目。 |
-| `@deepseek-ai/dsh-refresh` | `refresh` | `ctx.tools`, `ctx.dafeiyu` | `archive `.dsh/refresh/archive/<runId>/<candidateId>/``, `audit `.dsh/refresh/audit/<runId>/``, `rules/skills/terms active retirement`, `tool/call`, `tool/result` | `refresh`: exempt | - | FWK 工作区刷新：一个 agent 工具，动作 scan\|propose\|apply，管理当前工作区的规则、技能与术语。从不接受原始路径、通配、跨工作区目标、全局记忆目标或归档/审计目标；证据来自通过 sessionQuery 读取的宿主会话事件，退场先归档校验再条件删除。 |
+| `@deepseek-ai/dsh-refresh` | `refresh` | `ctx.tools`, `ctx.dafeiyu`, `ctx.fs` | ``.dsh/state.json` project_overview entry`, `tool/call`, `tool/result` | `refresh`: exempt | - | FWK refresh：一个 agent 工具，作为提供 list（子维护项、总数、所有者、说明）、help（子项参数与说明）与子项路由的总命令外壳。内置 project_overview 子项用 P1-P9 机械格式 lint 校验 AGENTS.md 与 .dsh/workspace/index.md，绝不生成或修改文档，并只在校验通过且覆盖范围变化时更新自己的 .dsh/state.json 条目。 |
 | `@deepseek-ai/dsh-models-dev` | `models_route` | `ctx.tools`、`ctx.modelsDev`、保存时的 `ctx.settings` 与 `ctx.credentials` | `tool/call`、保存时的 `llm-pi-ai` 设置命名空间、保存时新建的一次性凭据引用、`tool/result` | `models_route`: exempt | `models_route`: exempt | `models_route` 工具暴露宿主路由服务：列出目录提供商/模型、获取宿主拥有的默认草稿、只读校验/预览草稿批次，或以条件 settings/凭据写入与回滚保存新路由及缺失的一次性凭据。它从不通过工具参数接收一次性 apiKey，也从不返回凭据值。 |
 | `@deepseek-ai/dsh-tool-writing-lint` | `writing_lint` | `ctx.tools` | `tool/call`, `tool/result` | `writing_lint`: read | `writing_lint`: read | - |
 | `@deepseek-ai/dsh-agent-loop` | `intent_check`, `intent_heuristic` | `ctx.tools`, `ctx.systemPrompt`, `a calling Agent session for intent_check without text` | `tool/call`, ``$DSH_HOME/data/agent-loop/intent-heuristics.json``, `tool/result` | `intent_check`: read<br>`intent_heuristic`: exempt | `intent_check`: read<br>`intent_heuristic`: exempt | preset 挂载的 `@deepseek-ai/dsh-agent-loop/intent-contract` 行注册只读分类器、用户级启发式存储编辑器以及静态 `harness:intent-contract` 提示段；挂载该行的 preset 必须让两个工具都在自己的工具面中可见。 |
@@ -5403,92 +5403,34 @@ Source: [`packages/uitstalie/memory/src/tools.ts`](../packages/uitstalie/memory/
 
 ### `refresh`
 
-通过退场过时的受管条目维护调用者当前工作区使用的知识。动作：`scan` 只读列出活动规则、技能与术语，带稳定引用、版本、内容摘要、生效时间、概要与各领域可用性；`propose` 校验退场一个已扫描目标的宿主会话事件证据，返回不透明一次性候选 id 与精确预览；`apply` 在归档原文、写入不可变审计后条件退场选中候选 id，并逐项报告 retired/stale/failed/not_attempted。从不接受原始路径、通配、`..` 或另一个工作区，从不编辑或改写文本，从不以全局记忆或归档/审计为目标，也绝不只凭工具观测或模型判断退场规则、技能、约定或偏好。`doctor` 仍是独立只读诊断。
+用 `refresh` 校验本工作区的 FWK 文档与规则。调用 `refresh` 的 `list` 查看工作区的子维护项、总数、所有者与说明；用 `refresh` 的 `help` 查看子项的参数与说明。用常规文件工具写工作区文档，再调用拥有它的子项按该所有者的规范校验：有效文档通过，不符合规范的内容返回违反的规范与修正指导且不写任何文档。`project_overview` 只校验 `AGENTS.md` 与 `.dsh/workspace/index.md`，绝不生成或修改文档。不要把详细规则抄进 `AGENTS.md` 或索引。
 
 ```json
 {
   "type": "object",
   "properties": {
-    "action": {
+    "list": {
+      "type": "boolean",
+      "description": "Return the workspace's sub-maintenance items, total count, owners, and descriptions."
+    },
+    "help": {
+      "type": "boolean",
+      "description": "Return the selected item's parameters and description; requires item."
+    },
+    "item": {
       "type": "string",
-      "description": "`scan` lists managed active entries read-only, `propose` previews one retirement candidate, `apply` executes selected candidate ids.",
-      "enum": [
-        "scan",
-        "propose",
-        "apply"
-      ]
+      "description": "Registered sub-maintenance item name to call, or to describe with help."
     },
-    "target": {
-      "type": "string",
-      "description": "`propose`: stable target reference returned by scan (never a raw path or wildcard)."
-    },
-    "reason": {
-      "type": "string",
-      "description": "`propose`: short agent judgment explaining why the target is obsolete (labelled agent judgment)."
-    },
-    "category": {
-      "type": "string",
-      "description": "`propose`: declared category of the target knowledge.",
-      "enum": [
-        "fact",
-        "convention",
-        "preference"
-      ]
-    },
-    "evidence": {
-      "type": "array",
-      "description": "`propose`: host session events supporting retirement (sessionId, seq, exact excerpt; optional claimed time/role/sourceKind).",
-      "items": {
-        "type": "object",
-        "additionalProperties": false,
-        "properties": {
-          "sessionId": {
-            "type": "string"
-          },
-          "seq": {
-            "type": "integer"
-          },
-          "excerpt": {
-            "type": "string"
-          },
-          "time": {
-            "type": "string"
-          },
-          "role": {
-            "type": "string"
-          },
-          "sourceKind": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "sessionId",
-          "seq",
-          "excerpt"
-        ]
-      }
-    },
-    "newKnowledge": {
-      "type": "string",
-      "description": "`propose`: optional stable reference to newer current knowledge."
-    },
-    "candidateIds": {
-      "type": "array",
-      "description": "`apply`: selected candidate ids from this same user, session, and workspace; each id works once.",
-      "items": {
-        "type": "string"
-      }
+    "params": {
+      "description": "Item-defined parameters passed unchanged to the selected item; the item validates its own parameters."
     }
-  },
-  "required": [
-    "action"
-  ]
+  }
 }
 ```
 
 Source: [`packages/uitstalie/refresh/src/index.ts`](../packages/uitstalie/refresh/src/index.ts)
 
-FWK 工作区刷新：一个 agent 工具，动作 scan|propose|apply，管理当前工作区的规则、技能与术语。从不接受原始路径、通配、跨工作区目标、全局记忆目标或归档/审计目标；证据来自通过 sessionQuery 读取的宿主会话事件，退场先归档校验再条件删除。
+FWK refresh：一个 agent 工具，作为提供 list（子维护项、总数、所有者、说明）、help（子项参数与说明）与子项路由的总命令外壳。内置 project_overview 子项用 P1-P9 机械格式 lint 校验 AGENTS.md 与 .dsh/workspace/index.md，绝不生成或修改文档，并只在校验通过且覆盖范围变化时更新自己的 .dsh/state.json 条目。
 
 <a id="deepseek-aidsh-models-dev"></a>
 

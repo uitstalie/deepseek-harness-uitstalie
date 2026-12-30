@@ -4645,23 +4645,6 @@ export interface Config {
 ```
 <!-- END GENERATED config-catalog:@deepseek-ai/dsh-read-aloud -->
 
-<!-- BEGIN GENERATED config-catalog:@deepseek-ai/dsh-refresh -->
-<a id="deepseek-aidsh-refresh"></a>
-
-## `@deepseek-ai/dsh-refresh`
-
-- `inject`: `dafeiyu` · `tools`
-- `source`: [`packages/uitstalie/refresh/src/index.ts`](../packages/uitstalie/refresh/src/index.ts)
-
-```ts config-catalog
-/** Refresh plugin configuration. */
-export interface Config {
-  /** Lifetime of an in-memory candidate in milliseconds; default ten minutes. */
-  candidateTtlMs?: number
-}
-```
-<!-- END GENERATED config-catalog:@deepseek-ai/dsh-refresh -->
-
 <!-- BEGIN GENERATED config-catalog:@deepseek-ai/dsh-remote-config -->
 <a id="deepseek-aidsh-remote-config"></a>
 
@@ -7591,6 +7574,7 @@ export type CompletionNoticeMode = 'off' | 'task-bound'
 | `@deepseek-ai/dsh-message-quotes` | — | [`packages/session/message-quotes/src/index.ts`](../packages/session/message-quotes/src/index.ts) |
 | `@deepseek-ai/dsh-plugin-recommendations` | `pluginManager` · `profileContext` · `agents` · `skills` · `actionCards` | [`packages/extensions/plugin-recommendations/src/index.ts`](../packages/extensions/plugin-recommendations/src/index.ts) |
 | `@deepseek-ai/dsh-progress-updates` | `systemPrompt` | [`packages/context/progress-updates/src/index.ts`](../packages/context/progress-updates/src/index.ts) |
+| `@deepseek-ai/dsh-refresh` | `dafeiyu` · `tools` | [`packages/uitstalie/refresh/src/index.ts`](../packages/uitstalie/refresh/src/index.ts) |
 | `@deepseek-ai/dsh-sandbox-policy-git` | `fs` · `sandboxPolicy` · `workingDirectory` | [`packages/experimental/sandbox-policy-git/src/index.ts`](../packages/experimental/sandbox-policy-git/src/index.ts) |
 | `@deepseek-ai/dsh-sandbox-ssh` | `ssh` | [`packages/ssh/sandbox-ssh/src/index.ts`](../packages/ssh/sandbox-ssh/src/index.ts) |
 | `@deepseek-ai/dsh-session-checkpoint-policy` | `llm` · `sessionPersistence` · `sessions` · `tools` | [`packages/session/session-checkpoint-policy/src/index.ts`](../packages/session/session-checkpoint-policy/src/index.ts) |

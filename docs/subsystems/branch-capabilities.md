@@ -577,6 +577,23 @@ async install(proposalId: string, actor?: { readonly sessionId?: string }): Prom
 
 Source: [`packages/uitstalie/persona-card/src/admin.ts`](../../packages/uitstalie/persona-card/src/admin.ts)
 
+<a id="ctxrefresh--refreshservice"></a>
+
+### `ctx.refresh` — `RefreshService`
+
+Registration surface provided as `ctx.refresh`.
+
+```ts cordis-catalog
+/**
+ * Register one sub-maintenance item while the owner is mounted.
+ * @param item - item definition, parameters, writing rules, and operation.
+ * @returns disposer that removes the registration.
+ */
+register(item: RefreshItemRegistration): () => void
+```
+
+Source: [`packages/uitstalie/refresh/src/types.ts`](../../packages/uitstalie/refresh/src/types.ts)
+
 <a id="ctxsystemenvironment--systemenvironment"></a>
 
 ### `ctx.systemEnvironment` — `SystemEnvironment`
