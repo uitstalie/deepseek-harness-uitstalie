@@ -33,7 +33,7 @@ fork 保留包含截点的 `atSeq` 请求字段，并默认选择已完成轮次
 
 控制器通过可选服务方法 `agentPresets.presetForSession(session)` 读取 Session 已记录的预设。null 结果表示未记录预设；服务缺席表示控制器无法获知预设身份。未指明 preset 的新建 Session 在目录属于 super 工作区时运行 `commander`，否则运行配置的默认 preset；已开始轮次的 Session 保持记录的 preset，不能原地切换，因此改用 `commander` 需要新建 Session。
 
-历史页与 follow opening 快照为每个持久 Session 事件携带一条 `{ type: 'event', event: SessionWireEvent }` record。随产品提供的 Web Client 被动跟随冷 Session：打开历史视图不恢复 Agent，首次需要 live 操作的 prompt 或其他操作才解析 Agent。follow 流在流生命周期内持有自己的 observation 租约，因此已打开的历史在分页时复用已缓存的准备，并在流关闭时释放。普通冷 Session 首屏从至少最近五个完整轮次的有界尾部读取，不解码更早历史，也不折叠全量投影；这些投影带有待更新标记，并在用户明确加载历史后刷新；尾部已覆盖完整日志时使用精确完整开场。Client 把每条已接受 record 保留为一个持久 `SessionEventLikeEntry`；Assistant token 边界保留在 `assistant/message` 或 `assistant/attempt` 的紧凑流内。工具参数、结果内容、失败信息和 `tool/result.data.meta` 原样通过；控制器不解析工具定义、不运行展示转换器，也不附加 UI 数据。
+历史页与 follow opening 快照为每个持久 Session 事件携带一条 `{ type: 'event', event: SessionWireEvent }` record。随产品提供的 Web Client 被动跟随冷 Session：打开历史视图不恢复 Agent，首次需要 live 操作的 prompt 或其他操作才解析 Agent。follow 流在流生命周期内持有自己的 observation 租约，因此已打开的历史在分页时复用已缓存的准备，并在流关闭时释放。普通冷 Session 首屏从至少最近五个完整轮次的有界尾部读取，不解码更早历史，也不折叠全量投影；尾部页遵守 `maxMessages` 与 `turnWindow`，当分页截断或仍有更早存储历史时报告 `hasMore`，seeded header 使用经过校验的完整读取回退。这些投影带有待更新标记，并在用户明确加载历史或出现运行边沿后刷新；尾部已覆盖完整日志时使用精确完整开场。Client 把每条已接受 record 保留为一个持久 `SessionEventLikeEntry`；Assistant token 边界保留在 `assistant/message` 或 `assistant/attempt` 的紧凑流内。工具参数、结果内容、失败信息和 `tool/result.data.meta` 原样通过；控制器不解析工具定义、不运行展示转换器，也不附加 UI 数据。
 
 Client journal 在发布 follow 快照、live entry 或历史页之前验证当前 Session 事件 envelope。它复用浏览器安全的 Session validator，检查必需的 surface marker、精确的 replacement endpoint、更早且唯一的 source seq、内嵌 Assistant 提供方元数据、request header 可选字段的省略规则以及工具错误一致性。无效 record 直接失败，不删除字段或归一化；范围成员与来源存在性仍由 Host 的持久日志检查。
 
@@ -57,7 +57,7 @@ Client 列表刷新保留未变化的行对象，并在顺序和值均相同时�
 
 后台 job 的名册行与观测流属于 [`dsh-api-job-controller`](../job-controller/README.zh.md)；控制流只承载投影。
 
-投影读取独立于其值保留加载与失败状态。冷尾部开场会报告 `projectionsPending`，直到用户明确加载历史后刷新精确基线；延后的投影值不会被当作最终结果。重连会取消上一连接的读取，并重新加载已请求的投影；实时成员更新通过 control stream 到达。父 Agent 可用性来自 Host 摘要，在收到对应摘要或成功的列表 baseline 前保持未知。地址查找直接解析投影中的子项，不会选择它们或创建 scope。
+投影读取独立于其值保留加载与失败状态。冷尾部开场会报告 `projectionsPending`，直到用户明确加载历史、出现运行边沿或显式调用 `retryProjectionRefresh()` 后刷新精确基线；延后的投影值不会被当作最终结果。每次延后刷新都绑定当前打开窗口的代数，响应必须是 sequenced 且 `asOfSeq` 覆盖已加载游标，才会写入值并清除待更新标记；失败、`null`、非 sequenced 或更旧的响应会保持 pending，并把 `projectionRefreshStatus` 设为 `error`、写入 `projectionRefreshError`。在飞刷新会去重，因此列表重复上报运行状态不会重启它。重连、窗口替换、断开或移除会取消在飞刷新，迟到响应不能清除更新的窗口。被动的待更新状态表示摘要仅覆盖已加载历史，属于正常状态。重连会取消上一连接的读取，并重新加载已请求的投影；实时成员更新通过 control stream 到达。父 Agent 可用性来自 Host 摘要，在收到对应摘要或成功的列表 baseline 前保持未知。地址查找直接解析投影中的子项，不会选择它们或创建 scope。
 
 已受理的提示词与已观察到的运行，会使客户端展示转换跨列表刷新、重连及 Session 对象替换保留。Manager 按 Session id 保留这些观察；它们不证明持久历史已经产生。草稿、投影存储和侧边栏展示规则保留原有行为。
 

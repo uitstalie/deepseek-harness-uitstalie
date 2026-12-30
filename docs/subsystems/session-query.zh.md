@@ -400,8 +400,9 @@ getListMetadata(session: Session): SessionListMetadata
 observeSession( sessionId: SessionId, options: SessionObservationOptions = {}, ): Promise<SessionObservation>
 
 /**
- * Read a bounded cold tail without preparing a complete observation, computing
- * projections, or scanning older history.
+ * Read a bounded tail live-preferred without preparing a complete cold observation,
+ * computing projections, or scanning older history. An attached Session returns its
+ * current live tail; an unattached Session reads the persistence tail.
  * @param sessionId - logical Session identity.
  * @param options - cancellation and the turns/messages the tail must cover.
  * @returns the validated tail cut with interrupted-turn closers.

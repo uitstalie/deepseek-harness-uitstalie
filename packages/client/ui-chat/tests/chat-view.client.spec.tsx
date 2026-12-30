@@ -459,6 +459,7 @@ function makeHarness(
     session.set({ loadingOlder: false, historyLoadStatus: 'pendingConsumption' })
   }
   const loadThrough = vi.fn<(seq: number) => Promise<void>>().mockResolvedValue(undefined)
+  const retryProjectionRefresh = vi.fn()
   // Mutable outline holder: tests swap the value and drive a re-render via set().
   let outlineValue: unknown
   const openView = vi.fn<(view: string, focus: ConversationFocus) => void>()
@@ -608,6 +609,7 @@ function makeHarness(
     loadOlder,
     consumeOlder,
     loadThrough,
+    retryProjectionRefresh,
     loadImage: vi.fn(() => Promise.reject(new Error('not used'))),
     chatScroll,
     forkAt,
@@ -636,7 +638,7 @@ function makeHarness(
   return {
     set, setSession: session.set, setChat: chatSource.set, ChatView, props,
     setConnection: (state: ConnectionState) => { connection.set(state) },
-    openFile, openUserFile, loadOlder, consumeOlder, prepareOlder, loadThrough, openView,
+    openFile, openUserFile, loadOlder, consumeOlder, prepareOlder, loadThrough, retryProjectionRefresh, openView,
     setOutline: (value: unknown) => { outlineValue = value },
     chatScroll, forkAt, openCompaction, toolOwners, fenceCalls, asideRenders, userActionOwners,
     setCompactionPreview: (available: boolean) => { compactionPreview.set(available) },
@@ -901,6 +903,20 @@ describe('Chat node rendering', () => {
 })
 
 describe('ChatView', () => {
+  it('shows deferred projection status, reports refresh failure, and retries on click', () => {
+    const h = makeHarness({ chat: chatSnapshotFixture({ nodes: [user(1, 'hello')] }) }, {
+      projectionsPending: true, projectionRefreshStatus: 'idle', projectionRefreshError: null,
+    })
+    const view = render(<h.ChatView {...h.props} />)
+    expect(view.getByRole('status').textContent).toContain('会话摘要与统计仅基于已加载的历史。')
+    act(() => { h.setSession({ projectionRefreshStatus: 'loading' }) })
+    expect(view.getByRole('status').textContent).toContain('正在更新会话摘要与统计…')
+    act(() => { h.setSession({ projectionRefreshStatus: 'error', projectionRefreshError: 'failed' }) })
+    expect(view.getByRole('status').textContent).toContain('无法更新会话摘要与统计。')
+    fireEvent.click(view.getByRole('button', { name: '重试' }))
+    expect(h.retryProjectionRefresh).toHaveBeenCalledOnce()
+  })
+
   it('renders the aside once in a layer at the top of the Chat frame, which observes no sizes', () => {
     const observed: Element[] = []
     vi.stubGlobal('ResizeObserver', class {

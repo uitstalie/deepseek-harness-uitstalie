@@ -4,7 +4,7 @@ import type { Context } from '@deepseek-ai/cordis'
 import { remoteErrorOf } from '@deepseek-ai/dsh-typert-protocol'
 import type { SessionObservation } from '@deepseek-ai/dsh-session-query'
 import type { HistoryController } from '../history/controller.ts'
-import { addressId, pageRecords, rejectNotFound, validateAddress } from '../history.ts'
+import { addressId, pageRecords, paginate, rejectNotFound, validateAddress } from '../history.ts'
 import { EventListener, ListenerBuffer } from '../history/listener.ts'
 import { history, projections, resolveHistoryRequest, validateObservationAddress } from '../history/controller.ts'
 import type { SessionFollowFrame, SessionFollowRequest } from '../types.ts'
@@ -54,15 +54,17 @@ export class WebController {
       }) : undefined
       let opening: Extract<SessionFollowFrame, { type: 'snapshot' }>
       if (tail !== undefined && tail.hasMore) {
+        if (tail.header.cwd === undefined) rejectNotFound(request.address)
         validateAddress(request.address, tail.header, tail.inheritedEventCount, undefined)
+        const page = paginate(tail.events, undefined, spec.maxMessages, tail.cursor, spec.turnWindow)
         opening = {
           type: 'snapshot',
           header: { ...tail.header },
           projections: { asOfSeq: tail.cursor, values: {} },
           projectionsPending: true,
           cursor: tail.cursor,
-          records: pageRecords(tail.events),
-          hasMore: tail.hasMore,
+          records: pageRecords(page.events),
+          hasMore: page.hasMore || tail.hasMore,
         }
       } else {
         observation = await this.historyController.usingObservation({ sessionId, projection: true }, signal)

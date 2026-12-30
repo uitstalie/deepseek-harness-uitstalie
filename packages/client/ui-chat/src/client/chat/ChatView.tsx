@@ -52,7 +52,7 @@ function lastInputTurnOf(order: readonly string[], nodes: ChatSnapshot['nodes'])
 export function ChatView({
   useSession, useChat, useConversation, renderSlot,
   sessionId, openFile, openExternalLink, resolveFilePath, useContextMenu,
-  loadOlder, consumeOlder, loadThrough, loadImage, inspectCall, inspectRequest, chatScroll, forkAt,
+  loadOlder, consumeOlder, loadThrough, retryProjectionRefresh, loadImage, inspectCall, inspectRequest, chatScroll, forkAt,
   usePresentation, useProjection, useInteractionIds, dispatchInteraction, t, fileDrag,
 }: ChatViewSlotProps) {
   const { getTriggerProps } = useContextMenu()
@@ -133,6 +133,7 @@ export function ChatView({
   const openState = useSession(s => s.openState)
   const openError = useSession(s => s.openError)
   const projectionsPending = useSession(s => s.projectionsPending)
+  const projectionRefreshStatus = useSession(s => s.projectionRefreshStatus ?? 'idle')
   const loadingOlder = useSession(s => s.loadingOlder)
   const historyLoadStatus = useSession(s => s.historyLoadStatus)
   const historyWasPartial = useSession(s => s.historyWasPartial)
@@ -223,7 +224,18 @@ export function ChatView({
       <ChatAside renderSlot={renderSlot} />
       <div className={css.root} data-chat-following-tail={scroll.followingTail ? '' : undefined}>
         {projectionsPending && (
-          <div className={css.pending} role="status">{t('chat.projectionsPending')}</div>
+          <div className={css.pending} role="status">
+            {projectionRefreshStatus === 'error' ? (
+              <>
+                <span>{t('chat.projectionsRefreshFailed')}</span>
+                <button type="button" className={css.pendingRetry} onClick={retryProjectionRefresh}>
+                  {t('chat.retryProjections')}
+                </button>
+              </>
+            ) : (
+              <span>{t(projectionRefreshStatus === 'loading' ? 'chat.projectionsRefreshing' : 'chat.projectionsPending')}</span>
+            )}
+          </div>
         )}
         <div ref={listRef} className={css.scroll} tabIndex={-1}>
           <div ref={scroll.columnRef} className={css.column} data-chat-flow=""

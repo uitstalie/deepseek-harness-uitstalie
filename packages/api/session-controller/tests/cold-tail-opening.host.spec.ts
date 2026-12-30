@@ -5,7 +5,7 @@ import { describe, expect, it, onTestFinished, vi } from 'vitest'
 import { Context } from '@deepseek-ai/cordis'
 import { brandString } from '@deepseek-ai/dsh-brand'
 import { createMessage, createUserMessage } from '@deepseek-ai/dsh-llm'
-import { buildSessionHeader, type SessionEvent, type SessionId } from '@deepseek-ai/dsh-session'
+import { buildForkSeed, buildSessionHeader, SessionLogOffset, type SessionEvent, type SessionId } from '@deepseek-ai/dsh-session'
 import { createDetachedSession } from '@deepseek-ai/dsh-agent-loop-testkit'
 import SessionStore from '@deepseek-ai/dsh-session-store'
 import { HistoryController } from '../src/history/controller.ts'
@@ -15,7 +15,7 @@ import {
   attachStoredSession, installSessionReadTestServices, mountTestPersistence, storeSession,
 } from './test-remote.ts'
 
-function turnLog(turns: number): SessionEvent[] {
+function turnLog(turns: number, stepsPerTurn = 10): SessionEvent[] {
   const session = createDetachedSession(brandString<SessionId>('cold-tail-fixture'))
   for (let turn = 1; turn <= turns; turn += 1) {
     session.append('turn/start', { turn })
@@ -23,7 +23,7 @@ function turnLog(turns: number): SessionEvent[] {
       content: [{ type: 'text', text: `prompt ${String(turn)}` }],
       source: { kind: 'user' },
     }), { surfaceOp: 'append' })
-    for (let step = 1; step <= 10; step += 1) {
+    for (let step = 1; step <= stepsPerTurn; step += 1) {
       session.append('step/start', { turn, step })
       session.append('assistant/message', {
         stream: [], turn, step,
@@ -40,19 +40,43 @@ function turnLog(turns: number): SessionEvent[] {
   return [...session.snapshotEvents()]
 }
 
-async function fixture(turns = 7) {
+async function fixture(turns = 7, options: {
+  compression?: 'zstd' | 'none'
+  stepsPerTurn?: number
+  seeded?: 'fork' | 'side' | 'rewind'
+} = {}) {
   const ctx = new Context()
   onTestFinished(async () => { await ctx.fiber.dispose() })
-  await mountTestPersistence(ctx)
+  await mountTestPersistence(ctx, options.compression ?? 'none')
   await ctx.use(SessionStore)
   await installSessionReadTestServices(ctx)
   const id = brandString<SessionId>('cold-tail-target')
-  const events = turnLog(turns)
-  await storeSession(ctx, buildSessionHeader(id, { cwd: '/workspace' }), events)
+  if (options.seeded === undefined) {
+    const events = turnLog(turns, options.stepsPerTurn)
+    await storeSession(ctx, buildSessionHeader(id, { cwd: '/workspace' }), events)
+    const history = new HistoryController(ctx)
+    const promote = vi.fn()
+    const web = new WebController(ctx, history, promote)
+    return { ctx, id, events, history, web, promote, inheritedEventCount: SessionLogOffset(0) }
+  }
+  const source = turnLog(turns, options.stepsPerTurn)
+  const last = source.at(-1)
+  if (last === undefined) throw new Error('seeded source log has no events')
+  const boundary = last.seq
+  const events = buildForkSeed(source, boundary)
+  const inheritedEventCount = SessionLogOffset(boundary + 1)
+  const header = buildSessionHeader(id, {
+    cwd: '/workspace', isSeeded: true,
+    ...(options.seeded === 'fork' ? {} : { origin: options.seeded }),
+  })
+  const handle = await ctx.sessionPersistence.create(header, { inheritedEventCount })
+  await handle.append(events)
+  await handle.flush()
+  await handle.close()
   const history = new HistoryController(ctx)
   const promote = vi.fn()
   const web = new WebController(ctx, history, promote)
-  return { ctx, id, events, history, web, promote }
+  return { ctx, id, events, history, web, promote, inheritedEventCount }
 }
 
 describe('cold first-history opening', () => {
@@ -151,5 +175,75 @@ describe('cold first-history opening', () => {
     onTestFinished(() => { abort.abort() })
     const iterator = f.web.follow({ address: { kind: 'session', sessionId: f.id } }, abort.signal)[Symbol.asyncIterator]()
     await expect(iterator.next()).rejects.toBeDefined()
+  })
+
+  it.each([
+    ['zstd', 'fork'], ['none', 'fork'],
+    ['zstd', 'side'], ['none', 'side'],
+    ['zstd', 'rewind'], ['none', 'rewind'],
+  ] as const)('opens a %s seeded %s Session through the cold tail route', async (compression, seeded) => {
+    const f = await fixture(7, { compression, seeded })
+    const abort = new AbortController()
+    onTestFinished(() => { abort.abort() })
+    const iterator = f.web.follow({
+      address: { kind: 'session', sessionId: f.id },
+      maxMessages: 500,
+      turnWindow: { minMessages: 50, minTurns: 5 },
+    }, abort.signal)[Symbol.asyncIterator]()
+    const first = await iterator.next()
+    expect(first.done).toBe(false)
+    const frame = first.value as Extract<SessionFollowFrame, { type: 'snapshot' }>
+    expect(frame.header.isSeeded).toBe(true)
+    expect(frame.header.origin).toBe(seeded === 'fork' ? undefined : seeded)
+    expect(frame.projectionsPending).toBe(true)
+    expect(frame.hasMore).toBe(true)
+    expect(frame.cursor).toBe(f.events.at(-1)?.seq)
+    expect(frame.records.at(-1)?.event.seq).toBe(f.events.at(-1)?.seq)
+    expect(frame.records.filter(record => record.event.type === 'turn/start')).toHaveLength(5)
+    abort.abort()
+    await iterator.next()
+  })
+
+  it('applies maxMessages to the cold tail page and keeps hasMore true', async () => {
+    const f = await fixture(7)
+    const abort = new AbortController()
+    onTestFinished(() => { abort.abort() })
+    const iterator = f.web.follow({
+      address: { kind: 'session', sessionId: f.id },
+      maxMessages: 12,
+      turnWindow: { minMessages: 2, minTurns: 2 },
+    }, abort.signal)[Symbol.asyncIterator]()
+    const first = await iterator.next()
+    const frame = first.value as Extract<SessionFollowFrame, { type: 'snapshot' }>
+    const messages = frame.records.filter(record =>
+      record.event.type === 'user/message' || record.event.type === 'assistant/message')
+    expect(messages).toHaveLength(12)
+    expect(frame.hasMore).toBe(true)
+    expect(frame.cursor).toBe(f.events.at(-1)?.seq)
+    expect(frame.records[0]?.event.seq).toBeGreaterThan(0)
+    expect(frame.records.at(-1)?.event.seq).toBe(f.events.at(-1)?.seq)
+    abort.abort()
+    await iterator.next()
+  })
+
+  it('caps one long turn at maxMessages while retaining the tail hasMore bit', async () => {
+    const f = await fixture(7, { stepsPerTurn: 25 })
+    const abort = new AbortController()
+    onTestFinished(() => { abort.abort() })
+    const iterator = f.web.follow({
+      address: { kind: 'session', sessionId: f.id },
+      maxMessages: 8,
+      turnWindow: { minMessages: 8, minTurns: 5 },
+    }, abort.signal)[Symbol.asyncIterator]()
+    const first = await iterator.next()
+    const frame = first.value as Extract<SessionFollowFrame, { type: 'snapshot' }>
+    const messages = frame.records.filter(record =>
+      record.event.type === 'user/message' || record.event.type === 'assistant/message')
+    expect(messages).toHaveLength(8)
+    expect(frame.records.filter(record => record.event.type === 'turn/start')).toHaveLength(0)
+    expect(frame.hasMore).toBe(true)
+    expect(frame.cursor).toBe(f.events.at(-1)?.seq)
+    abort.abort()
+    await iterator.next()
   })
 })

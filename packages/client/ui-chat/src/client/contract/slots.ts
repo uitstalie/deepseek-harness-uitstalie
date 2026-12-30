@@ -361,6 +361,8 @@ export interface ChatViewInjected {
   consumeOlder: () => boolean
   /** Jump loader: page history back through seq; resolves when the window covers it. */
   loadThrough: (seq: SessionSeq) => Promise<void>
+  /** Explicit retry for deferred whole-log projections of the current window. */
+  retryProjectionRefresh: () => void
   loadImage: MessageImageLoader
   chatScroll: {
     save: (position: ChatScrollPosition | null) => void

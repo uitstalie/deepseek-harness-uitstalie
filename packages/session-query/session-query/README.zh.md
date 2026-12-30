@@ -122,7 +122,7 @@ kind: "package-reference"
 
 每个观察都以 `data` 暴露一个 `ReadonlySessionData`：冷数据反映观察到的日志，live 数据是 Session 的转发视图，可以越过 `cursor` 继续前进。观察的 events、cursor、revision、已存储事件计数与投影基线保持固定。任何数据都可以用 `observation.data.getState(key)` 按 key 读取其 `sessionData` 服务上登记的状态；已登记的投影通过 `sessionProjections.getProjections(observation.data, keys?)` 或登记句柄读取。
 
-冷观察从不构造 `Session`，也不追加恢复标记。`projectionMode: 'all'` 时，它通过 `sessionProjections.getProjections(data)` 同步读取所有已登记单元；读模式打开已在投影缓存持有匹配记录时从其行恢复了单元状态；投影失败会拒绝该观察。`projectionMode: 'none'` 时，观察不操作投影状态。`observeTail` 直接从持久化读取有界冷尾部并补出中断轮次闭合事件，不创建 prepared observation 缓存项，也不折叠任何投影。每份观察租约都应在读取结束后释放。
+冷观察从不构造 `Session`，也不追加恢复标记。`projectionMode: 'all'` 时，它通过 `sessionProjections.getProjections(data)` 同步读取所有已登记单元；读模式打开已在投影缓存持有匹配记录时从其行恢复了单元状态；投影失败会拒绝该观察。`projectionMode: 'none'` 时，观察不操作投影状态。`observeTail` 优先读取实时会话尾部：已接入 Session 返回当前内存日志的尾部并补出中断轮次闭合事件；未接入 Session 则直接从持久化读取并补出这些闭合事件，不创建 prepared observation 缓存项，也不折叠任何投影。每份观察租约都应在读取结束后释放。
 
 ### 读取与追踪
 

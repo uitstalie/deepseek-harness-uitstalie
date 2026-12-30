@@ -384,6 +384,15 @@ function parseHeaderRecord(record: Buffer): { readonly meta: SessionHeader; read
 }
 
 /**
+ * Validate one complete header record without requiring an event body.
+ * @param record - complete header line including its trailing newline.
+ * @returns the restored current header metadata.
+ */
+export function readStoredSessionHeader(record: Buffer): SessionHeader {
+  return parseHeaderRecord(record).meta
+}
+
+/**
  * Incrementally scan complete JSONL event records after an independently
  * supplied header record. Newline search and byte offsets stay on raw buffers;
  * only complete records are decoded to UTF-8. A fragment crossing writes is

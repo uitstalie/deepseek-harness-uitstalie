@@ -10,7 +10,7 @@ import type {
   SessionPersistenceRevision,
   SessionPersistenceSnapshot,
 } from '@deepseek-ai/dsh-session-persistence'
-import { estimateRetainedBytes } from '@deepseek-ai/dsh-session-persistence'
+import { estimateRetainedBytes, sliceSessionTail } from '@deepseek-ai/dsh-session-persistence'
 import type { ProjectionSnapshot } from '@deepseek-ai/dsh-session-projection'
 import {
   SESSION_QUERY_DEFAULT_PREPARED_SESSION_CACHE_BYTES,
@@ -74,7 +74,7 @@ export interface SessionTailOptions {
   readonly minMessages?: number
 }
 
-/** One cold tail cut with in-memory interrupted-turn closers and no projection work. */
+/** One live or cold tail cut with in-memory interrupted-turn closers and no projection work. */
 export interface SessionTailObservation {
   /** Stored Session identity metadata. */
   readonly header: SessionHeader
@@ -304,8 +304,9 @@ export class SessionObservationReader {
   }
 
   /**
-   * Read one exact tail cut from persistence without preparing or caching a complete
-   * Session observation, computing projections, or scanning older history.
+   * Read one exact tail cut from the live Session when attached, otherwise from persistence,
+   * without preparing or caching a complete cold observation, computing projections, or
+   * scanning older history.
    * @param sessionId - logical Session identity.
    * @param options - cancellation and the turns/messages the tail must cover.
    * @returns the validated tail cut with interrupted-turn closers.
@@ -313,6 +314,26 @@ export class SessionObservationReader {
   async readTail(sessionId: SessionId, options: SessionTailOptions): Promise<SessionTailObservation> {
     const { signal } = options
     throwIfObservationAborted(signal)
+    const live = this.ctx.sessions.get(sessionId)
+    if (live !== undefined) {
+      const observation = this.live(live, 'none')
+      try {
+        // oxlint-disable-next-line typescript/no-deprecated -- Existing Session history read; migration deferred.
+        const events = observation.events
+        const closers = interruptedTurnClosers(events)
+        const all = closers.length === 0 ? events : [...events, ...closers]
+        const slice = sliceSessionTail(all, options.minTurns, options.minMessages ?? 0)
+        return {
+          header: observation.header,
+          inheritedEventCount: observation.inheritedEventCount,
+          events: slice.events,
+          cursor: slice.events.at(-1)?.seq ?? -1,
+          hasMore: slice.hasMore,
+        }
+      } finally {
+        observation[Symbol.dispose]()
+      }
+    }
     const persistence = this.ctx.get('sessionPersistence')
     if (persistence === undefined) throw notFound(sessionId)
     let tail: Awaited<ReturnType<typeof persistence.readTail>>

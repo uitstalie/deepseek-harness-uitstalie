@@ -123,6 +123,10 @@ export interface SessionSnapshot {
   readonly hasMore: boolean
   /** Whole-log projections were deferred behind on-demand history and have not refreshed yet. */
   readonly projectionsPending?: boolean
+  /** Status of the explicit deferred-projection refresh for the current window. */
+  readonly projectionRefreshStatus?: 'idle' | 'loading' | 'error'
+  /** Host or window-coverage failure of the last refresh attempt; null when none. */
+  readonly projectionRefreshError?: string | null
   /** This Client Session has exposed an incomplete history window; remains true across replacements. */
   readonly historyWasPartial: boolean
   /** Whether historyLoadStatus is loading, including Turn-jump requests. */

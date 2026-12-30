@@ -45,12 +45,16 @@ import { SessionWriteLease } from './lease.ts'
 import { isDeletionResidue, JsonlSessionDeletionReservation, type JsonlDeletionOwner } from './deletion.ts'
 import { brandString } from '@deepseek-ai/dsh-brand'
 import { HarnessError } from '@deepseek-ai/dsh-llm'
+import { isSessionFormatJsonObject, SessionFormatError } from '@deepseek-ai/dsh-session-format'
+import {
+  assertV4MessageSources, assertV4RowAdmission, decodeReleasedV4EventRow, validateDeliveryAccepted,
+} from '@deepseek-ai/dsh-session-format-v3-to-v4'
 import { KNOWN_SESSION_EVENT_TYPES, SESSION_FORMAT_VERSION, SessionLogOffset } from '@deepseek-ai/dsh-session'
 import type { SessionEvent, SessionId, SessionHeader, SessionOrigin, SessionLogOffset as SessionLogOffsetType } from '@deepseek-ai/dsh-session'
 import { estimateRetainedBytes } from '@deepseek-ai/dsh-session-persistence'
 import {
   assertNoRetiredHeaderFields, encodeSegment, eventLines, generationLogFilename, generationLogPath, logPath, logSuffix,
-  parseGenerationLogFilename, projectDir, scanLog, sessionDir, SessionLogScanner, toHeaderLine,
+  parseGenerationLogFilename, projectDir, readStoredSessionHeader, scanLog, sessionDir, SessionLogScanner, toHeaderLine,
   type JsonlCompression,
 } from './format.ts'
 import {
@@ -212,14 +216,56 @@ function freezeStoredEvents(events: SessionEvent[]): FrozenStoredEvents {
   return { eventState: 'shared-frozen', events }
 }
 
-/** Parse one complete JSONL event record at the copy-to-JSON boundary. */
-function parseTailEventLine(line: string, path: string): SessionEvent {
+/**
+ * Parse and strictly validate one committed tail row through the current-format
+ * decode and admission stages, at its absolute sequence number. Relationships
+ * that require the complete earlier log are not evaluated here; each row still
+ * passes V4 row admission, the released physical envelope decoder, message source
+ * admission, and delivery ownership checks.
+ * @param line - one complete UTF-8 JSONL event row without its newline.
+ * @param meta - validated unseeded current-format header.
+ * @param path - raw artifact path for diagnostics.
+ * @param expectedSeq - the next earlier sequence number required by the scanned tail, when known.
+ * @returns the decoded and validated event.
+ */
+function parseTailEventLine(line: string, meta: SessionHeader, path: string, expectedSeq: number | undefined): SessionEvent {
+  let decoded: unknown
   try {
-    return JSON.parse(line) as SessionEvent
+    decoded = JSON.parse(line) as unknown
   } catch (error: unknown) {
     throw new Error(`corrupt session log: unparsable committed event (raw log: ${path})`, { cause: error })
   }
+  if (typeof decoded !== 'object' || decoded === null || Array.isArray(decoded)) {
+    throw new SessionFormatError('format v4 tail row must be an object')
+  }
+  const seq = (decoded as Record<string, unknown>)['seq']
+  if (typeof seq !== 'number' || !Number.isSafeInteger(seq) || seq < 0 || Object.is(seq, -0)) {
+    throw new SessionFormatError('format v4 event seq must be a non-negative safe integer')
+  }
+  if (expectedSeq !== undefined && seq !== expectedSeq) {
+    throw new SessionFormatError(`format v4 tail event has seq ${String(seq)}; expected contiguous ${String(expectedSeq)}`)
+  }
+  try {
+    assertV4RowAdmission(decoded, KNOWN_SESSION_EVENT_TYPES)
+  } catch (error: unknown) {
+    if (error instanceof SessionFormatUnsupportedMigrationError) throw new SessionFormatUnsupportedError(error.message)
+    throw error
+  }
+  const event = decodeReleasedV4EventRow(decoded, seq)
+  assertV4MessageSources(event)
+  const deliveryId = validateDeliveryAccepted(event, 4)
+  if (deliveryId !== undefined && deliveryId !== meta.id) {
+    throw new SessionFormatError('current-generation delivery marker names the wrong Session')
+  }
+  if (event.type === 'session/end-seed' && isSessionFormatJsonObject(event.data)
+    && event.data['inherited'] === true) {
+    throw new SessionFormatError('format v4 unseeded Session contains an inherited end-seed marker')
+  }
+  return event as SessionEvent
 }
+
+/** Yield interval for incremental tail frame scanning and line decoding. */
+const ZSTD_TAIL_YIELD_INTERVAL_MS = 8
 
 /** One authoritative immutable generation selected from a Session directory. */
 interface ResolvedJsonlGeneration {
@@ -748,64 +794,121 @@ export class JsonlSessionPersistence extends SessionPersistence {
     if (tornStart !== undefined) return super.readTail(id, options)
     const headerPlain = Buffer.concat([...createZstdFrameDecoder().decode(bytes, frames.slice(0, 1))])
     assertZstdHeaderFrame(headerPlain)
-    const { meta, inheritedEventCount } = scanLog(headerPlain)
+    const meta = readStoredSessionHeader(headerPlain)
     await this.assertStoredIdentity(path, SESSION_FORMAT_VERSION, meta, id, options.signal)
     assertStoredId(id, meta)
+    // A seeded session's inherited cut lives on its end-seed marker, which only the
+    // complete validated body read resolves; never infer a cut from the header alone.
+    if (meta.isSeeded) return super.readTail(id, options)
     const minMessages = options.minMessages ?? 0
-    let region: Buffer = Buffer.alloc(0)
-    let collected: SessionEvent[] = []
+    const { signal } = options
+    const reversed: SessionEvent[] = []
+    const scan = {
+      turns: 0,
+      messages: 0,
+      enough: false,
+      nextExpectedSeq: undefined as number | undefined,
+    }
+    let sawContent = false
+    let hasPending = false
+    let pendingBytes = 0
+    const pendingFragments: Buffer[] = []
+    let yieldAt = performance.now()
+    const isEnough = (): boolean => scan.enough
+    const parseLine = (line: Buffer): void => {
+      const event = parseTailEventLine(line.toString('utf8'), meta, path, scan.nextExpectedSeq)
+      scan.nextExpectedSeq = event.seq - 1
+      reversed.push(event)
+      if (event.type === 'turn/start') scan.turns += 1
+      if (event.type === 'user/message' || event.type === 'assistant/message') scan.messages += 1
+      if (scan.turns >= options.minTurns && scan.messages >= minMessages) scan.enough = true
+    }
+    const takePending = (): Buffer => {
+      const parts = pendingFragments.splice(0)
+      const length = pendingBytes
+      pendingBytes = 0
+      hasPending = false
+      if (parts.length === 0) return Buffer.alloc(0)
+      return parts.length === 1 ? parts[0] as Buffer : Buffer.concat(parts, length)
+    }
+    const parseBoundary = (trailing: Buffer): void => {
+      const pending = takePending()
+      if (trailing.length > 0 && pending.length > 0) {
+        parseLine(Buffer.concat([trailing, pending], trailing.length + pending.length))
+      } else {
+        parseLine(trailing.length > 0 ? trailing : pending)
+      }
+    }
+    const finishAlignedPending = (): void => {
+      if (scan.enough || !hasPending) return
+      parseBoundary(Buffer.alloc(0))
+    }
+    const consumeSegment = (segment: Buffer): void => {
+      if (isEnough() || segment.length === 0) return
+      if (!sawContent) {
+        sawContent = true
+        if (segment[segment.length - 1] !== 0x0A) {
+          throw new Error(`corrupt Zstandard session log: complete frame contains a torn JSONL record (raw log: ${path})`)
+        }
+      }
+      const firstNewline = segment.indexOf(0x0A)
+      if (firstNewline === -1) {
+        pendingFragments.unshift(segment)
+        pendingBytes += segment.length
+        hasPending = true
+        return
+      }
+      const lastNewline = segment.lastIndexOf(0x0A)
+      const trailing = segment.subarray(lastNewline + 1)
+      if (hasPending || trailing.length > 0) {
+        parseBoundary(trailing)
+        if (isEnough()) return
+      }
+      let lineEnd = lastNewline
+      while (lineEnd > firstNewline) {
+        signal?.throwIfAborted()
+        const previousNewline = segment.lastIndexOf(0x0A, lineEnd - 1)
+        parseLine(segment.subarray(previousNewline + 1, lineEnd))
+        if (isEnough()) return
+        lineEnd = previousNewline
+      }
+      pendingFragments.push(segment.subarray(0, firstNewline))
+      pendingBytes = firstNewline
+      hasPending = true
+    }
     let end = frames.length
-    while (end > 1) {
-      options.signal?.throwIfAborted()
+    while (end > 1 && !isEnough()) {
+      signal?.throwIfAborted()
       const chunk = Math.min(256, end - 1)
       const start = end - chunk
-      // The decoder reuses its scratch view per frame; copy each frame before collecting the suffix.
-      const decoded = Array.from(createZstdFrameDecoder().decode(bytes, frames.slice(start, end)), chunk => Buffer.from(chunk))
-      // Frames may split a JSONL record, so keep the complete decoded suffix and
-      // ignore its partial first record until an earlier frame completes it.
-      region = Buffer.concat([...decoded, region])
-      end = start
-      const scan = this.scanZstdTailRegion(region, start === 1, options.minTurns, minMessages, path)
-      collected = scan.events
-      if (scan.enough || start === 1) break
-    }
-    return this.finishTail(meta, inheritedEventCount, collected, options, path)
-  }
-
-  /** Read complete trailing records from one decoded frame suffix. */
-  private scanZstdTailRegion(
-    region: Buffer,
-    aligned: boolean,
-    minTurns: number,
-    minMessages: number,
-    path: string,
-  ): { readonly events: SessionEvent[]; readonly enough: boolean } {
-    if (region.length === 0) return { events: [], enough: false }
-    if (region[region.length - 1] !== 0x0A) {
-      throw new Error(`corrupt Zstandard session log: complete frame contains a torn JSONL record (raw log: ${path})`)
-    }
-    const reversed: SessionEvent[] = []
-    let turns = 0
-    let messages = 0
-    let lineEnd = region.length - 1
-    let enough = false
-    while (lineEnd > 0) {
-      if (turns >= minTurns && messages >= minMessages) {
-        enough = true
-        break
+      // The decoder reuses its scratch view per frame; copy each frame before the
+      // generator advances. Frames are consumed in reverse only after the chunk is decoded.
+      const decoded: Buffer[] = []
+      for (const plain of createZstdFrameDecoder().decode(bytes, frames.slice(start, end))) {
+        signal?.throwIfAborted()
+        decoded.push(Buffer.from(plain))
+        if (performance.now() >= yieldAt) {
+          await scheduler.yield()
+          signal?.throwIfAborted()
+          yieldAt = performance.now() + ZSTD_TAIL_YIELD_INTERVAL_MS
+        }
       }
-      const previousNewline = region.lastIndexOf(0x0A, lineEnd - 1)
-      if (previousNewline < 0 && !aligned) break
-      const lineStart = previousNewline + 1
-      const event = parseTailEventLine(region.toString('utf8', lineStart, lineEnd), path)
-      reversed.push(event)
-      if (event.type === 'turn/start') turns += 1
-      if (event.type === 'user/message' || event.type === 'assistant/message') messages += 1
-      lineEnd = previousNewline < 0 ? 0 : previousNewline
+      for (let index = decoded.length - 1; index >= 0 && !isEnough(); index -= 1) {
+        signal?.throwIfAborted()
+        consumeSegment(decoded[index] as Buffer)
+        if (performance.now() >= yieldAt) {
+          await scheduler.yield()
+          signal?.throwIfAborted()
+          yieldAt = performance.now() + ZSTD_TAIL_YIELD_INTERVAL_MS
+        }
+      }
+      // Frame 1 starts the event body at a record boundary; finish the one line that
+      // may still be waiting for its earlier bytes.
+      if (start === 1) finishAlignedPending()
+      end = start
     }
-    if (turns >= minTurns && messages >= minMessages) enough = true
     reversed.reverse()
-    return { events: reversed, enough }
+    return this.finishTail(meta, SessionLogOffset(0), reversed, options, path)
   }
 
   /** Read complete trailing JSONL lines from an uncompressed log. */
@@ -817,27 +920,30 @@ export class JsonlSessionPersistence extends SessionPersistence {
   ): Promise<SessionPersistenceTail | undefined> {
     const headerEnd = bytes.indexOf(0x0A)
     if (headerEnd === -1) throw new Error('empty or header-less session log')
-    const { meta, inheritedEventCount } = scanLog(bytes.subarray(0, headerEnd + 1))
+    const meta = readStoredSessionHeader(bytes.subarray(0, headerEnd + 1))
     await this.assertStoredIdentity(path, SESSION_FORMAT_VERSION, meta, id, options.signal)
     assertStoredId(id, meta)
+    if (meta.isSeeded) return super.readTail(id, options)
     const minMessages = options.minMessages ?? 0
     const reversed: SessionEvent[] = []
     let turns = 0
     let messages = 0
+    let nextExpectedSeq: number | undefined
     // The final newline terminates the last complete record; an unterminated fragment is torn.
     let bodyEnd = bytes.lastIndexOf(0x0A)
     while (bodyEnd > headerEnd && (turns < options.minTurns || messages < minMessages)) {
       options.signal?.throwIfAborted()
       const lineStart = bytes.lastIndexOf(0x0A, bodyEnd - 1) + 1
       if (lineStart <= headerEnd) break
-      const event = parseTailEventLine(bytes.toString('utf8', lineStart, bodyEnd), path)
+      const event = parseTailEventLine(bytes.toString('utf8', lineStart, bodyEnd), meta, path, nextExpectedSeq)
+      nextExpectedSeq = event.seq - 1
       reversed.push(event)
       if (event.type === 'turn/start') turns += 1
       if (event.type === 'user/message' || event.type === 'assistant/message') messages += 1
       bodyEnd = lineStart - 1
     }
     reversed.reverse()
-    return this.finishTail(meta, inheritedEventCount, reversed, options, path)
+    return this.finishTail(meta, SessionLogOffset(0), reversed, options, path)
   }
 
   /** Slice, validate, and sequence-check one collected tail. */
@@ -855,6 +961,15 @@ export class JsonlSessionPersistence extends SessionPersistence {
       const current = validated[index] as SessionEvent
       if (current.seq !== previous.seq + 1) {
         throw new Error(`corrupt session log: non-contiguous tail event seq ${String(current.seq)} after ${String(previous.seq)}`)
+      }
+    }
+    const first = validated[0]
+    if (first !== undefined) {
+      if (!slice.hasMore && first.seq !== 0) {
+        throw new Error(`corrupt session log: whole-log tail starts at seq ${String(first.seq)} instead of 0`)
+      }
+      if (slice.hasMore && first.type !== 'turn/start') {
+        throw new Error(`corrupt session log: older-history tail starts with ${first.type} instead of turn/start`)
       }
     }
     return {

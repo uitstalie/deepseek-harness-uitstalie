@@ -304,6 +304,21 @@
   color: var(--dsw-alias-label-secondary);
   background: var(--dsw-alias-interactive-bg-hover-solid);
   pointer-events: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.pendingRetry {
+  pointer-events: auto;
+  border: 0;
+  padding: 0;
+  background: none;
+  font: inherit;
+  color: var(--dsw-alias-label-primary);
+  text-decoration: underline;
+  cursor: pointer;
 }
 
 .running {

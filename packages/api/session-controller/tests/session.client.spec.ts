@@ -17,7 +17,7 @@ import { ok, type RemoteMock } from '@deepseek-ai/dsh-remote-mock'
 import { createClientTest, type TestClient, webApp } from '@deepseek-ai/dsh-client-test-runtime/src/assembly/index.ts'
 import { Session } from '../src/client/sessions/session.ts'
 import { SessionEventStream } from '../src/client/transport.ts'
-import type { SessionFollowRequest, SessionEventsPage, SessionPageRequest } from '../src/types.ts'
+import type { SessionFollowRequest, SessionEventsPage, SessionPageRequest, SessionProjectionsValue } from '../src/types.ts'
 import { entries, ev, historyValue, plainTurn } from './event-script.client.ts'
 import { sessionBench } from './remote/bench.client.ts'
 import {
@@ -107,6 +107,154 @@ describe('Session open', () => {
     expect(reads).toBe(1)
     expect(session.projections.get('title')).toBe('fresh')
     expect(mock.log.requests(PAGE)).toHaveLength(1)
+  })
+
+  it('keeps refresh failures visible and clears pending only after an explicit successful retry', async ({ mock, start }) => {
+    const session = await sessionBench(mock, start, SID)
+    const page = plainTurn(SessionSeq(10), 0, '早', '安')
+    mock.stream(FOLLOW, async ([request], stream) => {
+      const result = history(page, true)
+      if (result.ok) stream.push(followSnapshot({ ...result.value, projections: null }, request as SessionFollowRequest))
+    })
+    let reads = 0
+    let mode: 'fail' | 'null' | 'migration' | 'ok' = 'fail'
+    mock.remote.session.projections.mockImplementation(async () => {
+      reads += 1
+      switch (mode) {
+        case 'fail': return err(new RemoteError('gateway/internal', 'projection fold failed', {}))
+        case 'null': return ok(null)
+        case 'migration': return ok({ kind: 'migration-required' as const, values: {} })
+        case 'ok': return ok({ kind: 'sequenced' as const, asOfSeq: 15, values: { title: 'fresh' } })
+      }
+    })
+    await session.open()
+    expect(session.getSnapshot()).toMatchObject({ projectionsPending: true, projectionRefreshStatus: 'idle' })
+    session.retryProjectionRefresh()
+    expect(session.getSnapshot().projectionRefreshStatus).toBe('loading')
+    await vi.waitFor(() => { expect(session.getSnapshot().projectionRefreshStatus).toBe('error') })
+    expect(session.getSnapshot()).toMatchObject({ projectionsPending: true, projectionRefreshError: 'projection fold failed' })
+    expect(reads).toBe(1)
+    expect(session.projections.get('title')).toBeUndefined()
+    mode = 'null'
+    session.retryProjectionRefresh()
+    expect(session.getSnapshot().projectionRefreshStatus).toBe('loading')
+    await vi.waitFor(() => { expect(session.getSnapshot().projectionRefreshStatus).toBe('error') })
+    expect(session.getSnapshot().projectionRefreshError).toContain('unavailable')
+    mode = 'migration'
+    session.retryProjectionRefresh()
+    expect(session.getSnapshot().projectionRefreshStatus).toBe('loading')
+    await vi.waitFor(() => { expect(session.getSnapshot().projectionRefreshStatus).toBe('error') })
+    expect(session.getSnapshot().projectionRefreshError).toContain('not exact')
+    expect(session.getSnapshot().projectionsPending).toBe(true)
+    expect(reads).toBe(3)
+    mode = 'ok'
+    session.retryProjectionRefresh()
+    await vi.waitFor(() => { expect(session.getSnapshot().projectionsPending).toBe(false) })
+    expect(session.getSnapshot()).toMatchObject({ projectionRefreshStatus: 'idle', projectionRefreshError: null })
+    expect(session.projections.get('title')).toBe('fresh')
+    expect(reads).toBe(4)
+  })
+
+  it('does not seed a projection baseline older than the loaded window', async ({ mock, start }) => {
+    const session = await sessionBench(mock, start, SID)
+    const page = plainTurn(SessionSeq(10), 0, '早', '安')
+    mock.stream(FOLLOW, async ([request], stream) => {
+      const result = history(page, true)
+      if (result.ok) stream.push(followSnapshot({ ...result.value, projections: null }, request as SessionFollowRequest))
+    })
+    mock.remote.session.projections.mockImplementation(async () => ok({ kind: 'sequenced', asOfSeq: 10, values: { title: 'stale' } }))
+    await session.open()
+    session.retryProjectionRefresh()
+    await vi.waitFor(() => { expect(session.getSnapshot().projectionRefreshStatus).toBe('error') })
+    expect(session.getSnapshot()).toMatchObject({ projectionsPending: true, projectionRefreshError: 'Projection baseline does not cover the loaded history' })
+    expect(session.projections.get('title')).toBeUndefined()
+    mock.remote.session.projections.mockImplementation(async () => ok({ kind: 'sequenced', asOfSeq: 15, values: { title: 'fresh' } }))
+    session.retryProjectionRefresh()
+    await vi.waitFor(() => { expect(session.getSnapshot().projectionsPending).toBe(false) })
+    expect(session.projections.get('title')).toBe('fresh')
+  })
+
+  it('deduplicates repeated running updates and leaves an in-flight refresh alive', async ({ mock, start }) => {
+    const session = await sessionBench(mock, start, SID)
+    const page = plainTurn(SessionSeq(10), 0, '早', '安')
+    mock.stream(FOLLOW, async ([request], stream) => {
+      const result = history(page, true)
+      if (result.ok) stream.push(followSnapshot({ ...result.value, projections: null }, request as SessionFollowRequest))
+    })
+    const response = Promise.withResolvers<RemoteResult<SessionProjectionsValue>>()
+    let reads = 0
+    mock.remote.session.projections.mockImplementation(() => {
+      reads += 1
+      return response.promise
+    })
+    await session.open()
+    session.handleRunning(true)
+    expect(reads).toBe(1)
+    session.handleRunning(true)
+    session.handleRunning(true)
+    expect(reads).toBe(1)
+    expect(session.getSnapshot().projectionRefreshStatus).toBe('loading')
+    response.resolve(ok({ kind: 'sequenced', asOfSeq: 15, values: { title: 'fresh' } }))
+    await vi.waitFor(() => { expect(session.getSnapshot().projectionsPending).toBe(false) })
+    expect(session.projections.get('title')).toBe('fresh')
+  })
+
+  it('cancels an old window refresh on replace and never lets its response clear the new window', async ({ mock, start }) => {
+    const session = await sessionBench(mock, start, SID)
+    const firstPage = plainTurn(SessionSeq(10), 0, '早', '安')
+    const secondPage = plainTurn(SessionSeq(20), 0, '新', '页')
+    let follows = 0
+    mock.stream(FOLLOW, async ([request], stream) => {
+      follows += 1
+      const result = history(follows === 1 ? firstPage : secondPage, true)
+      if (result.ok) stream.push(followSnapshot({ ...result.value, projections: null }, request as SessionFollowRequest))
+    })
+    const oldResponse = Promise.withResolvers<RemoteResult<SessionProjectionsValue>>()
+    let reads = 0
+    mock.remote.session.projections.mockImplementationOnce(() => {
+      reads += 1
+      return oldResponse.promise
+    })
+    mock.remote.session.projections.mockImplementation(async () => {
+      reads += 1
+      return ok({ kind: 'sequenced', asOfSeq: 25, values: { title: 'new window' } })
+    })
+    await session.open()
+    session.retryProjectionRefresh()
+    expect(reads).toBe(1)
+    await session.resync()
+    expect(follows).toBe(2)
+    expect(session.getSnapshot()).toMatchObject({ openState: 'open', projectionsPending: true, projectionRefreshStatus: 'idle' })
+    oldResponse.resolve(ok({ kind: 'sequenced', asOfSeq: 100, values: { title: 'stale window' } }))
+    await Promise.resolve()
+    await Promise.resolve()
+    expect(session.getSnapshot()).toMatchObject({ projectionsPending: true, projectionRefreshStatus: 'idle' })
+    expect(session.projections.get('title')).toBeUndefined()
+    session.retryProjectionRefresh()
+    await vi.waitFor(() => { expect(session.getSnapshot().projectionsPending).toBe(false) })
+    expect(session.projections.get('title')).toBe('new window')
+    expect(reads).toBe(2)
+  })
+
+  it('aborts an in-flight projection refresh on disconnect without applying its late result', async ({ mock, start }) => {
+    const session = await sessionBench(mock, start, SID)
+    const page = plainTurn(SessionSeq(10), 0, '早', '安')
+    mock.stream(FOLLOW, async ([request], stream) => {
+      const result = history(page, true)
+      if (result.ok) stream.push(followSnapshot({ ...result.value, projections: null }, request as SessionFollowRequest))
+    })
+    const response = Promise.withResolvers<RemoteResult<SessionProjectionsValue>>()
+    mock.remote.session.projections.mockImplementation(() => {
+      return response.promise
+    })
+    await session.open()
+    session.retryProjectionRefresh()
+    await session.disconnect()
+    response.resolve(ok({ kind: 'sequenced', asOfSeq: 15, values: { title: 'late' } }))
+    await Promise.resolve()
+    await Promise.resolve()
+    expect(session.projections.get('title')).toBeUndefined()
+    expect(session.getSnapshot()).toMatchObject({ projectionsPending: false, projectionRefreshStatus: 'idle' })
   })
 
   it('is idempotent: concurrent opens share one follow, reopening when open is a no-op', async ({ mock, start }) => {

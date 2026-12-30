@@ -158,6 +158,16 @@ function decodeEvent(value: unknown, rowIndex: number): SessionFormatEvent {
   } as unknown as SessionFormatEvent
 }
 
+/**
+ * Strictly decode one released-V2 physical event row without dense file-position state.
+ * @param value - parsed physical row.
+ * @param rowIndex - absolute row ordinal used in diagnostics and source-range bounds.
+ * @returns the decoded logical event exactly as the strict codec produces it.
+ */
+export function decodeReleasedV2EventRow(value: unknown, rowIndex: number): SessionFormatEvent {
+  return decodeEvent(value, rowIndex)
+}
+
 function encodeHeader(
   header: SessionFormatHeader,
   inheritedEventCount: number,

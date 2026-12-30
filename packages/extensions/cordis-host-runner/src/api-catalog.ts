@@ -5290,7 +5290,7 @@ export const SERVICE_API: readonly ServiceApiEntry[] = [
       },
       {
         signature: 'observeTail( sessionId: SessionId, options: SessionTailOptions, ): Promise<SessionTailObservation>',
-        description: 'Read a bounded cold tail without preparing a complete observation, computing projections, or scanning older history.',
+        description: 'Read a bounded tail live-preferred without preparing a complete cold observation, computing projections, or scanning older history. An attached Session returns its current live tail; an unattached Session reads the persistence tail.',
         parameters: [{ name: 'sessionId', description: 'logical Session identity.' }, { name: 'options', description: 'cancellation and the turns/messages the tail must cover.' }],
         returns: 'the validated tail cut with interrupted-turn closers.',
       },

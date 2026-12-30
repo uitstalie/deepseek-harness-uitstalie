@@ -170,6 +170,12 @@ export interface ISession {
    */
   loadThrough(seq: SessionSeq): Promise<void>
   /**
+   * Explicitly retry deferred whole-log projections for the current window without
+   * loading older history. Ignored while a refresh is already in flight, the window
+   * has exact projections, or no window is open.
+   */
+  retryProjectionRefresh(): void
+  /**
    * Execute one slash-command line against this session's agent — pure
    * admission semantics (the host executor durably logs the lifecycle).
    * @param line - the full command line, leading slash included.

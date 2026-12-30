@@ -2,7 +2,6 @@
 
 import {
   isAppendSurfaceEvent,
-  SessionLogOffset,
 } from '@deepseek-ai/dsh-session'
 import type {
   SessionEvent,
@@ -121,8 +120,8 @@ export function rejectNotFound(address: SessionAddress): never {
 }
 
 /**
- * Cut one message-aligned backwards page from a contiguous event prefix.
- * @param events - contiguous events starting at seq 0.
+ * Cut one message-aligned backwards page from a contiguous event prefix or tail slice.
+ * @param events - contiguous events starting at any sequence number.
  * @param beforeSeq - exclusive upper offset of an older page.
  * @param maxMessages - message budget.
  * @param throughSeq - inclusive log cut.
@@ -136,16 +135,18 @@ export function paginate(
   throughSeq: SessionSeqCursor,
   turnWindow?: SessionPageRequest['turnWindow'],
 ): { readonly events: SessionEvent[]; readonly hasMore: boolean } {
-  const end = SessionLogOffset(Math.min(throughSeq + 1, beforeSeq ?? throughSeq + 1))
+  const origin = events[0]?.seq ?? 0
+  const endSeq = Math.min(throughSeq + 1, beforeSeq ?? throughSeq + 1)
+  const endIndex = Math.max(0, Math.min(events.length, endSeq - origin))
   let count = 0
   let turns = 0
-  let cut = SessionLogOffset(0)
-  for (let index = end - 1; index >= 0; index--) {
+  let cut = origin
+  for (let index = endIndex - 1; index >= 0; index--) {
     const event = events[index] as SessionEvent
     if (turnWindow !== undefined && event.type === 'turn/start') {
       turns++
       if (count >= turnWindow.minMessages && turns >= turnWindow.minTurns) {
-        cut = SessionLogOffset(index)
+        cut = event.seq
         break
       }
     }
@@ -159,11 +160,12 @@ export function paginate(
       }
     }
     if (count >= maxMessages) {
-      cut = SessionLogOffset(groupStart)
+      cut = Math.max(origin, groupStart)
       break
     }
   }
-  return { events: events.slice(cut, end), hasMore: cut > 0 }
+  const startIndex = Math.max(0, Math.min(endIndex, cut - origin))
+  return { events: events.slice(startIndex, endIndex), hasMore: cut > origin }
 }
 
 /**

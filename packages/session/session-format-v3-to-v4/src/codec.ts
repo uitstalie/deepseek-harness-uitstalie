@@ -2,7 +2,7 @@
 
 import { SessionFormatError, isSessionFormatJsonObject } from '@deepseek-ai/dsh-session-format'
 import type { SessionFormatCodec, SessionFormatCurrentEncoder, SessionFormatHeader, SessionFormatEvent } from '@deepseek-ai/dsh-session-format'
-import { releasedV2SessionFormatCodec } from '@deepseek-ai/dsh-session-format-v2-to-v3'
+import { decodeReleasedV2EventRow, releasedV2SessionFormatCodec } from '@deepseek-ai/dsh-session-format-v2-to-v3'
 import { assertV4SourceRowAdmission } from './message-sources.ts'
 import { assertV4RetiredSyntax } from './retired-syntax.ts'
 import { assertV4SystemMessageFields } from './system-message.ts'
@@ -93,4 +93,17 @@ export function assertV4RowAdmission(row: unknown, knownEventTypes?: ReadonlySet
   const event = row as unknown as SessionFormatEvent
   assertV4ToolResultMessage(event)
   assertV4ForkResult(event)
+}
+
+/**
+ * Strictly decode one native V4 physical event row without dense file-position state.
+ * Admission runs first so the physical envelope and V4 retired syntax are checked before
+ * source-event ranges are expanded at the row's absolute sequence number.
+ * @param value - parsed physical row.
+ * @param rowIndex - absolute row ordinal used in diagnostics and source-range bounds.
+ * @returns the decoded logical event exactly as the strict V4 codec produces it.
+ */
+export function decodeReleasedV4EventRow(value: unknown, rowIndex: number): SessionFormatEvent {
+  assertV4RowAdmission(value)
+  return decodeReleasedV2EventRow(value, rowIndex)
 }

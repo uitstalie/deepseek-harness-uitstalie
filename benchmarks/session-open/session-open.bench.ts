@@ -41,6 +41,8 @@ const SHAPE = { turns: 200, textDeltas: 500 } as const
 const RETRY_SHAPE = { turns: 20, retriesPerTurn: 500 } as const
 /** 160 turns × 25 Tool calls: 4,000 tool/call events and 8,960 total events. */
 const TOOL_SHAPE = { turns: 160, toolCallsPerTurn: 25 } as const
+/** 3 turns × 400 Tool calls with one durable frame per event: 2,418 events over 2,419 Zstandard frames. */
+const TOOL_FEW_TURN_SHAPE = { turns: 3, toolCallsPerTurn: 400, frameEvery: 1 } as const
 /** Fresh processes per normal-heap scenario; the median enforces each timing budget. */
 const ATTEMPTS = 5
 /** A stuck child is reaped well before the outer test and hook deadlines. */
@@ -49,7 +51,7 @@ const WORKER_TIMEOUT_MS = 60_000
 const CONSTRAINED_HEAP_MB = 128
 
 type SessionAccessKind = 'first-open' | 'post-upgrade-reopen'
-type SessionBenchmarkEndpoint = 'phases' | 'first-history' | 'agent-resume'
+type SessionBenchmarkEndpoint = 'phases' | 'first-history' | 'tail-read' | 'agent-resume'
 
 const SOURCE_GENERATION_BY_ACCESS = {
   'first-open': 'released-v0',
@@ -86,6 +88,9 @@ const EXPECTED_TOOL_FIRST_HISTORY_MS = 60
 const EXPECTED_TOOL_PROJECTION_MS = 80
 const TOOL_FIRST_HISTORY_BUDGET_MS = ciTimeBudget(EXPECTED_TOOL_FIRST_HISTORY_MS)
 const TOOL_PROJECTION_BUDGET_MS = ciTimeBudget(EXPECTED_TOOL_PROJECTION_MS)
+/** Reference-machine expectation for scanning a short, many-frame Tool-heavy log tail. */
+const EXPECTED_TOOL_FEW_TURN_TAIL_MS = 80
+const TOOL_FEW_TURN_TAIL_BUDGET_MS = ciTimeBudget(EXPECTED_TOOL_FEW_TURN_TAIL_MS)
 /** Historical-reference retained heap before variance headroom. */
 const EXPECTED_AGENT_RETAINED_HEAP_MB = 26.1
 const AGENT_RETAINED_HEAP_BUDGET_MB = Math.ceil(
@@ -415,7 +420,7 @@ describe('Session opening benchmark prerequisites', () => {
       const reopened = await (await mount()).sessionPersistence.open(brandString<SessionId>(SYNTHETIC_SESSION_ID), 'read')
       expect((await reopened.read()).events).toEqual(initial.events)
       await reopened.close()
-    expect(await readFile(facts.path)).toEqual(original)
+      expect(await readFile(facts.path)).toEqual(original)
     } finally {
       try {
         for (const ctx of contexts.reverse()) await ctx.fiber.dispose()
@@ -682,5 +687,43 @@ describe('opening a tool-call-heavy Session in a new process', () => {
     }, { projectionMs: { ms: projectionMedian, ioShare: PHASE_IO_SHARE.memory } },
     { projectionMs: TOOL_PROJECTION_BUDGET_MS })
     expect(projectionMedian).toBeLessThanOrEqual(TOOL_PROJECTION_BUDGET_MS)
+  })
+})
+
+describe('opening a few-turn, many-frame Tool-heavy Session in a new process', () => {
+  let scratch = ''
+  let facts: SyntheticToolSessionWrite | undefined
+
+  beforeAll(async () => {
+    scratch = await mkdtemp(join(tmpdir(), 'dsh-session-tool-few-turn-bench-'))
+    facts = await writeSyntheticToolHistory(join(scratch, 'source'), TOOL_FEW_TURN_SHAPE)
+  })
+  afterAll(async () => { await rm(scratch, { recursive: true, force: true }) })
+
+  it(`reads the bounded tail of a short, many-frame Tool-heavy Session within ${String(TOOL_FEW_TURN_TAIL_BUDGET_MS)} ms`, async () => {
+    if (facts === undefined) throw new Error('few-turn Tool-heavy Session source is not prepared')
+    const reports: SessionOpenWorkerReport[] = []
+    for (let attempt = 0; attempt < ATTEMPTS; attempt += 1) {
+      const root = join(scratch, `tail-read-${String(attempt)}`)
+      await mkdir(join(root, SYNTHETIC_SESSION_DIRECTORY), { recursive: true })
+      await copyFile(facts.path, join(root, SYNTHETIC_SESSION_DIRECTORY, SYNTHETIC_CURRENT_FILENAME))
+      reports.push(requireReport(await runWorker(root, 'tail-read'), 'tail-read'))
+    }
+    const result = summarize(reports)
+    const { events, toolCalls, frames, logicalBytes, compressedBytes } = facts
+    console.log(JSON.stringify({
+      benchmark: 'session-open/tool-call-heavy/few-turn-tail-read',
+      sourceGeneration: SYNTHETIC_CURRENT_GENERATION,
+      events, toolCalls, frames, logicalBytes, compressedBytes,
+      result,
+      budgetMs: TOOL_FEW_TURN_TAIL_BUDGET_MS,
+    }))
+    recordTimings({
+      id: 'session-open/tool-call-heavy/few-turn-tail-read',
+      measures: `Host bounded tail read of one ${frames.toLocaleString('en-US')}-frame, ${events.toLocaleString('en-US')}-event Session with only 3 complete Turns.`,
+      affects: 'Opening a Session whose recent history is short but split across many durable frames.',
+    }, { totalMs: { ms: result.totalMs.median, cpuMs: result.cpuUserMs.median + result.cpuSystemMs.median } },
+    { totalMs: TOOL_FEW_TURN_TAIL_BUDGET_MS })
+    expect(result.totalMs.median).toBeLessThanOrEqual(TOOL_FEW_TURN_TAIL_BUDGET_MS)
   })
 })

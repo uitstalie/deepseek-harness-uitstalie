@@ -17,6 +17,8 @@ export interface SyntheticToolSessionShape {
   readonly turns: number
   /** Read Tool calls issued and answered in every turn. */
   readonly toolCallsPerTurn: number
+  /** Emit one durable append frame every N events; omitted writes one frame per turn. */
+  readonly frameEvery?: number
 }
 
 /** Physical and logical facts of the written Tool-heavy Session. */
@@ -36,19 +38,23 @@ class ToolLog {
   readonly events: SessionEvent[] = []
   readonly frameStarts: number[] = []
 
+  constructor(private readonly frameEvery?: number) {}
+
   append(type: string, data: object, surface: { readonly surfaceOp?: 'append'; readonly sourceEventSeqs?: readonly number[] } = {}): number {
+    if (this.frameEvery !== undefined && this.events.length % this.frameEvery === 0) this.flush()
     const seq = this.events.length
     this.events.push({ type, seq, time: TIME_ZERO + seq, data, ...surface } as SessionEvent)
     return seq
   }
 
   flush(): void {
+    if (this.frameStarts.at(-1) === this.events.length) return
     this.frameStarts.push(this.events.length)
   }
 }
 
 function authorEvents(shape: SyntheticToolSessionShape): ToolLog {
-  const log = new ToolLog()
+  const log = new ToolLog(shape.frameEvery)
   for (let turn = 1; turn <= shape.turns; turn += 1) {
     log.flush()
     log.append('turn/start', { turn })

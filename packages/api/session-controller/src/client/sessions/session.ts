@@ -121,6 +121,12 @@ export class Session implements SessionFace {
   private openError: RemoteFailure | null = null
   private projectionsPending = false
   private projectionRefresh: AbortController | null = null
+  private projectionRefreshStatus: 'idle' | 'loading' | 'error' = 'idle'
+  private projectionRefreshError: string | null = null
+  /** Identifies the currently installed history window for deferred-projection responses. */
+  private windowGeneration = 0
+  /** Last included event seq the deferred baseline must cover before pending can clear. */
+  private projectionPendingCoverageSeq: SessionSeq | null = null
   private openPromise: Promise<void> | null = null
   /** Bumped by stream replacement to invalidate an in-flight doOpen. Stale
    *  passes drop all writes once the generation moves on. */
@@ -673,10 +679,11 @@ export class Session implements SessionFace {
       this.notifier.markDirty()
     }
     if (running) this.firstPromptPendingTurn = false
-    if (running && this.projectionsPending) void this.refreshPendingProjections()
     if (this.running === running) return
+    const becameRunning = running && !this.running
     this.running = running
     this.notifier.markDirty()
+    if (becameRunning && this.projectionsPending) void this.refreshPendingProjections()
   }
 
   /**
@@ -773,6 +780,8 @@ export class Session implements SessionFace {
     this.durableUsers = EMPTY_DURABLE_USER_INDEX
     this.reconcileInbox()
     this.cancelProjectionRefresh()
+    this.projectionsPending = false
+    this.projectionPendingCoverageSeq = null
     this.eventSource.replace([], false)
     this.notifier.markDirty()
     await events?.dispose()
@@ -808,6 +817,38 @@ export class Session implements SessionFace {
     const controller = this.projectionRefresh
     this.projectionRefresh = null
     controller?.abort()
+    this.projectionRefreshStatus = 'idle'
+    this.projectionRefreshError = null
+  }
+
+  /** Explicitly retry the deferred projection refresh without loading older history. */
+  retryProjectionRefresh(): void {
+    if (!this.projectionsPending || this.openState !== 'open' || this.removed || this.projectionRefresh !== null) return
+    this.projectionRefreshStatus = 'idle'
+    this.projectionRefreshError = null
+    void this.refreshPendingProjections()
+  }
+
+  /** Whether a completed projection response still belongs to the current open window. */
+  private isProjectionRefreshCurrent(
+    controller: AbortController,
+    generation: number,
+    windowGeneration: number,
+  ): boolean {
+    return !controller.signal.aborted
+      && this.projectionRefresh === controller
+      && this.openGeneration === generation
+      && this.windowGeneration === windowGeneration
+      && this.projectionsPending
+      && this.openState === 'open'
+      && !this.removed
+  }
+
+  /** Publish a visible deferred-projection failure without clearing pending history state. */
+  private failProjectionRefresh(message: string): void {
+    this.projectionRefreshStatus = 'error'
+    this.projectionRefreshError = message
+    this.notifier.markDirty()
   }
 
   /**
@@ -815,26 +856,59 @@ export class Session implements SessionFace {
    * refresh is abortable and applies in place through the shared projection store.
    */
   private async refreshPendingProjections(): Promise<void> {
-    if (!this.projectionsPending || this.openState === 'cold' || this.removed) return
-    this.cancelProjectionRefresh()
+    if (!this.projectionsPending || this.openState !== 'open' || this.removed || this.projectionRefresh !== null) return
+    const generation = this.openGeneration
+    const windowGeneration = this.windowGeneration
+    const coverageSeq = this.projectionPendingCoverageSeq
     const controller = new AbortController()
     this.projectionRefresh = controller
+    this.projectionRefreshStatus = 'loading'
+    this.projectionRefreshError = null
+    this.notifier.markDirty()
     try {
       const result = await this.remote.session.projections({ sessionId: this.sessionId }, controller.signal)
-      if (controller.signal.aborted || this.projectionRefresh !== controller) return
-      if (!result.ok) return
+      if (!this.isProjectionRefreshCurrent(controller, generation, windowGeneration)) return
+      if (!result.ok) {
+        this.failProjectionRefresh(result.error.message)
+        return
+      }
       const value = result.value
-      if (value === null || value.kind !== 'sequenced') return
+      if (value === null) {
+        this.failProjectionRefresh('Session projections are unavailable')
+        return
+      }
+      if (value.kind !== 'sequenced') {
+        this.failProjectionRefresh(`Session projections are not exact (${value.kind})`)
+        return
+      }
+      if (!Number.isSafeInteger(value.asOfSeq) || value.asOfSeq < -1) {
+        this.failProjectionRefresh('Session projections reported an invalid sequence')
+        return
+      }
+      const currentCoverage = this.projectionPendingCoverageSeq
+      if (coverageSeq !== null && value.asOfSeq < coverageSeq) {
+        this.failProjectionRefresh('Projection baseline does not cover the loaded history')
+        return
+      }
+      if (currentCoverage !== null && value.asOfSeq < currentCoverage) {
+        this.failProjectionRefresh('Projection baseline does not cover the current window')
+        return
+      }
       this.projections.seed({
         values: value.values,
         asOfSeq: value.asOfSeq === -1 ? -1 : SessionSeq(value.asOfSeq),
       })
       this.projectionsPending = false
+      this.projectionPendingCoverageSeq = null
+      this.projectionRefreshStatus = 'idle'
+      this.projectionRefreshError = null
       this.notifier.markDirty()
     } catch (error: unknown) {
-      if (!controller.signal.aborted && !isRemoteFailure(error)) {
+      if (!this.isProjectionRefreshCurrent(controller, generation, windowGeneration)) return
+      if (!isRemoteFailure(error)) {
         console.error('[session-controller] projection refresh failed:', error)
       }
+      this.failProjectionRefresh(error instanceof Error ? error.message : String(error))
     } finally {
       if (this.projectionRefresh === controller) this.projectionRefresh = null
     }
@@ -921,10 +995,16 @@ export class Session implements SessionFace {
       this.pendingHistory.pages.length = 0
     }
     if (visible.some(entry => entry.event.type === 'turn/start')) this.firstPromptPendingTurn = false
+    this.windowGeneration += 1
+    this.cancelProjectionRefresh()
     this.projectionsPending = projectionsPending
+    this.projectionPendingCoverageSeq = projectionsPending
+      ? SessionSeq(entries.at(-1)?.event.seq ?? -1)
+      : null
     if (projections !== undefined && !projectionsPending) {
       this.projections.seed(projections)
       this.projectionsPending = false
+      this.projectionPendingCoverageSeq = null
     }
     this.durableUsers = indexDurableUsers(visible)
     this.reconcileInbox(projections?.asOfSeq)
@@ -1034,6 +1114,7 @@ export class Session implements SessionFace {
     if (!isRemoteFailure(error)) throw error
     this.openGeneration++
     this.clearOlderHistory()
+    this.cancelProjectionRefresh()
     this.events = undefined
     this.openPromise = null
     this.openState = 'error'
@@ -1061,6 +1142,8 @@ export class Session implements SessionFace {
       openError: this.openError,
       hasMore: this.hasMore,
       projectionsPending: this.projectionsPending,
+      projectionRefreshStatus: this.projectionRefreshStatus,
+      projectionRefreshError: this.projectionRefreshError,
       historyWasPartial: this.historyWasPartial,
       loadingOlder: this.loadingOlder,
       historyLoadStatus: this.historyLoadStatus,

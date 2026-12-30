@@ -43,6 +43,7 @@ export type SessionOpenBenchmarkScenario =
   | 'phase-migrate'
   | 'phase-steady'
   | 'first-history'
+  | 'tail-read'
   | 'agent-resume'
 
 /** One post-GC process memory observation. */
@@ -227,9 +228,18 @@ class SessionBenchmarkHost {
         return this.measurePhases()
       case 'first-history':
         return this.measureFirstHistory()
+      case 'tail-read':
+        return this.measureTailRead()
       case 'agent-resume':
         return this.measureAgentResume()
     }
+  }
+
+  private async measureTailRead(): Promise<{ readonly events: number }> {
+    const tail = await this.ctx.sessionPersistence.readTail(brandString<SessionId>(SYNTHETIC_SESSION_ID), { minTurns: 5 })
+    if (tail === undefined) throw new Error('Session tail read found no stored Session')
+    this.retained = tail
+    return { events: tail.events.length }
   }
 
   private async measurePhases(): Promise<{
@@ -292,10 +302,11 @@ const scenarios: readonly SessionOpenBenchmarkScenario[] = [
   'phase-migrate',
   'phase-steady',
   'first-history',
+  'tail-read',
   'agent-resume',
 ]
 if (root === undefined || !scenarios.includes(scenarioValue as SessionOpenBenchmarkScenario)) {
-  throw new Error('usage: session-open.worker.js <root> <phase-migrate|phase-steady|first-history|agent-resume>')
+  throw new Error('usage: session-open.worker.js <root> <phase-migrate|phase-steady|first-history|tail-read|agent-resume>')
 }
 const scenario = scenarioValue as SessionOpenBenchmarkScenario
 const host = await SessionBenchmarkHost.create(root, scenario)

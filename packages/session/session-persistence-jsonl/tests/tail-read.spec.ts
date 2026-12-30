@@ -1,17 +1,19 @@
 /** Bounded tail reads of current-generation JSONL logs. */
 
-import { mkdtemp, appendFile, rm } from 'node:fs/promises'
+import { mkdir, mkdtemp, appendFile, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { describe, expect, it, onTestFinished } from 'vitest'
 import { Context } from '@deepseek-ai/cordis'
 import { brandString } from '@deepseek-ai/dsh-brand'
 import { createMessage, createUserMessage } from '@deepseek-ai/dsh-llm'
-import type { SessionEvent, SessionId } from '@deepseek-ai/dsh-session'
+import { buildForkSeed, buildSessionHeader, SessionLogOffset, type SessionEvent, type SessionId } from '@deepseek-ai/dsh-session'
 import * as JsonlSessionPersistence from '@deepseek-ai/dsh-session-persistence-jsonl'
 import { SessionPersistenceCorruptionError } from '@deepseek-ai/dsh-session-persistence'
 import { createDetachedSession } from '@deepseek-ai/dsh-agent-loop-testkit'
 import { meta } from '../../session-persistence/tests/contract.ts'
+import { eventLines, logPath, toHeaderLine } from '../src/format.ts'
+import { compressZstdFrame } from '../src/zstd.ts'
 
 function turnLog(turns: number, id = 'tail-target'): SessionEvent[] {
   const session = createDetachedSession(brandString<SessionId>(id))
@@ -94,5 +96,133 @@ describe.each(['zstd', 'none'] as const)('JSONL tail read (%s)', (compression) =
     await appendFile(path, compression === 'zstd' ? Buffer.from('not-a-zstd-frame') : Buffer.from('{broken-json}\n'))
     await expect(ctx.sessionPersistence.readTail(id, { minTurns: 5 })).rejects.toBeInstanceOf(SessionPersistenceCorruptionError)
     void root
+  })
+
+  it('observes cancellation promptly while scanning many zstd frames', async () => {
+    if (compression !== 'zstd') return
+    const root = await mkdtemp(join(tmpdir(), 'dsh-jsonl-tail-cancel-'))
+    const ctx = new Context()
+    onTestFinished(async () => {
+      await ctx.fiber.dispose()
+      await rm(root, { recursive: true, force: true })
+    })
+    await ctx.use(JsonlSessionPersistence, { root, compression })
+    const id = brandString<SessionId>('cancel-target')
+    const session = createDetachedSession(id)
+    for (let turn = 1; turn <= 2; turn += 1) {
+      session.append('turn/start', { turn })
+      for (let index = 0; index < 1200; index += 1) {
+        session.append('command/run', { commandId: brandString<SessionEvent<'command/run'>['data']['commandId']>(`cancel-${String(turn)}-${String(index)}`), name: 'noop', source: { kind: 'user' } })
+      }
+      session.append('turn/end', { turn, reason: { kind: 'completed' } })
+    }
+    const header = meta('cancel-target', '/workspace')
+    const texts = [`${JSON.stringify(toHeaderLine(header))}\n`, ...eventLines(session.snapshotEvents()).split('\n').map(line => `${line}\n`)]
+    const frames: Buffer[] = []
+    for (let index = 0; index < texts.length; index += 32) {
+      frames.push(...await Promise.all(texts.slice(index, index + 32).map(text => compressZstdFrame(text))))
+    }
+    const path = logPath(root, '/workspace', id, 'zstd')
+    await mkdir(dirname(path), { recursive: true })
+    await writeFile(path, Buffer.concat(frames))
+    await ctx.sessionPersistence.list()
+    const abort = new AbortController()
+    const timer = setTimeout(() => { abort.abort(new Error('cancel tail scan')) }, 2)
+    try {
+      const operation = ctx.sessionPersistence.readTail(id, { minTurns: 5, signal: abort.signal })
+      await expect(operation).rejects.toThrow(/cancel tail scan|aborted/i)
+    } finally {
+      clearTimeout(timer)
+    }
+  })
+})
+
+async function storedSeeded(
+  compression: 'zstd' | 'none',
+  origin: 'side' | 'rewind' | undefined,
+  turns = 7,
+) {
+  const root = await mkdtemp(join(tmpdir(), 'dsh-jsonl-tail-seeded-'))
+  const ctx = new Context()
+  onTestFinished(async () => {
+    await ctx.fiber.dispose()
+    await rm(root, { recursive: true, force: true })
+  })
+  await ctx.use(JsonlSessionPersistence, { root, compression })
+  const source = turnLog(turns, 'seed-source')
+  const last = source.at(-1)
+  if (last === undefined) throw new Error('seeded source log has no events')
+  const boundary = last.seq
+  const id = brandString<SessionId>(`seeded-${origin ?? 'fork'}-${compression}`)
+  const header = buildSessionHeader(id, {
+    cwd: '/workspace', isSeeded: true, ...(origin === undefined ? {} : { origin }),
+  })
+  const events = buildForkSeed(source, boundary)
+  const inheritedEventCount = SessionLogOffset(boundary + 1)
+  const handle = await ctx.sessionPersistence.create(header, { inheritedEventCount })
+  await handle.append(events)
+  await handle.flush()
+  await handle.close()
+  return { ctx, id, events, inheritedEventCount }
+}
+
+describe.each(['zstd', 'none'] as const)('seeded JSONL tail read (%s)', (compression) => {
+  it.each([undefined, 'side', 'rewind'] as const)('falls back to the exact validated full read for %s seeded history', async (origin) => {
+    const { ctx, id, events, inheritedEventCount } = await storedSeeded(compression, origin)
+    const tail = await ctx.sessionPersistence.readTail(id, { minTurns: 5 })
+    expect(tail).toBeDefined()
+    if (tail === undefined) return
+    expect(tail.header.isSeeded).toBe(true)
+    expect(tail.header.origin).toBe(origin)
+    expect(tail.inheritedEventCount).toBe(inheritedEventCount)
+    expect(tail.events.at(-1)?.seq).toBe(events.at(-1)?.seq)
+    expect(tail.events[0]?.type).toBe('turn/start')
+    expect(tail.hasMore).toBe(true)
+    expect(tail.cursor).toBe(events.at(-1)?.seq)
+  })
+
+  it('returns a short seeded log whole without a false corruption error', async () => {
+    const { ctx, id, events, inheritedEventCount } = await storedSeeded(compression, 'side', 2)
+    const tail = await ctx.sessionPersistence.readTail(id, { minTurns: 5 })
+    expect(tail).toMatchObject({ inheritedEventCount, hasMore: false, cursor: events.at(-1)?.seq })
+    expect(tail?.events).toHaveLength(events.length)
+  })
+})
+
+describe('plain tail row validation', () => {
+  async function rewriteLastEvent(mutate: (event: Record<string, unknown>) => void) {
+    const { ctx, id } = await stored('none', 7)
+    const snapshot = await ctx.sessionPersistence.stat(id)
+    const path = snapshot?.location?.path
+    expect(path).toBeDefined()
+    if (path === undefined) return { ctx, id, path }
+    const lines = (await readFile(path, 'utf8')).split('\n').filter(Boolean)
+    const last = JSON.parse(lines.at(-1) as string) as Record<string, unknown>
+    mutate(last)
+    lines[lines.length - 1] = JSON.stringify(last)
+    await writeFile(path, lines.join('\n') + '\n')
+    return { ctx, id, path }
+  }
+
+  it('rejects an unknown envelope field in a committed tail row', async () => {
+    const { ctx, id } = await rewriteLastEvent((last) => { last['unexpectedEnvelopeField'] = 1 })
+    await expect(ctx.sessionPersistence.readTail(id, { minTurns: 5 })).rejects.toBeInstanceOf(SessionPersistenceCorruptionError)
+  })
+
+  it('rejects a non-dense tail sequence', async () => {
+    const { ctx, id } = await rewriteLastEvent((last) => { last['seq'] = Number(last['seq']) - 1 })
+    await expect(ctx.sessionPersistence.readTail(id, { minTurns: 5 })).rejects.toBeInstanceOf(SessionPersistenceCorruptionError)
+  })
+
+  it('keeps full-log relationship validation outside the bounded tail contract', async () => {
+    // A command/done row is locally valid; whether its command/run exists depends on the
+    // earlier prefix, which a bounded tail deliberately does not read. The full read rejects it.
+    const { ctx, id } = await rewriteLastEvent((last) => {
+      last['type'] = 'command/done'
+      last['data'] = { commandId: 'not-in-tail', kind: 'success' }
+    })
+    const tail = await ctx.sessionPersistence.readTail(id, { minTurns: 5 })
+    expect(tail?.events.at(-1)?.type).toBe('command/done')
+    await expect(ctx.sessionPersistence.open(id, 'read')).rejects.toBeInstanceOf(SessionPersistenceCorruptionError)
   })
 })

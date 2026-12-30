@@ -250,11 +250,11 @@ export async function createServiceBackedSession(ctx: Context, id: SessionId, me
  * @param ctx - test context; its fiber owns the backend and the directory.
  * @returns the backend's session root directory.
  */
-export async function mountTestPersistence(ctx: Context): Promise<string> {
+export async function mountTestPersistence(ctx: Context, compression: 'zstd' | 'none' = 'none'): Promise<string> {
   const root = await mkdtemp(join(tmpdir(), 'dsh-session-controller-'))
   ctx.effect(() => () => rm(root, { recursive: true, force: true }), 'test-remote.mountTestPersistence()')
   const sessions = join(root, 'sessions')
-  await ctx.use(JsonlSessionPersistence, { root: sessions, compression: 'none' })
+  await ctx.use(JsonlSessionPersistence, { root: sessions, compression })
   return sessions
 }
 

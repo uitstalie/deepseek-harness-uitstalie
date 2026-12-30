@@ -58,6 +58,7 @@ function fixture(running = false) {
     loadOlder: vi.fn(),
     consumeOlder: vi.fn(),
     loadThrough: vi.fn(),
+    retryProjectionRefresh: vi.fn(),
     command: vi.fn(),
   }
   const binding = { session }
