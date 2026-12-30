@@ -3,14 +3,17 @@
 # After editing either side, bring the other along and re-record with:
 #   pnpm run verify-translation-pairing --write docs/design/v4.5/fwk-tool-first.md
 /tool-first-fwk-redesign:
-  en: fa9dc5fb1f7855cb
-  zh: adb8dc0469d28205
+  en: 9843937cc511643f
+  zh: 675d5518773e2ce1
 /tool-first-fwk-redesign/conclusion:
-  en: 30ce162d433a1c3d
-  zh: e69af897846ade22
+  en: d66f4a63bb037c42
+  zh: a742a5f6065b74fa
 /tool-first-fwk-redesign/one-tool-reconciled-per-piece:
   en: e6428b38925440a1
   zh: 434aae996182dc7c
+/tool-first-fwk-redesign/sub-maintenance-items-and-list:
+  en: 0a7823efae110bd2
+  zh: a2cabed650e5ffd3
 /tool-first-fwk-redesign/what-fwk-has-now-and-what-the-redesign-replaces:
   en: 99b7d60db779eb8d
   zh: 3ac35da54c59e4a9
@@ -18,11 +21,11 @@
   en: dfc9b79a5f93feab
   zh: e7d2256d6146b203
 /tool-first-fwk-redesign/writing-rules-are-owned-by-document-owners/fwk-defines-the-writing-rules-for-agents-md-and-index-md:
-  en: 272881f49cbc8777
-  zh: 774b99ae8a6416ca
-/tool-first-fwk-redesign/writing-rules-are-owned-by-document-owners/the-tool-prompt-states-the-writing-rules-and-how-to-correct-content:
-  en: ef05760f819f3e51
-  zh: 21ec312f30d0c90a
+  en: 1b875c00e405906e
+  zh: e96cd146ffcb7bfc
+/tool-first-fwk-redesign/writing-rules-are-owned-by-document-owners/the-tool-prompt-is-a-short-master-command-rule:
+  en: 94863ebbe3944ba4
+  zh: 1d66ae191e764921
 /tool-first-fwk-redesign/writing-rules-are-owned-by-document-owners/writing-rules-for-other-workspace-files-are-defined-by-their-owners:
   en: b64a0a07d30082a9
   zh: 07a40b43ec45d106
@@ -41,18 +44,18 @@
 /tool-first-fwk-redesign/how-the-single-refresh-works:
   en: 76b890cb369c00d7
   zh: 546a65542f56f501
-/tool-first-fwk-redesign/other-subplugins-register-writing-rules-with-fwk-s-refresh-tool:
-  en: b2d52b880f651f64
-  zh: 012a9ac64b84410d
+/tool-first-fwk-redesign/other-subplugins-register-sub-maintenance-items-with-fwk-s-refresh-tool:
+  en: fa8997557f8744e4
+  zh: dc359658cb8b8ef0
 /tool-first-fwk-redesign/what-stays-small-behind-the-one-tool:
-  en: 911ef3dd6193972b
-  zh: aabe5ac46731eec0
+  en: 88917ea6950cf8c2
+  zh: 123ad0d2b00a1196
 /tool-first-fwk-redesign/typical-flows:
-  en: 01094ac5b3bc1fd0
-  zh: adc7f92138a3e3fe
+  en: a163ce091f0ac0f4
+  zh: 5054ea3c0d1537d5
 /tool-first-fwk-redesign/replacement-documentation-and-order:
-  en: f305d63d7d99e4a2
-  zh: 8b33d1738cbaf69f
+  en: cfe8e44a66435865
+  zh: ca31165cf1c214cc
 /tool-first-fwk-redesign/document-set-after-this-rewrite:
   en: 25ddbbb2fabeda30
   zh: b36514ed4dbb8cdc
