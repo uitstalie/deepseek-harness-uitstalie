@@ -3,11 +3,11 @@
 # After editing either side, bring the other along and re-record with:
 #   pnpm run verify-translation-pairing --write docs/design/v4.5/fwk-tool-first.md
 /tool-first-fwk-redesign:
-  en: e42b977375b9ea3c
-  zh: 64b449aaf7de567a
+  en: 9e4a1e5fb28a27c4
+  zh: d07600263c116abb
 /tool-first-fwk-redesign/conclusion:
-  en: 5df5c0e950788bff
-  zh: 0fd132fa89caf5e0
+  en: 1022511198e9e5af
+  zh: 92591668c2c6260d
 /tool-first-fwk-redesign/one-tool-reconciled-per-piece:
   en: 04fd8b8e51566a18
   zh: 2fbae118317b1d3f
@@ -32,9 +32,9 @@
 /tool-first-fwk-redesign/how-the-single-refresh-works:
   en: 3c1a1fa72cad9f64
   zh: 4499bc1052cf429a
-/tool-first-fwk-redesign/other-subplugins-register-prompts-and-callbacks-with-refresh:
-  en: 269220e94b348729
-  zh: 78fa8f647a5b7d20
+/tool-first-fwk-redesign/other-subplugins-register-prompts-and-callbacks-with-fwk-s-refresh-tool:
+  en: f546a46d0c2ae2c3
+  zh: a17aff1e84b3e1a4
 /tool-first-fwk-redesign/what-stays-small-behind-the-one-tool:
   en: e66d60ac5a7f8e5b
   zh: 29bf7f8c863862c7
