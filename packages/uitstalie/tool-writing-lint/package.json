@@ -2,7 +2,7 @@
   "name": "@deepseek-ai/dsh-tool-writing-lint",
   "private": true,
   "description": "Model-facing writing_lint tool: word, sentence, and structure checks from a bundled rules.yaml",
-  "version": "0.4.0-alpha.2",
+  "version": "0.4.1-alpha.1",
   "publishConfig": {
     "access": "public"
   },

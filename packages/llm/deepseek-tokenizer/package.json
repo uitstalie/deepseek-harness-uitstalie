@@ -1,7 +1,7 @@
 {
   "name": "@deepseek-ai/dsh-deepseek-tokenizer",
   "description": "Offline DeepSeek V4 tokenizer: the 128k-vocabulary byte-level BPE asset and counting helpers shared by the token calculator and preset budget gates",
-  "version": "0.4.0-alpha.2",
+  "version": "0.4.1-alpha.1",
   "private": true,
   "type": "module",
   "main": "lib/index.js",
