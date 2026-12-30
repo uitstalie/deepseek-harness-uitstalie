@@ -204,6 +204,30 @@ describe('cold first-history opening', () => {
     await iterator.next()
   })
 
+  it.each(['zstd', 'none'] as const)('opens a %s cold tail when minMessages binds across many short turns', async (compression) => {
+    const f = await fixture(30, { compression, stepsPerTurn: 1 })
+    const abort = new AbortController()
+    onTestFinished(() => { abort.abort() })
+    const iterator = f.web.follow({
+      address: { kind: 'session', sessionId: f.id },
+      maxMessages: 500,
+      turnWindow: { minMessages: 50, minTurns: 5 },
+    }, abort.signal)[Symbol.asyncIterator]()
+    const first = await iterator.next()
+    expect(first.done).toBe(false)
+    const frame = first.value as Extract<SessionFollowFrame, { type: 'snapshot' }>
+    expect(frame.projectionsPending).toBe(true)
+    expect(frame.hasMore).toBe(true)
+    expect(frame.cursor).toBe(f.events.at(-1)?.seq)
+    expect(frame.records[0]?.event.type).toBe('turn/start')
+    expect(frame.records[0]?.event.seq).toBe(30)
+    expect(frame.records.at(-1)?.event.seq).toBe(f.events.at(-1)?.seq)
+    expect(frame.records.filter(record => record.event.type === 'turn/start')).toHaveLength(25)
+    expect(frame.records.filter(record => record.event.type === 'turn/start').length).toBeGreaterThanOrEqual(5)
+    abort.abort()
+    await iterator.next()
+  })
+
   it('applies maxMessages to the cold tail page and keeps hasMore true', async () => {
     const f = await fixture(7)
     const abort = new AbortController()

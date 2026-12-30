@@ -3,7 +3,7 @@ import { SessionFormatEventCollector } from '@deepseek-ai/dsh-session-format'
 import type { SessionFormatEvent, SessionFormatJsonObject } from '@deepseek-ai/dsh-session-format'
 import { sessionFormatCatalog } from '@deepseek-ai/dsh-session-format-catalog'
 import { releasedV2SessionFormatCodec } from '@deepseek-ai/dsh-session-format-v2-to-v3'
-import { assertReleasedV4Header, assertV4RowAdmission, releasedV4SessionFormatCodec, restoreReleasedV4Artifact } from '../src/index.ts'
+import { assertReleasedV4Header, assertV4RowAdmission, decodeReleasedV4EventRow, releasedV4SessionFormatCodec, restoreReleasedV4Artifact } from '../src/index.ts'
 
 const header = { version: 4, id: 'parent', createdAt: 1, isSeeded: false, delegationDepth: 0 }
 const fact: SessionFormatEvent = { type: 'feedback/record', seq: 0, time: 1, data: { text: 'retained' } }
@@ -69,6 +69,15 @@ describe('V4 framing and restoration', () => {
     for (const [value, message] of malformed) {
       expect(() => { assertReleasedV4Header(value) }).toThrow(message)
     }
+  })
+
+  it('rejects a session/end-seed row whose data is not an object', () => {
+    for (const data of [5, null, [], 'text']) {
+      expect(() => decodeReleasedV4EventRow({ type: 'session/end-seed', seq: 0, time: 1, data }, 0))
+        .toThrow('session/end-seed 0 data must be an object')
+    }
+    expect(decodeReleasedV4EventRow({ type: 'session/end-seed', seq: 0, time: 1, data: {} }, 0))
+      .toMatchObject({ type: 'session/end-seed', data: {} })
   })
 
   it('rejects released wrapper rows before structural recovery can admit them', () => {

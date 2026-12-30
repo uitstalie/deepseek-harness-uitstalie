@@ -98,12 +98,17 @@ export function assertV4RowAdmission(row: unknown, knownEventTypes?: ReadonlySet
 /**
  * Strictly decode one native V4 physical event row without dense file-position state.
  * Admission runs first so the physical envelope and V4 retired syntax are checked before
- * source-event ranges are expanded at the row's absolute sequence number.
+ * source-event ranges are expanded at the row's absolute sequence number. Row-local
+ * end-seed payload validation matches the strict stateful decoder.
  * @param value - parsed physical row.
  * @param rowIndex - absolute row ordinal used in diagnostics and source-range bounds.
  * @returns the decoded logical event exactly as the strict V4 codec produces it.
  */
 export function decodeReleasedV4EventRow(value: unknown, rowIndex: number): SessionFormatEvent {
   assertV4RowAdmission(value)
-  return decodeReleasedV2EventRow(value, rowIndex)
+  const event = decodeReleasedV2EventRow(value, rowIndex)
+  if (event.type === 'session/end-seed' && !isSessionFormatJsonObject(event.data)) {
+    throw new SessionFormatError(`session/end-seed ${event.seq} data must be an object`)
+  }
+  return event
 }

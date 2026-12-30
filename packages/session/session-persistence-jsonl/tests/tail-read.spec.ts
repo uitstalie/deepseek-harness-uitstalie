@@ -9,7 +9,7 @@ import { brandString } from '@deepseek-ai/dsh-brand'
 import { createMessage, createUserMessage } from '@deepseek-ai/dsh-llm'
 import { buildForkSeed, buildSessionHeader, SessionLogOffset, type SessionEvent, type SessionId } from '@deepseek-ai/dsh-session'
 import * as JsonlSessionPersistence from '@deepseek-ai/dsh-session-persistence-jsonl'
-import { SessionPersistenceCorruptionError } from '@deepseek-ai/dsh-session-persistence'
+import { SessionPersistenceCorruptionError, sliceSessionTail } from '@deepseek-ai/dsh-session-persistence'
 import { createDetachedSession } from '@deepseek-ai/dsh-agent-loop-testkit'
 import { meta } from '../../session-persistence/tests/contract.ts'
 import { eventLines, logPath, toHeaderLine } from '../src/format.ts'
@@ -38,6 +38,33 @@ function turnLog(turns: number, id = 'tail-target'): SessionEvent[] {
   return [...session.snapshotEvents()]
 }
 
+function turnLogWithSteps(stepsPerTurn: readonly number[], id = 'tail-target', prefixEndSeed = false): SessionEvent[] {
+  const session = createDetachedSession(brandString<SessionId>(id))
+  if (prefixEndSeed) session.append('session/end-seed', {})
+  for (const [index, steps] of stepsPerTurn.entries()) {
+    const turn = index + 1
+    session.append('turn/start', { turn })
+    session.append('user/message', createUserMessage({
+      content: [{ type: 'text', text: `prompt ${String(turn)}` }],
+      source: { kind: 'user' },
+    }), { surfaceOp: 'append' })
+    for (let step = 1; step <= steps; step += 1) {
+      session.append('step/start', { turn, step })
+      session.append('assistant/message', {
+        stream: [], turn, step,
+        message: createMessage({
+          role: 'assistant',
+          content: [{ type: 'text', text: `reply ${String(turn)}.${String(step)}` }],
+          source: { kind: 'model', provider: 'test', model: 'test' },
+        }),
+      }, { surfaceOp: 'append' })
+      session.append('step/end', { turn, step })
+    }
+    session.append('turn/end', { turn, reason: { kind: 'completed' } })
+  }
+  return [...session.snapshotEvents()]
+}
+
 async function stored(compression: 'zstd' | 'none', turns: number) {
   const root = await mkdtemp(join(tmpdir(), 'dsh-jsonl-tail-'))
   const ctx = new Context()
@@ -56,6 +83,22 @@ async function stored(compression: 'zstd' | 'none', turns: number) {
   return { ctx, root, id, events }
 }
 
+async function storedFromEvents(compression: 'zstd' | 'none', events: SessionEvent[]) {
+  const root = await mkdtemp(join(tmpdir(), 'dsh-jsonl-tail-'))
+  const ctx = new Context()
+  onTestFinished(async () => {
+    await ctx.fiber.dispose()
+    await rm(root, { recursive: true, force: true })
+  })
+  await ctx.use(JsonlSessionPersistence, { root, compression })
+  const id = brandString<SessionId>('tail-target')
+  const handle = await ctx.sessionPersistence.create(meta('tail-target', '/workspace'))
+  if (events.length > 0) await handle.append(events)
+  await handle.flush()
+  await handle.close()
+  return { ctx, id, events }
+}
+
 describe.each(['zstd', 'none'] as const)('JSONL tail read (%s)', (compression) => {
   it('returns the last five complete turns and reports older events', async () => {
     const { ctx, id, events } = await stored(compression, 7)
@@ -72,6 +115,82 @@ describe.each(['zstd', 'none'] as const)('JSONL tail read (%s)', (compression) =
     for (let index = 1; index < tail.events.length; index += 1) {
       expect(tail.events[index]?.seq).toBe((tail.events[index - 1]?.seq ?? -1) + 1)
     }
+  })
+
+  it('keeps the default message-bound cut on a turn boundary', async () => {
+    const { ctx, id, events } = await stored(compression, 30)
+    const tail = await ctx.sessionPersistence.readTail(id, { minTurns: 5, minMessages: 50 })
+    expect(tail).toBeDefined()
+    if (tail === undefined) return
+    const expected = sliceSessionTail(events, 5, 50)
+    expect(tail.events).toEqual(expected.events)
+    expect(tail.hasMore).toBe(expected.hasMore)
+    expect(tail.hasMore).toBe(true)
+    expect(tail.cursor).toBe(events.at(-1)?.seq)
+    expect(tail.events[0]?.type).toBe('turn/start')
+    expect(tail.events[0]?.seq).toBe(30)
+    expect(tail.events.filter(event => event.type === 'turn/start')).toHaveLength(25)
+    expect(tail.events.filter(event => event.type === 'turn/start').length).toBeGreaterThanOrEqual(5)
+  })
+
+  it.each([
+    { minTurns: 5, minMessages: 10, turns: 5, hasMore: true },
+    { minTurns: 5, minMessages: 11, turns: 6, hasMore: true },
+    { minTurns: 5, minMessages: 22, turns: 11, hasMore: true },
+    { minTurns: 5, minMessages: 23, turns: 12, hasMore: false },
+    { minTurns: 5, minMessages: 24, turns: 12, hasMore: false },
+    { minTurns: 5, minMessages: 25, turns: 12, hasMore: false },
+    { minTurns: 13, minMessages: 0, turns: 12, hasMore: false },
+  ])('matches the shared tail slice at the minTurns/minMessages boundary %j', async (options) => {
+    const { ctx, id, events } = await stored(compression, 12)
+    const tail = await ctx.sessionPersistence.readTail(id, options)
+    expect(tail).toBeDefined()
+    if (tail === undefined) return
+    const expected = sliceSessionTail(events, options.minTurns, options.minMessages)
+    expect(tail.events).toEqual(expected.events)
+    expect(tail.hasMore).toBe(options.hasMore)
+    expect(tail.hasMore).toBe(expected.hasMore)
+    expect(tail.cursor).toBe(events.at(-1)?.seq)
+    expect(tail.events.filter(event => event.type === 'turn/start')).toHaveLength(options.turns)
+    expect(tail.events[0]?.type).toBe('turn/start')
+    if (!tail.hasMore) expect(tail.events[0]?.seq).toBe(0)
+  })
+
+  it('reaches the enclosing turn start across a long turn when minMessages binds', async () => {
+    const events = turnLogWithSteps([59, 1, 1, 1, 1, 1], 'tail-target', true)
+    const { ctx, id } = await storedFromEvents(compression, events)
+    const tail = await ctx.sessionPersistence.readTail(id, { minTurns: 5, minMessages: 50 })
+    expect(tail).toBeDefined()
+    if (tail === undefined) return
+    const expected = sliceSessionTail(events, 5, 50)
+    expect(tail.events).toEqual(expected.events)
+    expect(tail.hasMore).toBe(true)
+    expect(tail.events[0]?.type).toBe('turn/start')
+    expect(tail.events[0]?.seq).toBe(1)
+    expect(tail.events.filter(event => event.type === 'turn/start')).toHaveLength(6)
+  })
+
+  it('allows a non-turn-start prefix when the whole log is returned', async () => {
+    const events = turnLogWithSteps([1, 1, 1, 1, 1, 1], 'tail-target', true)
+    expect(events[0]?.type).toBe('session/end-seed')
+    const { ctx, id } = await storedFromEvents(compression, events)
+    const tail = await ctx.sessionPersistence.readTail(id, { minTurns: 10 })
+    expect(tail).toBeDefined()
+    if (tail === undefined) return
+    expect(tail.events).toEqual(events)
+    expect(tail.hasMore).toBe(false)
+    expect(tail.events[0]?.type).toBe('session/end-seed')
+    expect(tail.cursor).toBe(events.at(-1)?.seq)
+  })
+
+  it('returns a log without any turn/start whole', async () => {
+    const session = createDetachedSession(brandString<SessionId>('tail-target'))
+    session.append('session/end-seed', {})
+    const events = [...session.snapshotEvents()]
+    const { ctx, id } = await storedFromEvents(compression, events)
+    const tail = await ctx.sessionPersistence.readTail(id, { minTurns: 5, minMessages: 50 })
+    expect(tail).toMatchObject({ hasMore: false, cursor: 0 })
+    expect(tail?.events).toEqual(events)
   })
 
   it('returns the whole short log and an empty log truthfully', async () => {
@@ -212,6 +331,16 @@ describe('plain tail row validation', () => {
   it('rejects a non-dense tail sequence', async () => {
     const { ctx, id } = await rewriteLastEvent((last) => { last['seq'] = Number(last['seq']) - 1 })
     await expect(ctx.sessionPersistence.readTail(id, { minTurns: 5 })).rejects.toBeInstanceOf(SessionPersistenceCorruptionError)
+  })
+
+  it.each([5, null, [], 'text'])('rejects a session/end-seed tail row whose data is not an object: %j', async (data) => {
+    const { ctx, id } = await rewriteLastEvent((last) => {
+      last['type'] = 'session/end-seed'
+      last['data'] = data
+    })
+    await expect(ctx.sessionPersistence.readTail(id, { minTurns: 5 }))
+      .rejects.toThrow(/session\/end-seed \d+ data must be an object/)
+    await expect(ctx.sessionPersistence.open(id, 'read')).rejects.toBeInstanceOf(SessionPersistenceCorruptionError)
   })
 
   it('keeps full-log relationship validation outside the bounded tail contract', async () => {

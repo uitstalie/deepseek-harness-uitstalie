@@ -819,9 +819,13 @@ export class JsonlSessionPersistence extends SessionPersistence {
       const event = parseTailEventLine(line.toString('utf8'), meta, path, scan.nextExpectedSeq)
       scan.nextExpectedSeq = event.seq - 1
       reversed.push(event)
-      if (event.type === 'turn/start') scan.turns += 1
       if (event.type === 'user/message' || event.type === 'assistant/message') scan.messages += 1
-      if (scan.turns >= options.minTurns && scan.messages >= minMessages) scan.enough = true
+      // Stop only at the same turn boundary sliceSessionTail cuts on; stopping mid-turn
+      // would return a slice starting after an older turn's turn/start.
+      if (event.type === 'turn/start') {
+        scan.turns += 1
+        if (scan.turns >= options.minTurns && scan.messages >= minMessages) scan.enough = true
+      }
     }
     const takePending = (): Buffer => {
       const parts = pendingFragments.splice(0)
@@ -928,18 +932,24 @@ export class JsonlSessionPersistence extends SessionPersistence {
     const reversed: SessionEvent[] = []
     let turns = 0
     let messages = 0
+    let enough = false
     let nextExpectedSeq: number | undefined
     // The final newline terminates the last complete record; an unterminated fragment is torn.
     let bodyEnd = bytes.lastIndexOf(0x0A)
-    while (bodyEnd > headerEnd && (turns < options.minTurns || messages < minMessages)) {
+    while (bodyEnd > headerEnd && !enough) {
       options.signal?.throwIfAborted()
       const lineStart = bytes.lastIndexOf(0x0A, bodyEnd - 1) + 1
       if (lineStart <= headerEnd) break
       const event = parseTailEventLine(bytes.toString('utf8', lineStart, bodyEnd), meta, path, nextExpectedSeq)
       nextExpectedSeq = event.seq - 1
       reversed.push(event)
-      if (event.type === 'turn/start') turns += 1
       if (event.type === 'user/message' || event.type === 'assistant/message') messages += 1
+      // Stop only at the same turn boundary sliceSessionTail cuts on; stopping mid-turn
+      // would return a slice starting after an older turn's turn/start.
+      if (event.type === 'turn/start') {
+        turns += 1
+        if (turns >= options.minTurns && messages >= minMessages) enough = true
+      }
       bodyEnd = lineStart - 1
     }
     reversed.reverse()
