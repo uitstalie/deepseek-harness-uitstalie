@@ -2,7 +2,7 @@
 
 [English](README.md) | 中文
 
-> 2026-12-30（FWK 设计重写）：用户否决了此前的 FWK 设计，相关改动已丢弃。完整替代方案见 [以工具为中心的 FWK 重设计](fwk-tool-first.zh.md)：模型只看到一个 `refresh` 工具，它同时处理必要文件缺失时的初始化和按当前工作区刷新生成的指引。其他子插件把自己文件的提示词和回调注册到 FWK 的 refresh 工具，展示写作规则与来源。指南、索引、文档、目录和归档的拆分留在内部。只有原生对 `AGENTS.md` 的加载是自动的；规则是普通工作区文档，由只被 `AGENTS.md` 引用的 `.dsh/workspace/index.md` 管理，FWK 绝不把规则或文档注入每次请求。较早的 FWK 设计记录在重设计落地前仍是当前实现和历史材料。本文仅设计，不授权实施。
+> 2026-12-31（FWK 设计拆分）：用户要求按子命令拆分 FWK 设计。[以工具为中心的 FWK 重设计](fwk-tool-first.zh.md) 是总命令与路由外壳设计：`refresh` 只提供 `list`（子维护项、总数、所有者、说明）与 `help`（子项参数与说明），子插件自行定义子项参数、写作规范、校验逻辑与子项操作。[refresh project_overview 子命令](refresh-project-overview.zh.md) 设计对 `AGENTS.md` 与 `.dsh/workspace/index.md` 的维护，包括阻断失败写入的机械格式 lint 脚本；[refresh state.json](refresh-state-json.zh.md) 设计 `.dsh/state.json` 中按子命令的 `sha256` 条目。只有原生对 `AGENTS.md` 的加载是自动的；规则是普通工作区文档，由只被 `AGENTS.md` 引用的 `.dsh/workspace/index.md` 管理，FWK 绝不把规则或文档注入每次请求。较早的 FWK 设计记录在重设计落地前仍是当前实现和历史材料。本文仅设计，不授权实施。
 
 > 状态（2026-12-27）：自研插件外置、通用贡献组织者与只读 doctor、refresh/refresh_global、隐藏 Goal 命令与工具均已实施，相关决策已冻结或已记录，没有开放的设计问题。派发控制与全局总览已在源码及 `origin/cli-desktop` 中实现并有离线测试覆盖；最终的隔离场景重放与完成通知噪音观察尚未执行，需授权后进行。当前安装的 Windows 构建包含插件外置、doctor、writing-lint 与 refresh/refresh_global，不包含隐藏 Goal 或派发控制。三项优化项并未全部关闭：旧会话首开卸载策略与意图检查工具必要性仍待评估；独立 writing-lint 插件已交付并安装，每次 lint 成功结果都会交付 `prompt_only` 规则且不设硬门禁，但写作规范与检索优化项整体仍未关闭（确认记录账本、面向读者固定引导段与 `.doc`/`.pdf` 转换仍未实现或未决定，规则仍以中文为主）。原子动作审计的 P1 已全部修复或撤回；保留的 P2/P3 是待用户审阅与选择的改进方向，尚未批准、尚未实施。｜历史：2026-12-20 用户指示将 v4.5 作为下一个大迭代目标；2026-12-21 外置设计定稿；2026-12-22 最终确认与归属决策冻结；2026-12-23 分组增补将 `uitstalie-dsh` 并入 `uitstalie-fwk-core`，自研插件外置完成八个 bundle、将工作区存储路由与镜像拆为内置组件并移除 `common-view`；2026-12-24 原子动作审查完成，报告见 [插件原子动作审查报告](plugin-atomic-action-audit.zh.md)。
 
@@ -90,11 +90,23 @@
 
 ### 以工具为中心的 FWK 重设计
 
-- 状态：覆盖整个 FWK 的重设计草案，待评审；未实施｜2026-12-30｜用户否决了此前的 FWK 重设计，丢弃相关改动，并要求整个 FWK 围绕工具重新设计。本文是 FWK 的唯一目标设计；较早的 FWK 设计记录在替换代码落地前描述当前实现与历史。
-- 工具面：模型只看到一个 `refresh` 工具。它把每份 FWK 管理的输出与当前工作区核对：首次使用或文件缺失时生成缺失部分，生成输出不一致时刷新，已一致则保留。`init` 是同一工具内部的路径，不是单独的工具或参数。指南、索引、文档、规则、目录、归档和诊断都留在内部。
-- 所有者子插件：其他子插件把自己文件的提示词和回调注册到 FWK 拥有的 `refresh` 工具。每段提示词说明这些文件的写作规则和来源；回调读取该来源，返回期望输出和来源信息，由该工具校验并提交。所有者卸载或失败时，其现有文件保持原样。
-- 替换关系：规则是 `.dsh/workspace/docs/` 下的普通工作区文档，由只被 `AGENTS.md` 引用、从不自动注入的 `.dsh/workspace/index.md` 管理。只有原生对 `AGENTS.md` 的加载是自动的。`workspace_index`、`manage_rules`、`manage_skills`、旧 `refresh` 的退场含义、其共享 `refresh-core` 内核、`refresh_global`、`agent-instructions-plus` 的规则注入，以及 `doctor` 作为 FWK 模型工具的用法，都按设计被取代或退场。原子写、短暂串行、确定性比较和生成内容归档只在 `refresh` 需要时存在。
-- 文档：[以工具为中心的 FWK 重设计](fwk-tool-first.zh.md)。文档记录单工具面、所有者子插件贡献契约、每段提示词措辞、完整的当前到目标替换表、最小机制、典型流程，以及随代码更新文档的实施顺序。
+- 状态：完整的 FWK 总命令设计草案，待评审；未实施｜2026-12-31｜用户否决了此前的 FWK 重设计，并要求按子命令拆分设计。本文是 FWK 工具面与外壳的总设计；较早的 FWK 设计记录在替换代码落地前描述当前实现与历史。
+- 工具面：模型只看到一个 `refresh` 工具，它作为总命令与路由外壳只提供 `list`（子维护项、总数、所有者、说明）与 `help`（子项参数与说明）。子插件定义每个子项的参数、写作规范、校验逻辑与子项操作；`refresh` 路由调用并返回子项结果。`init` 是各子项内部的路径，不是单独的工具或参数。指南、索引、文档、规则、目录、归档和诊断都留在内部。
+- 所有者子插件：其他子插件向 FWK 拥有的 `refresh` 工具注册子维护项，定义子项名、所有者、说明、参数、拥有的文件、写作规范、校验逻辑与操作。所有者卸载或失败时，其现有文件与状态条目保持原样。
+- 替换关系：规则是 `.dsh/workspace/docs/` 下的普通工作区文档，由只被 `AGENTS.md` 引用、从不自动注入的 `.dsh/workspace/index.md` 管理。只有原生对 `AGENTS.md` 的加载是自动的。`workspace_index`、`manage_rules`、`manage_skills`、旧 `refresh` 的退场含义、其共享 `refresh-core` 内核、`refresh_global`、`agent-instructions-plus` 的规则注入、`doctor` 作为 FWK 模型工具的用法，以及 `.dsh/fwk-state.json`，都按设计被取代或退场。原子写、短暂串行、按子命令的 `.dsh/state.json` 条目与生成内容归档只在子项需要时存在。
+- 文档：[以工具为中心的 FWK 重设计](fwk-tool-first.zh.md)，内置子项见 [refresh project_overview 子命令](refresh-project-overview.zh.md)，状态文件见 [refresh state.json](refresh-state-json.zh.md)。文档记录总命令外壳、所有者子插件贡献约定、提示词措辞、完整的当前到目标替换表、最小机制、典型流程，以及随代码更新文档的实施顺序。
+
+### refresh project_overview 子命令
+
+- 状态：设计草案，待评审；未实施｜2026-12-31｜针对 `AGENTS.md` 与 `.dsh/workspace/index.md` 的 FWK 内置子维护项；不改变代码、lint 脚本或工作区数据。
+- 范围：子项参数（`files`）、初始化与更新行为、此前的内容与组织规则、以诊断阻断失败写入的确定性机械格式 lint 脚本（`P1`–`P9`）、结果报告与 `project_overview` 状态条目；假设待用户决定。
+- 文档：[refresh project_overview 子命令](refresh-project-overview.zh.md)。
+
+### refresh state.json
+
+- 状态：设计草案，待评审；未实施｜2026-12-31｜以 `.dsh/state.json` 中按子命令的条目取代 `.dsh/fwk-state.json` 中整个 `.dsh` 的单一 ID；不改变代码或工作区数据。
+- 范围：文件位置与 JSON 结构、按子命令的条目、`project_overview` 覆盖范围与计算、读取、比较与更新时机、外部修改检测，以及未变化不写盘；假设待用户决定。
+- 文档：[refresh state.json](refresh-state-json.zh.md)。
 
 ## 审查项
 

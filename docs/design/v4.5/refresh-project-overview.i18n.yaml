@@ -1,0 +1,28 @@
+# Bilingual-pair consistency record for refresh-project-overview.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write docs/design/v4.5/refresh-project-overview.md
+/refresh-project-overview-subcommand:
+  en: 5f2e8b5a5e23538a
+  zh: c74d43bdfec8eb84
+/refresh-project-overview-subcommand/scope:
+  en: 7a3eea865c4cf75f
+  zh: a9b29f4857b5efd7
+/refresh-project-overview-subcommand/parameters-and-invocation:
+  en: 955f78c09b550808
+  zh: 74dc38a81389b247
+/refresh-project-overview-subcommand/initialization-and-update-behavior:
+  en: a13b1f2f62ea356c
+  zh: d86e8cecc6b23a2b
+/refresh-project-overview-subcommand/content-and-organization-rules:
+  en: d2d5715363f46c0c
+  zh: 202d7cfbbebfc04f
+/refresh-project-overview-subcommand/mechanical-format-lint:
+  en: a33a7670417adcca
+  zh: d04276dd45afe37d
+/refresh-project-overview-subcommand/results-and-state-update:
+  en: 60cbe03399c7d0a3
+  zh: 3402d3afebd6b049
+/refresh-project-overview-subcommand/assumptions-awaiting-decision:
+  en: 0389781b38f3a307
+  zh: 0c1c4e83947da4f2
