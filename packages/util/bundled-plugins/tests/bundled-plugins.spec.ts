@@ -1,7 +1,8 @@
 import { createHash } from 'node:crypto'
 import { execFileSync, spawnSync } from 'node:child_process'
 import {
-  cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, symlinkSync, utimesSync, writeFileSync,
+  cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, symlinkSync, utimesSync,
+  writeFileSync,
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
@@ -917,6 +918,28 @@ describe('verified tarball materialization reuse', () => {
     expect(extractionInvocations()).toHaveLength(8)
     expect(tarInvocations()).toHaveLength(8)
     expect(existsSync(join(packageDir(desktop, WRITING_BUNDLE), 'package.json'))).toBe(true)
+  })
+
+  it('keeps an existing identical installed tree on a cold process instead of replacing it', () => {
+    const root = tmp()
+    const { anchor } = writePackagedDefaults(root)
+    const source = writeProfile(root, 'web')
+    expect(ensureDefaultBundledPlugins({ profileName: 'web', profileDir: source, installAnchor: anchor })).toEqual([...DEFAULT_BUNDLES])
+
+    // Simulate a later application process: a new profile path has no process-local reuse record.
+    const dir = join(root, 'profiles', 'cold-process')
+    cpSync(source, dir, { recursive: true })
+    const readyFiles = DEFAULT_BUNDLES.map(name => join(packageDir(dir, name), 'package.json'))
+    const old = new Date('2020-01-02T03:04:05.000Z')
+    for (const path of readyFiles) utimesSync(path, old, old)
+    const mtimes = new Map(readyFiles.map(path => [path, statSync(path).mtimeMs]))
+
+    vi.mocked(spawnSync).mockClear()
+    expect(ensureDefaultBundledPlugins({ profileName: 'web', profileDir: dir, installAnchor: anchor })).toEqual([])
+    // A cold process still verifies and extracts to staging; identical installed trees are never moved or replaced.
+    expect(extractionInvocations()).toHaveLength(8)
+    for (const path of readyFiles) expect(statSync(path).mtimeMs).toBe(mtimes.get(path))
+    expect(readdirSync(dirname(packageDir(dir, BUNDLE))).filter(name => name.includes('.old-'))).toEqual([])
   })
 
   it('rejects missing, non-regular, and modified source tarballs before reusing a verified tree', () => {

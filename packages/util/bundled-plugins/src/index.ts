@@ -12,7 +12,7 @@
 
 import { createHash } from 'node:crypto'
 import {
-  existsSync, globSync, lstatSync, mkdirSync, readdirSync, readFileSync, readlinkSync, realpathSync, renameSync, rmSync,
+  existsSync, globSync, lstatSync, mkdirSync, readdirSync, readFileSync, readlinkSync, realpathSync, rmSync,
   symlinkSync, writeFileSync,
 } from 'node:fs'
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
@@ -20,6 +20,7 @@ import { spawnSync } from 'node:child_process'
 import { gunzipSync } from 'node:zlib'
 import type { DshBundleCleanupEntry, DshBundleExternalCleanupEntry } from '@deepseek-ai/dsh-package-manifest'
 import { HarnessError } from '@deepseek-ai/dsh-error'
+import { removeGeneratedTree, renameWithRetry } from './retry.ts'
 
 /** Directory beside the running DSH package that carries bundled plugin tarballs. */
 export const BUNDLED_PLUGINS_DIR = 'plugin-packages'
@@ -342,7 +343,7 @@ function writeJsonAtomic(path: string, value: unknown): void {
   mkdirSync(dirname(path), { recursive: true })
   const temporary = `${path}.${process.pid}.${Date.now()}.tmp`
   writeFileSync(temporary, `${JSON.stringify(value, undefined, 2)}\n`, { mode: 0o600 })
-  renameSync(temporary, path)
+  renameWithRetry(temporary, path)
 }
 
 interface ProfileMarker {
@@ -613,19 +614,57 @@ function materializeTarball(tarball: string, profileDir: string, record: Bundled
     if (!isRecord(manifest) || manifest.name !== record.name || manifest.version !== record.version) {
       throw new BundledPluginError(`bundled-plugins: extracted ${record.file} is not ${record.name}@${record.version}`, 'materialize')
     }
+    // A new host process has no reuse record, but the installed tree may already match this tarball exactly.
+    // Reusing it avoids replacing a directory that another process may still have open on Windows.
+    const extractedDigest = digestMaterializedTree(extracted)
+    if (existsSync(destination)) {
+      let currentDigest: string | undefined
+      try {
+        currentDigest = digestMaterializedTree(destination)
+      } catch {
+        // Missing, unreadable, or altered installed content cannot be reused and is replaced below.
+      }
+      if (currentDigest === extractedDigest) return
+    }
     mkdirSync(dirname(destination), { recursive: true })
     const backup = `${destination}.old-${process.pid}-${Date.now()}`
     const hadDestination = existsSync(destination)
-    if (hadDestination) renameSync(destination, backup)
+    if (hadDestination) {
+      try {
+        renameWithRetry(destination, backup)
+      } catch (error) {
+        throw new BundledPluginError(`bundled-plugins: cannot move the existing ${record.name} aside for replacement: ${String(error)}`, 'materialize')
+      }
+    }
     try {
-      renameSync(extracted, destination)
+      renameWithRetry(extracted, destination)
     } catch (error) {
-      if (hadDestination) renameSync(backup, destination)
+      if (hadDestination) {
+        try {
+          renameWithRetry(backup, destination)
+        } catch (rollbackError) {
+          throw new BundledPluginError(
+            `bundled-plugins: cannot place ${record.name} in the profile: ${String(error)}; restoring the previous package also failed: ${String(rollbackError)}; the previous package remains at ${backup}`,
+            'materialize',
+          )
+        }
+      }
       throw new BundledPluginError(`bundled-plugins: cannot place ${record.name} in the profile: ${String(error)}`, 'materialize')
     }
-    if (hadDestination) rmSync(backup, { recursive: true, force: true })
+    if (hadDestination) {
+      try {
+        removeGeneratedTree(backup)
+      } catch (error) {
+        // The new package is already in place; a lingering backup is reported for cleanup and must not abort startup.
+        console.warn(`bundled-plugins: installed ${record.name}@${record.version} but could not remove the previous copy at ${backup}: ${String(error)}`)
+      }
+    }
   } finally {
-    rmSync(staging, { recursive: true, force: true })
+    try {
+      removeGeneratedTree(staging)
+    } catch (error) {
+      console.warn(`bundled-plugins: cannot remove materialization staging directory ${staging}: ${String(error)}`)
+    }
   }
 }
 
@@ -721,7 +760,7 @@ function copyTarball(source: string, profileDir: string, file: string): string {
   }
   const temporary = `${destination}.${process.pid}.${Date.now()}.tmp`
   writeFileSync(temporary, readFileSync(source))
-  renameSync(temporary, destination)
+  renameWithRetry(temporary, destination)
   return destination
 }
 
