@@ -2,6 +2,8 @@
 
 [English](README.md) | 中文
 
+> 2026-12-30（FWK 设计重写）：用户否决了此前的 FWK 设计，相关改动已丢弃。完整替代方案见 [以工具为中心的 FWK 重设计](fwk-tool-first.zh.md)：五个工具承载整个 FWK 工具面，工具提示词用简短祈使句说明规则和原因，详细规则放在通过索引到达的专用文档里，修订、候选、归档、版本或租约只为需要它的工具存在。较早的 FWK 设计记录在重设计落地前仍是当前实现和历史材料，不构成第二份目标设计。本文仅设计，不授权实施。
+
 > 状态（2026-12-27）：自研插件外置、通用贡献组织者与只读 doctor、refresh/refresh_global、隐藏 Goal 命令与工具均已实施，相关决策已冻结或已记录，没有开放的设计问题。派发控制与全局总览已在源码及 `origin/cli-desktop` 中实现并有离线测试覆盖；最终的隔离场景重放与完成通知噪音观察尚未执行，需授权后进行。当前安装的 Windows 构建包含插件外置、doctor、writing-lint 与 refresh/refresh_global，不包含隐藏 Goal 或派发控制。三项优化项并未全部关闭：旧会话首开卸载策略与意图检查工具必要性仍待评估；独立 writing-lint 插件已交付并安装，每次 lint 成功结果都会交付 `prompt_only` 规则且不设硬门禁，但写作规范与检索优化项整体仍未关闭（确认记录账本、面向读者固定引导段与 `.doc`/`.pdf` 转换仍未实现或未决定，规则仍以中文为主）。原子动作审计的 P1 已全部修复或撤回；保留的 P2/P3 是待用户审阅与选择的改进方向，尚未批准、尚未实施。｜历史：2026-12-20 用户指示将 v4.5 作为下一个大迭代目标；2026-12-21 外置设计定稿；2026-12-22 最终确认与归属决策冻结；2026-12-23 分组增补将 `uitstalie-dsh` 并入 `uitstalie-fwk-core`，自研插件外置完成八个 bundle、将工作区存储路由与镜像拆为内置组件并移除 `common-view`；2026-12-24 原子动作审查完成，报告见 [插件原子动作审查报告](plugin-atomic-action-audit.zh.md)。
 
 > 2026-12-26：用户架构决定把 `@deepseek-ai/dsh-uitstalie-fwk-core` 作为提供 prompt 接口点的底层插件，其他所有自研插件都依赖它。其余七个 bundle 都声明对 FWK core 的 `dsh.bundle.requires`，Web/Desktop 默认列表以 FWK core 开头；`dafeiyu` 拥有宿主层中立 `name` 兜底与按 agent 的 `promptVariables` 接口点，personality 通过该接口点贡献配置名或缺省名，使含 `{{name}}` 的模板在 personality 停用、卸载或重载期间仍可组装。实现与测试位于源码和 `origin/cli-desktop`；设计见 [自研插件外置为可安装 bundle](uitstalie-plugin-externalization.zh.md) 与 [通用贡献组织者与只读 doctor 诊断](contribution-organizer-and-doctor.zh.md)。
@@ -88,9 +90,10 @@
 
 ### 以工具为中心的 FWK 重设计
 
-- 状态：设计草案，待评审；未实施｜2026-12-30｜此前的 FWK 重设计被否决，改动已丢弃。这份替代设计从 Agent 调用的工具开始；存储、修订、锁和格式规则只根据工具实际要做的事决定。
-- 方向：`fwk_guide` 维护 `AGENTS.md` 中每次加载的简短指南，`fwk_index` 维护 `.dsh/workspace/index.md` 这份地图，`fwk_doc` 和 `fwk_dir` 维护地图背后的专用文档与主题目录。工具提示词用简短祈使句说明规则并给出原因；详细规则留在被引用的文档里。
-- 文档：[以工具为中心的 FWK 重设计](fwk-tool-first.zh.md)。文档记录工具先行的设计顺序、每个工具承载的提示词、规则如何沿工具路径被读取和编写、每项操作需要的最小保障，以及分阶段的评审与实施顺序。
+- 状态：覆盖整个 FWK 的重设计草案，待评审；未实施｜2026-12-30｜用户否决了此前的 FWK 重设计，丢弃相关改动，并要求整个 FWK 围绕工具重新设计。本文是 FWK 的唯一目标设计；较早的 FWK 设计记录在替换代码落地前描述当前实现与历史。
+- 完整目标工具面：`fwk_guide` 维护 `AGENTS.md` 中每次加载的简短指南；`fwk_index` 维护 `.dsh/workspace/index.md` 这份地图；`fwk_doc` 维护 `.dsh/workspace/docs/` 下的详细文档；`fwk_dir` 整理它们的主题目录；`fwk_retire` 归档并退场被替换的文档。`doctor` 保持只读诊断，不承载规则。
+- 替换关系：设计同时说明当前已发布的工具何去何从，包括 `workspace_index`、`manage_rules`、`manage_skills`、`refresh`、`refresh_global` 和共享 refresh 内核。工具提示词用简短祈使句说明规则和原因；详细规则放在被引用的文档里。修订、短暂互斥、带过期的一次性候选、归档、版本和租约只在具体工具需要时引入。
+- 文档：[以工具为中心的 FWK 重设计](fwk-tool-first.zh.md)。文档记录当前到目标的替换表、每个工具的提示词措辞、规则如何沿阅读与编写路径传递、各工具的最小机制、退场与恢复、doctor 与宿主接线，以及随代码更新文档的实施顺序。
 
 ## 审查项
 

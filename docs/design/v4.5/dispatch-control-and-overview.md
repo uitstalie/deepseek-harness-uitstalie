@@ -4,6 +4,8 @@ English | [中文](dispatch-control-and-overview.zh.md)
 
 Status: implemented; code and offline test coverage are in source and `origin/cli-desktop`; not included in the currently installed Windows build | 2026-12-25; status synced 2026-12-26 | Source: user instruction to improve dispatch capability and big-picture awareness (“调度能力和大局观现在变得如此之差，dev需要改进。写入v4.5的设计变更去”) and the 2026-12-25 reply on the open points | Open points a–f confirmed as recommended; g keeps the 2026-12-24 audit status; no product decision remains pending. Final isolated-scenario replay and completion-notice noise observation have not been run and require authorization; see section 8.
 
+> Target-design note (2026-12-30): the `workspace_index` behavior described here, including its `AGENTS.md` pointer block, records the current implementation. Under [Tool-first FWK redesign](fwk-tool-first.md), `fwk_guide` is the single FWK writer of `AGENTS.md` and `fwk_index` replaces the FWK workspace map. Update this record together with the implementation.
+
 ## 1. Problem and evidence
 
 The current workspace write lease in `packages/uitstalie/workspace-tools/src/lease.ts` serializes one write-class tool call at a time per canonical workspace root. A call releases the lease when its own tool body settles; `turn/end` and session disposal also release any hold a call left behind. The lease does not own a workspace for the lifetime of a task, and no conflict check exists before a dispatch or a message delivery. In a recent session the super agent started a second write task while a task in this repository was still finishing; the user had to stop one manually.

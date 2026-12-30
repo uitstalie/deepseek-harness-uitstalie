@@ -3,50 +3,62 @@
 # After editing either side, bring the other along and re-record with:
 #   pnpm run verify-translation-pairing --write docs/design/v4.5/fwk-tool-first.md
 /tool-first-fwk-redesign:
-  en: 72de6742d78f7c21
-  zh: a3688cd7b2b7cb26
+  en: baba727cb7e5754e
+  zh: d7cbaf25f8d131ef
 /tool-first-fwk-redesign/conclusion:
-  en: ccebd5ca2d4e7103
-  zh: 4dffc8d7553f6519
+  en: bc8b598741de617c
+  zh: e07f1d68f8b41307
+/tool-first-fwk-redesign/what-fwk-has-now-and-what-the-redesign-replaces:
+  en: 7354d5688187a1fd
+  zh: c7ae7972fb7a0b28
 /tool-first-fwk-redesign/design-from-the-callable-operation:
-  en: 0060b8870fb73e6d
-  zh: 5a3e2916b12db5b4
-/tool-first-fwk-redesign/three-layers-carry-rules:
-  en: 3ee3b9c4014bf38f
-  zh: 1c585a57d7e199c7
-/tool-first-fwk-redesign/three-layers-carry-rules/tool-prompts-state-the-rule-at-the-point-of-use:
-  en: fba4b702b8b64317
-  zh: 5f6b7ce97cfcc803
-/tool-first-fwk-redesign/three-layers-carry-rules/agents-md-holds-the-brief-always-loaded-guide:
-  en: a78d960d824d3b88
-  zh: 57af6dd4a1bbd7ad
-/tool-first-fwk-redesign/three-layers-carry-rules/index-md-holds-the-map:
-  en: 6877ea3f344c2a86
-  zh: 5ef258b7e3d9c65f
-/tool-first-fwk-redesign/three-layers-carry-rules/dedicated-documents-hold-the-detail:
-  en: 912b1066717ccc61
-  zh: 65b2da36c6a432f7
-/tool-first-fwk-redesign/the-first-four-tools:
-  en: d63a47e1f84960d1
-  zh: 2e7e436fdf1bdc27
-/tool-first-fwk-redesign/the-first-four-tools/fwk-guide:
-  en: 50e074089bcd34e6
-  zh: 4fdd631a8eed244a
-/tool-first-fwk-redesign/the-first-four-tools/fwk-index:
-  en: 6caacac1e4dace43
-  zh: 5bf214ed382c46da
-/tool-first-fwk-redesign/the-first-four-tools/fwk-doc:
-  en: d6a2ce35bf46b019
-  zh: cf44e08b89247ad4
-/tool-first-fwk-redesign/the-first-four-tools/fwk-dir:
-  en: bcea34a8f2ca76ed
-  zh: a753d026bade90aa
+  en: b9e1537a859354dc
+  zh: ca5fa170b41f6ccc
+/tool-first-fwk-redesign/rules-travel-with-the-action:
+  en: 420c13dc46683559
+  zh: 80fcd7defb35cdbc
+/tool-first-fwk-redesign/rules-travel-with-the-action/tool-prompts-state-the-short-rule-and-its-reason:
+  en: 662a37f691f0d892
+  zh: 3ef4ef1e9f99ada0
+/tool-first-fwk-redesign/rules-travel-with-the-action/agents-md-holds-the-brief-always-loaded-guide:
+  en: 8c629b9bf1419709
+  zh: 61866224d6d76dad
+/tool-first-fwk-redesign/rules-travel-with-the-action/index-md-holds-the-map:
+  en: ab9af0d1adb7cbc2
+  zh: a998d7c85d605dca
+/tool-first-fwk-redesign/rules-travel-with-the-action/dedicated-documents-hold-the-detail:
+  en: 1bc000bba9883004
+  zh: fdc44bca51be9830
+/tool-first-fwk-redesign/the-complete-fwk-tool-surface:
+  en: c1aaeba3d9867d68
+  zh: 4239af247cd913e1
+/tool-first-fwk-redesign/the-complete-fwk-tool-surface/fwk-guide:
+  en: c09375dec24b923d
+  zh: 6d7d14a7902aacc7
+/tool-first-fwk-redesign/the-complete-fwk-tool-surface/fwk-index:
+  en: 38da6ca06a264384
+  zh: e75ad8033032a990
+/tool-first-fwk-redesign/the-complete-fwk-tool-surface/fwk-doc:
+  en: 4f2caecc9b58de18
+  zh: 353e9bd85a4d0891
+/tool-first-fwk-redesign/the-complete-fwk-tool-surface/fwk-dir:
+  en: 71785c768156e372
+  zh: dee6e436092f678a
+/tool-first-fwk-redesign/the-complete-fwk-tool-surface/fwk-retire:
+  en: c5c065eb09e9c096
+  zh: eca08bee554a3592
+/tool-first-fwk-redesign/the-complete-fwk-tool-surface/doctor-read-only-diagnostic-not-a-rule-carrier:
+  en: 69695d9afce3a27e
+  zh: a2918a5a34240e89
 /tool-first-fwk-redesign/typical-flows:
-  en: 9c874ffe82a0169c
-  zh: 52367dd4ae3e764e
-/tool-first-fwk-redesign/minimal-mechanics-behind-the-tools:
-  en: 8814e152330c4df6
-  zh: 578561c38532592f
-/tool-first-fwk-redesign/scope-and-sequence:
-  en: 6bce1d71632a077d
-  zh: 9efecd56784c2ab2
+  en: f91a5bf2808be604
+  zh: 0501b0e3e1317fe3
+/tool-first-fwk-redesign/what-stays-small-behind-the-tools:
+  en: 14c00528d19ee1bd
+  zh: 47f950b4df6a0c53
+/tool-first-fwk-redesign/replacement-documentation-and-order:
+  en: ad3d819ad7333192
+  zh: ac432c3d300783c5
+/tool-first-fwk-redesign/document-set-after-this-rewrite:
+  en: 627349df76d48ff1
+  zh: b633561eb82e203d

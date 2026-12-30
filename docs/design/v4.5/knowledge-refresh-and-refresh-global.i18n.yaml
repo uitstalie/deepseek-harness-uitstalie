@@ -3,8 +3,8 @@
 # After editing either side, bring the other along and re-record with:
 #   pnpm run verify-translation-pairing --write docs/design/v4.5/knowledge-refresh-and-refresh-global.md
 /knowledge-refresh-and-global-memory-refresh:
-  en: 3f74b3ff0b38c945
-  zh: 0ce68c180729a452
+  en: 29df8eaa920405db
+  zh: 5fd8e896cc640f2e
 /knowledge-refresh-and-global-memory-refresh/user-decisions:
   en: 23879e0ce0b4c24e
   zh: 76a0b39aa7c8e22c

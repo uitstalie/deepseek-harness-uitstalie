@@ -3,8 +3,8 @@
 # After editing either side, bring the other along and re-record with:
 #   pnpm run verify-translation-pairing --write docs/design/v4.5/contribution-organizer-and-doctor.md
 /contribution-organizer-and-read-only-doctor-diagnostic:
-  en: b4bd60045ccd6c51
-  zh: c4ae4832c3bdea14
+  en: 7cf1a2c206b56316
+  zh: 2809d404067538de
 /contribution-organizer-and-read-only-doctor-diagnostic/user-decisions:
   en: 731a11b12aced09c
   zh: e7b3d1be136ca75e
