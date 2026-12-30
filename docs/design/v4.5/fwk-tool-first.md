@@ -10,19 +10,21 @@ FWK is a small set of tools an agent calls to find, follow, write, organize, and
 
 The complete redesigned surface has five tools. `fwk_guide` maintains the brief guide in `AGENTS.md`; `fwk_index` maintains the map in `.dsh/workspace/index.md`; `fwk_doc` maintains dedicated documents under `.dsh/workspace/docs/`; `fwk_dir` organizes those documents into topic directories; `fwk_retire` archives and retires a dedicated document that newer evidence has replaced. `doctor` remains a read-only diagnostic for tool availability and wiring; it carries no rule and changes nothing.
 
+Rules are workspace content now, not a separate library or injection layer. They live as ordinary workspace documents and are managed through `.dsh/workspace/index.md`. The reference chain is one-way: native-loaded `AGENTS.md` refers to `index.md`, and `index.md` lists and organizes the workspace documents, including rules. Only `AGENTS.md` is automatically loaded; `index.md` is referenced by `AGENTS.md` and is not injected, and the agent opens the referenced documents on demand through `fwk_index` and `fwk_doc`.
+
 ## What FWK has now and what the redesign replaces
 
 The current source still contains the earlier FWK implementation. The redesign covers all of it, including the tools that already ship, rather than adding four tools beside them.
 
 | Area | Current implementation | What the redesign replaces it with |
 |---|---|---|
-| Always-on guidance | `agent-instructions-plus` augments native injection; `workspace_index` edits a pointer block in `AGENTS.md` | Native injection remains unchanged. `fwk_guide` is the single tool that edits the FWK guide region in `AGENTS.md`; `workspace_index` no longer writes that file. |
-| Workspace map | `workspace_index` regenerates project maps and structure snapshots from a registry | `fwk_index` maintains `.dsh/workspace/index.md` as the agent's map to detailed workspace documents; no registry generates it behind the agent. |
-| Rules and procedure documents | `manage_rules` and `manage_skills` write files under `.dsh/rules` and `.dsh/skills`; `store-atom` validates their formats | Dedicated Markdown documents under `.dsh/workspace/docs/`, maintained through `fwk_doc` and referenced through `fwk_index`. A convention that belongs to a tool is stated in that tool's prompt. Skills stay with the native skill runtime and are not redesigned as FWK rule storage. |
+| Always-on guidance | `agent-instructions-plus` appends `.dsh/rules` to the native instruction baseline; `workspace_index` edits a pointer block in `AGENTS.md` | Native `AGENTS.md` loading remains unchanged. FWK stops appending `.dsh/rules` or any other rules block to the baseline. `fwk_guide` is the single tool that edits the short FWK guide region in `AGENTS.md`; `workspace_index` no longer writes that file. |
+| Workspace map and rules | `workspace_index` regenerates project maps and structure snapshots from a registry; rules live in a separate `.dsh/rules` store | `fwk_index` maintains `.dsh/workspace/index.md`, the management entry for workspace documents and rules. `AGENTS.md` refers to this index; the index is not injected. No registry generates it and no separate rules store remains. |
+| Rules inside the workspace | `manage_rules` and `manage_skills` write files under `.dsh/rules` and `.dsh/skills`; `store-atom` validates their formats; `agent-instructions-plus` loads `.dsh/rules` into every request | Rules become ordinary workspace documents under `.dsh/workspace/docs/`, written through `fwk_doc` and managed as entries of `.dsh/workspace/index.md` through `fwk_index`. They stay on disk until an agent opens the referenced document and are never added to the instruction baseline. A convention that belongs to a tool is stated in that tool's prompt. Skills stay with the native skill runtime and are not redesigned as FWK rule storage. |
 | Organizing content | No model tool exists for directories; the older redesign proposed a fixed zone registry and generated descriptors | `fwk_dir` creates, lists, renames, and removes topic directories under `.dsh/workspace/docs/`; headings and links in `fwk_index` carry the organization, with no zone table or descriptor registry. |
 | Retiring obsolete knowledge | `refresh` for workspace rules, skills, and terms; `refresh_global` for global memory; both share `refresh-core`, in-memory candidates, TTL, versions, digests, archives, and audits | `fwk_retire` handles only FWK-managed dedicated documents, with its own evidence, archive, and restoration contract defined below. Global memory owns its retirement tool and reports its own scope; FWK provides no shared refresh kernel. |
 | Diagnostics | `doctor` tool and `/doctor` command read contribution and plugin state through `dafeiyu` and `pluginManager` | `doctor` stays a read-only diagnostic and reports the live FWK tools and the services they actually need. It owns no rule and performs no repair. |
-| Host wiring | `dafeiyu` generic contributions, `store-atom`, `system-environment`, UI packages, `refresh-core` | Model-invisible wiring needed by the five tools remains an implementation detail of those tools and their owner plugin. No generic capability registry, document-state mirror, or cross-domain refresh kernel is a prerequisite. |
+| Host wiring | `dafeiyu` generic contributions, `store-atom`, `system-environment`, `agent-instructions-plus`, UI packages, `refresh-core` | Model-invisible wiring needed by the five tools remains an implementation detail of those tools and their owner plugin. The `agent-instructions-plus` rules source and its `agentContextSources` injection seam are not needed; rules reading uses `fwk_index` and `fwk_doc`. No generic capability registry, document-state mirror, or cross-domain refresh kernel is a prerequisite. |
 
 Old package READMEs, generated catalogs, and the older design records describe the current implementation truthfully until replacement code lands. This document is the target design for the whole FWK; those records are not a second target design.
 
@@ -56,7 +58,7 @@ The `writing_lint` example shows the pattern: "Use `writing_lint` to check a doc
 
 ### `AGENTS.md` holds the brief always-loaded guide
 
-Native full injection and nearest-file behavior stay unchanged. The FWK contribution to `AGENTS.md` is a short guide for every session: conventions, layout, and workflow grouped under headings and subheadings. State each instruction as an imperative and add the reason where it helps the agent choose. Do not copy detailed rules or procedures here. Point to `.dsh/workspace/index.md` so the agent reads the detail that applies.
+Native full injection and nearest-file behavior stay unchanged. FWK adds no rules injection layer: it does not append `.dsh/rules`, dedicated documents, or an always-on rules source to the native baseline; `agent-instructions-plus` stops doing so. The FWK contribution to `AGENTS.md` is a short guide for every session: conventions, layout, and workflow grouped under headings and subheadings. It refers to workspace rules and other detail only through `.dsh/workspace/index.md`; the index is not injected and is referenced only by `AGENTS.md`. State each instruction as an imperative and add the reason where it helps the agent choose. Do not copy detailed rules or procedures here. Point to `.dsh/workspace/index.md` so the agent reads the detail that applies.
 
 ```markdown
 # AGENTS
@@ -75,7 +77,7 @@ The wording belongs to each workspace. The example shows the form, not a univers
 
 ### `index.md` holds the map
 
-`.dsh/workspace/index.md` tells the agent what detail exists, where it lives, and when to open it. It is ordinary Markdown organized by headings and subheadings, and it is not injected into every request. Each entry names the topic briefly, links a workspace document, and says when to read it. Rules stay in the linked document, so a change touches one file.
+`.dsh/workspace/index.md` is the management entry for workspace rules and other documents, and only `AGENTS.md` refers to it. It tells the agent what exists, where it lives, and when to open it. It is ordinary Markdown organized by headings and subheadings, and it is not injected into every request. Each entry names the topic briefly, links a workspace document, and says when to read it. Rule text stays in the linked workspace document, so a change touches one file.
 
 ```markdown
 # Workspace index
@@ -87,7 +89,7 @@ The wording belongs to each workspace. The example shows the form, not a univers
 
 ### Dedicated documents hold the detail
 
-Full rules, procedures, examples, and check requirements live in dedicated Markdown documents. Organize each with headings and subheadings, state obligations as imperatives, and give the reason when the reader needs it to apply the rule. A rule that names a tool, such as `writing_lint`, sits beside the explanation of what that tool checks so the agent reaches the reason and the action together.
+Workspace rules are ordinary workspace documents; there is no separate rule store or rule format. Full rules, procedures, examples, and check requirements live in these dedicated Markdown documents, indexed but kept out of the instruction baseline until opened. Organize each with headings and subheadings, state obligations as imperatives, and give the reason when the reader needs it to apply the rule. A rule that names a tool, such as `writing_lint`, sits beside the explanation of what that tool checks so the agent reaches the reason and the action together.
 
 ## The complete FWK tool surface
 
@@ -107,13 +109,13 @@ The prompt opens with the rule it carries: "Read or update the workspace guide i
 
 ### `fwk_index`
 
-The prompt carries the map rule: "Read, check, or update `.dsh/workspace/index.md` so an agent can find the rule it needs. Group references under headings and subheadings; give each entry a short description and when to read it, and link the dedicated document that holds the detail. Keep rules out of the index and in the linked document, because the map must stay short and rules change in one place."
+The prompt carries the map rule: "Read, check, or update `.dsh/workspace/index.md` so an agent can find the workspace rules and detail it needs. Group references under headings and subheadings; give each entry a short description and when to read it, and link the workspace document that holds the detail. Keep rule text out of the index and in the linked document, because the map must stay short and rules change in one place."
 
 `read` returns the Markdown and its revision token. `update` requires the token and accepts complete index Markdown. It refuses a workspace-relative link whose target is missing, is not a regular file, or escapes the workspace, and reports the offending line and target; the agent fixes the reference or creates the document first. `check` reports those broken references plus managed documents that no entry references, without writing. External URLs are text, not verified workspace references. The index is authored through this tool; no registry rewrites it.
 
 ### `fwk_doc`
 
-The prompt carries the detail-document rule: "Create, read, update, or delete detailed documents under `.dsh/workspace/docs/`. Put the complete rule or procedure here, state obligations as imperatives, and give the reason when it changes a decision; organize the text with headings and subheadings. Register the document in `.dsh/workspace/index.md` with `fwk_index` so another agent can find it, because the guide and index only point to the detail."
+The prompt carries the detail-document rule: "Create, read, update, or delete workspace documents under `.dsh/workspace/docs/`, including rules. Put the complete rule or procedure here, state obligations as imperatives, and give the reason when it changes a decision; organize the text with headings and subheadings. Register the document in `.dsh/workspace/index.md` with `fwk_index` so another agent can find it, because rules are workspace content managed by the index and the guide only points to that index."
 
 `write` creates a document or replaces an existing one only with its revision token. `delete` requires the token and refuses while `index.md` links the document, listing the referencing entries; the agent removes or updates them first. `list` and `read` return documents and their revisions. Paths are limited to Markdown files under `.dsh/workspace/docs/`. Repository documentation owned by the project stays outside this tool.
 
@@ -153,7 +155,7 @@ Shared implementation is extracted only when tools show the same concrete need. 
 The five tools are one complete target surface, not a subset with the rest left undefined. Their implementation can land in reviewable steps, but no old and new writers stay active for the same object once a replacement lands.
 
 1. Review this design and its prompt wording. Recording it authorizes no implementation.
-2. Implement and verify `fwk_guide` and `fwk_index`; then `fwk_doc` and `fwk_dir`. Existing `workspace_index` stops writing `AGENTS.md` when `fwk_guide` takes over; `manage_rules` and `manage_skills` retire only when dedicated documents cover every rule they currently serve. Native skills remain outside this replacement.
+2. Implement and verify `fwk_guide` and `fwk_index`; then `fwk_doc` and `fwk_dir`. Existing `workspace_index` stops writing `AGENTS.md` when `fwk_guide` takes over; `agent-instructions-plus` stops appending `.dsh/rules` to the native baseline when the tool path serves those rules; `manage_rules` and `manage_skills` retire only when dedicated documents cover every rule they currently serve. Native skills remain outside this replacement.
 3. Implement `fwk_retire` with archive, reference removal, evidence binding, and restoration verified in isolated workspaces; then retire `refresh` and the shared refresh kernel. Global memory keeps its own retirement capability under its owner.
 4. Reduce `doctor` to the live read-only report above and move host wiring behind the tools. Remove FWK storage and formats that no remaining tool uses.
 5. After separate approval, try the complete tool path on one workspace: move detailed guidance into dedicated documents, build the index, shorten `AGENTS.md` around the guide, retire one replaced document, and confirm an agent can find and apply a rule through the tools alone. Update package READMEs and generated catalogs with the implementation. Other workspaces and the installed application remain untouched until approved.

@@ -10,19 +10,21 @@ FWK 是一组 Agent 调用的小工具，用来查找、遵循、编写、整理
 
 重设计后的完整工具面有五个工具。`fwk_guide` 维护 `AGENTS.md` 中的简短指南；`fwk_index` 维护 `.dsh/workspace/index.md` 这份地图；`fwk_doc` 维护 `.dsh/workspace/docs/` 下的专用文档；`fwk_dir` 把这些文档整理进主题目录；`fwk_retire` 归档并退场已被取代的专用文档。`doctor` 仍然是报告工具可用性和接线的只读诊断；它不承载规则，也不改变任何内容。
 
+规则现在是工作区内容，不再是独立的规则库或注入层。它们作为普通工作区文档存在，由 `.dsh/workspace/index.md` 编目管理。引用链是单向的：原生加载的 `AGENTS.md` 引用 `index.md`，`index.md` 列出并组织包括规则在内的工作区文档。只有 `AGENTS.md` 被自动加载；`index.md` 由 `AGENTS.md` 引用，不自动注入，Agent 通过 `fwk_index` 和 `fwk_doc` 按需打开被引用的文档。
+
 ## FWK 现在有哪些内容，重设计取代什么
 
 当前源码仍包含较早的 FWK 实现。重设计覆盖它的全部内容，包括已经发布的工具，而不是在旁边再添四个工具。
 
 | 领域 | 当前实现 | 重设计用什么取代 |
 |---|---|---|
-| 每次加载的指引 | `agent-instructions-plus` 增强原生注入；`workspace_index` 修改 `AGENTS.md` 中的指针块 | 原生注入保持不变。`fwk_guide` 是编辑 `AGENTS.md` 中 FWK 指南区的唯一工具；`workspace_index` 不再写这个文件。 |
-| 工作区地图 | `workspace_index` 从注册表重新生成项目地图和结构快照 | `fwk_index` 把 `.dsh/workspace/index.md` 维护为 Agent 查阅详细工作区文档的地图；没有注册表在 Agent 背后生成它。 |
-| 规则与流程文档 | `manage_rules` 和 `manage_skills` 写入 `.dsh/rules` 与 `.dsh/skills` 下的文件；`store-atom` 校验其格式 | `.dsh/workspace/docs/` 下的专用 Markdown 文档，通过 `fwk_doc` 维护，通过 `fwk_index` 引用。属于某个工具的约定写在该工具的提示词里。技能留给原生技能运行时，不重设计为 FWK 规则存储。 |
+| 每次加载的指引 | `agent-instructions-plus` 把 `.dsh/rules` 追加到原生指令基线；`workspace_index` 修改 `AGENTS.md` 中的指针块 | 原生对 `AGENTS.md` 的加载保持不变。FWK 不再把 `.dsh/rules` 或其他规则块追加到基线。`fwk_guide` 是编辑 `AGENTS.md` 中 FWK 简短指南区的唯一工具；`workspace_index` 不再写这个文件。 |
+| 工作区地图与规则 | `workspace_index` 从注册表重新生成项目地图和结构快照；规则放在独立的 `.dsh/rules` 存储里 | `fwk_index` 维护 `.dsh/workspace/index.md`，它是工作区文档和规则的统一管理入口。`AGENTS.md` 引用这份索引；索引不自动注入。没有注册表生成它，也不再有独立规则存储。 |
+| 工作区里的规则 | `manage_rules` 和 `manage_skills` 写入 `.dsh/rules` 与 `.dsh/skills` 下的文件；`store-atom` 校验其格式；`agent-instructions-plus` 把 `.dsh/rules` 加载进每次请求 | 规则成为 `.dsh/workspace/docs/` 下的普通工作区文档，通过 `fwk_doc` 编写，通过 `fwk_index` 作为 `.dsh/workspace/index.md` 的条目管理。它们留在磁盘上，直到 Agent 打开被引用的文档，绝不加入指令基线。属于某个工具的约定写在该工具的提示词里。技能留给原生技能运行时，不重设计为 FWK 规则存储。 |
 | 组织内容 | 没有供模型整理目录的工具；较早的重设计提出固定分区注册表和生成的描述表 | `fwk_dir` 创建、列出、重命名和删除 `.dsh/workspace/docs/` 下的主题目录；组织关系由 `fwk_index` 的标题和链接承载，不需要分区表或描述表注册表。 |
 | 淘汰过时知识 | `refresh` 处理工作区规则、技能和术语；`refresh_global` 处理全局记忆；两者共用 `refresh-core`、内存候选、TTL、版本、摘要、归档和审计 | `fwk_retire` 只处理 FWK 管理的专用文档，它自己的证据、归档和恢复契约见下文。全局记忆由自己的工具负责退场并报告范围；FWK 不提供共享 refresh 内核。 |
 | 诊断 | `doctor` 工具和 `/doctor` 命令通过 `dafeiyu` 与 `pluginManager` 读取贡献和插件状态 | `doctor` 保持只读诊断，报告实际注册的 FWK 工具及其实际需要的服务。它不拥有规则，也不执行修复。 |
-| 宿主接线 | `dafeiyu` 通用贡献、`store-atom`、`system-environment`、UI 包、`refresh-core` | 五个工具需要的、模型看不见的接线保留为这些工具及其所属插件的实现细节。通用能力注册表、文档状态镜像、跨领域 refresh 内核都不是前置条件。 |
+| 宿主接线 | `dafeiyu` 通用贡献、`store-atom`、`system-environment`、`agent-instructions-plus`、UI 包、`refresh-core` | 五个工具需要的、模型看不见的接线保留为这些工具及其所属插件的实现细节。不再需要 `agent-instructions-plus` 的规则来源及其 `agentContextSources` 注入切面；规则阅读使用 `fwk_index` 和 `fwk_doc`。通用能力注册表、文档状态镜像、跨领域 refresh 内核都不是前置条件。 |
 
 旧包 README、生成的目录和较早的设计记录在替换代码落地前如实描述当前实现。本文是整个 FWK 的目标设计；那些记录不构成第二份目标设计。
 
@@ -56,7 +58,7 @@ FWK 是一组 Agent 调用的小工具，用来查找、遵循、编写、整理
 
 ### `AGENTS.md` 保存每次加载的简短指南
 
-原生整份注入和最近文件语义保持不变。FWK 对 `AGENTS.md` 的贡献是一份每次会话都需要的短指南：把约定、布局和流程按标题和子标题分组。每条指令用祈使句，在能帮助 Agent 正确判断的地方补上原因。不要在这里抄详细规则或流程。指向 `.dsh/workspace/index.md`，让 Agent 去读适用的细节。
+原生整份注入和最近文件语义保持不变。FWK 不增加规则注入层：不把 `.dsh/rules`、专用文档或常驻规则来源追加到原生基线；`agent-instructions-plus` 停止这项追加。FWK 对 `AGENTS.md` 的贡献是一份每次会话都需要的短指南：把约定、布局和流程按标题和子标题分组。它只通过 `.dsh/workspace/index.md` 指向工作区规则和其他细节；索引不自动注入，也只被 `AGENTS.md` 引用。每条指令用祈使句，在能帮助 Agent 正确判断的地方补上原因。不要在这里抄详细规则或流程。指向 `.dsh/workspace/index.md`，让 Agent 去读适用的细节。
 
 ```markdown
 # AGENTS
@@ -75,7 +77,7 @@ Read `.dsh/workspace/index.md` before changing conventions or running checks, be
 
 ### `index.md` 保存地图
 
-`.dsh/workspace/index.md` 告诉 Agent 有哪些详细内容、放在哪里、什么时候该打开。它是按标题和子标题组织的普通 Markdown，不注入每次请求。每条引用简短说明主题，链接一份工作区内的文档，并说明什么时候读它。规则留在被链接的文档里，修改时只需改一个文件。
+`.dsh/workspace/index.md` 是工作区规则和其他文档的管理入口，只有 `AGENTS.md` 引用它。它告诉 Agent 有哪些内容、放在哪里、什么时候该打开。它是按标题和子标题组织的普通 Markdown，不注入每次请求。每条引用简短说明主题，链接一份工作区内的文档，并说明什么时候读它。规则正文留在被链接的工作区文档里，修改时只需改一个文件。
 
 ```markdown
 # Workspace index
@@ -87,7 +89,7 @@ Read `.dsh/workspace/index.md` before changing conventions or running checks, be
 
 ### 专用文档保存细节
 
-完整规则、流程、示例和检查要求放在专用 Markdown 文档里。每份文档用标题和子标题组织，把义务写成祈使句，并在读者需要它才能正确应用规则时给出原因。一条点名工具（例如 `writing_lint`）的规则放在解释该工具检查什么的说明旁边，让 Agent 同时找到原因和动作。
+工作区规则就是普通工作区文档，没有独立的规则存储或规则格式。完整规则、流程、示例和检查要求放在这些专用 Markdown 文档里，由索引编目，但在被打开前不进入指令基线。每份文档用标题和子标题组织，把义务写成祈使句，并在读者需要它才能正确应用规则时给出原因。一条点名工具（例如 `writing_lint`）的规则放在解释该工具检查什么的说明旁边，让 Agent 同时找到原因和动作。
 
 ## 完整的 FWK 工具面
 
@@ -107,13 +109,13 @@ Read `.dsh/workspace/index.md` before changing conventions or running checks, be
 
 ### `fwk_index`
 
-提示词承载写地图的规则：“读取、校验或更新 `.dsh/workspace/index.md`，让 Agent 能找到它需要的规则。用标题和子标题分组引用；每条给出简短说明和何时阅读，并链接保存细节的专用文档。不要把规则写进索引，把它们留在被链接的文档里，因为地图要保持简短，规则只在一处修改。”
+提示词承载写地图的规则：“读取、校验或更新 `.dsh/workspace/index.md`，让 Agent 能找到它需要的工作区规则和细节。用标题和子标题分组引用；每条给出简短说明和何时阅读，并链接保存细节的工作区文档。不要把规则正文写进索引，把它们留在被链接的文档里，因为地图要保持简短，规则只在一处修改。”
 
 `read` 返回 Markdown 和它的修订令牌。`update` 必须带上令牌，接收完整的索引 Markdown。相对于工作区的链接如果目标不存在、不是普通文件或越出工作区，工具拒绝写入，并报告出错行和目标；Agent 修正引用或先创建文档。`check` 报告同样的失效引用，以及没有被任何条目引用的受管文档，不写盘。外部 URL 只作为文本，不当作工作区引用去验证。索引通过该工具编写；没有注册表重新生成它。
 
 ### `fwk_doc`
 
-提示词承载专用文档的规则：“创建、读取、更新或删除 `.dsh/workspace/docs/` 下的详细文档。把完整规则或流程写在这里，用祈使句陈述义务，在原因会影响判断时给出原因；用标题和子标题组织正文。用 `fwk_index` 把文档登记到 `.dsh/workspace/index.md`，让其他 Agent 能找到，因为指南和索引只负责指向细节。”
+提示词承载专用文档的规则：“创建、读取、更新或删除 `.dsh/workspace/docs/` 下的工作区文档，包括规则。把完整规则或流程写在这里，用祈使句陈述义务，在原因会影响判断时给出原因；用标题和子标题组织正文。用 `fwk_index` 把文档登记到 `.dsh/workspace/index.md`，让其他 Agent 能找到，因为规则是由索引管理的工作区内容，指南只负责指向这份索引。”
 
 `write` 新建文档，或只在带上修订令牌时替换已有文档。`delete` 必须带令牌，并在 `index.md` 仍链接该文档时拒绝，同时列出引用它的条目；Agent 先移除或更新那些条目。`list` 和 `read` 返回文档及其修订。路径限于 `.dsh/workspace/docs/` 下的 Markdown 文件。项目自己拥有的仓库文档不在该工具范围内。
 
@@ -153,7 +155,7 @@ Read `.dsh/workspace/index.md` before changing conventions or running checks, be
 五个工具是一份完整的目标工具面，不是“先做这几个、其余以后再说”。实现可以分几次评审落地，但替换一旦完成，同一对象不再同时保留新旧写者。
 
 1. 评审本设计和提示词措辞。记录本文不授权实施。
-2. 实现并验证 `fwk_guide` 和 `fwk_index`，再实现 `fwk_doc` 和 `fwk_dir`。`fwk_guide` 接管后，旧 `workspace_index` 停止写 `AGENTS.md`；只有专用文档覆盖了 `manage_rules` 和 `manage_skills` 当前服务的全部规则后，这两个工具才退场。原生技能不在这次替换范围内。
+2. 实现并验证 `fwk_guide` 和 `fwk_index`，再实现 `fwk_doc` 和 `fwk_dir`。`fwk_guide` 接管后，旧 `workspace_index` 停止写 `AGENTS.md`；工具路径能承载这些规则后，`agent-instructions-plus` 停止把 `.dsh/rules` 追加到原生基线；只有专用文档覆盖了 `manage_rules` 和 `manage_skills` 当前服务的全部规则后，这两个工具才退场。原生技能不在这次替换范围内。
 3. 实现 `fwk_retire`，在隔离工作区验证归档、引用移除、证据绑定和恢复；随后让 `refresh` 与共享 refresh 内核退场。全局记忆保留由它的所有者负责的退场能力。
 4. 把 `doctor` 缩减到上述实时只读报告，把宿主接线移到工具背后。删除没有剩余工具使用的 FWK 存储和格式。
 5. 另行批准后，在一个工作区试用完整工具路径：把详细指引移到专用文档，建立索引，围绕指南缩短 `AGENTS.md`，退场一份被替换的文档，并确认 Agent 只靠这些工具就能找到并应用规则。随实现更新包 README 和生成目录。在获得批准前，其他工作区和已安装应用保持不动。
