@@ -1,0 +1,31 @@
+# Bilingual-pair consistency record for something-bite-me-design.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write docs/design/v4.5/something-bite-me-design.md
+/something-bite-me-plugin-design-draft:
+  en: 74c2577f4b8e4e42
+  zh: 09efd3fb62423470
+/something-bite-me-plugin-design-draft/purpose:
+  en: 8d3762e8025e280c
+  zh: fef695006067b2e3
+/something-bite-me-plugin-design-draft/tool:
+  en: 5f4fb301e10ea5d6
+  zh: 7ff05816f20af432
+/something-bite-me-plugin-design-draft/five-record-formats:
+  en: 66b47fa25d6bf1ec
+  zh: 646c6e1f8db30f36
+/something-bite-me-plugin-design-draft/record-content:
+  en: 58a1920c0bf7751d
+  zh: 339293f98ba084e1
+/something-bite-me-plugin-design-draft/tentative-calling-convention:
+  en: d212b85bd7c05c32
+  zh: dc35716c549afbba
+/something-bite-me-plugin-design-draft/storage-and-reminders-tentative:
+  en: 0cfaf6716bd6e560
+  zh: 68736883c92b8332
+/something-bite-me-plugin-design-draft/pending-design-items:
+  en: 576543973af7a01c
+  zh: 5847759fbde37b3d
+/something-bite-me-plugin-design-draft/current-decision:
+  en: 7cb9b02dcffd8065
+  zh: 23249dffd01d2fc6

@@ -18,6 +18,8 @@ English | [中文](README.zh.md)
 
 > 2026-12-28 (design recorded): the code_lint rules and tool design is recorded to carry code conventions uniformly, covering architecture and evolution discipline that compilers, type checking, formatting, existing linters, and tests do not catch. This is design only: no tool, plugin, or rule code is implemented, and the rules and phases await review. Document: [code_lint rules and tool](code-lint-rules-and-tool.md).
 
+> 2026-12-31 (design recorded): the something bite me plugin design draft is recorded: a `bite_report` tool lets the agent record conflicts, ambiguities, overthinking, accidental findings, and blockers with the tentative decision made at the time. This is a design draft awaiting review: no plugin, tool, storage, configuration, or installed build changes, and the database engine, mandatory enforcement, evidence, and naming await user decision. Document: [something bite me plugin design](something-bite-me-design.md).
+
 ## Optimization items
 
 Items carried into v4.5 for evaluation. Recording an item here neither changes the v4 conclusions nor, unless its status entry records delivered work, changes the current tool face or installed build.
@@ -105,6 +107,13 @@ Items carried into v4.5 for evaluation. Recording an item here neither changes t
 - Status: first slice implemented in source and `origin/cli-desktop`; awaiting review | 2026-12-31 | Replaces the single whole-`.dsh` ID in `.dsh/fwk-state.json` with per-subcommand entries in `.dsh/state.json`; implemented for project_overview validation entries.
 - Scope: file location and JSON structure, per-subcommand entries, `project_overview` coverage and computation, read, compare, and update timing, external-modification detection, and no write on unchanged content; a validation-only item creates or updates its entry only when validation passes and coverage differs, and validation failure leaves documents and the entry untouched; assumptions await user decision.
 - Document: [refresh state.json](refresh-state-json.md).
+
+### something bite me feedback plugin
+
+- Status: design draft, awaiting review; not implemented | 2026-12-31 | No plugin, tool, storage, configuration, or installed build exists; the design, pending items, and open decisions await user review.
+- Direction: the user asked to give the agent a dedicated recording tool for conflicts, ambiguities, overthinking, accidental findings, and blockers, stating what was done, what the problem is, and the tentative decision, so problems and assumptions surface instead of being treated as settled.
+- Scope: one `bite_report` tool with structured `kind` plus `detail`, five categories (`conflict`, `unknown`, `overthninking`, `accident finding`, `block`), append-only records to a global feedback database with session, workspace, kind, and detail; recording only, no automatic repair or blocking, and no query tool or interface; database engine, retention, enforcement, evidence, naming, and installation scope await user decision.
+- Document: [something bite me plugin design](something-bite-me-design.md). The document records the purpose, five record formats, record content, tentative calling convention, storage and reminders, pending design items, and current decision.
 
 ## Review items
 
