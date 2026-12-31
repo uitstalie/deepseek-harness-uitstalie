@@ -2,30 +2,51 @@
 # section, a hash of its English and Chinese blocks outside code blocks and generated regions.
 # After editing either side, bring the other along and re-record with:
 #   pnpm run verify-translation-pairing --write docs/design/v4.5/something-bite-me-design.md
-/something-bite-me-plugin-design-draft:
-  en: 74c2577f4b8e4e42
-  zh: 09efd3fb62423470
-/something-bite-me-plugin-design-draft/purpose:
+/something-bite-me-plugin-design:
+  en: a182fdd5a02a5a54
+  zh: 53f0543a394d6dc1
+/something-bite-me-plugin-design/purpose:
   en: 8d3762e8025e280c
   zh: fef695006067b2e3
-/something-bite-me-plugin-design-draft/tool:
-  en: 5f4fb301e10ea5d6
-  zh: 7ff05816f20af432
-/something-bite-me-plugin-design-draft/five-record-formats:
-  en: 66b47fa25d6bf1ec
-  zh: 646c6e1f8db30f36
-/something-bite-me-plugin-design-draft/record-content:
-  en: 58a1920c0bf7751d
-  zh: 339293f98ba084e1
-/something-bite-me-plugin-design-draft/tentative-calling-convention:
-  en: d212b85bd7c05c32
-  zh: dc35716c549afbba
-/something-bite-me-plugin-design-draft/storage-and-reminders-tentative:
-  en: 0cfaf6716bd6e560
-  zh: 68736883c92b8332
-/something-bite-me-plugin-design-draft/pending-design-items:
-  en: 576543973af7a01c
-  zh: 5847759fbde37b3d
-/something-bite-me-plugin-design-draft/current-decision:
-  en: 7cb9b02dcffd8065
-  zh: 23249dffd01d2fc6
+/something-bite-me-plugin-design/plugin-form-and-naming:
+  en: 41b36fd2e39ebe18
+  zh: 6c2ef3d81cd307ed
+/something-bite-me-plugin-design/tool:
+  en: 9d0fcf9fb35de572
+  zh: 4881f28d94a4309b
+/something-bite-me-plugin-design/five-record-categories-and-identifiers:
+  en: 899ae31f738f3295
+  zh: 49f0e1e3eb1b42d6
+/something-bite-me-plugin-design/calling-convention-and-tool-schema:
+  en: 10e2e51e164031e4
+  zh: 61bfc95205ca25e0
+/something-bite-me-plugin-design/record-content:
+  en: 980569b090bbd74b
+  zh: a69acf087cf33cf0
+/something-bite-me-plugin-design/storage:
+  en: fac43b719f08de17
+  zh: ce15efda1ef0b414
+/something-bite-me-plugin-design/database-structure-and-fields:
+  en: 5b264481ed393acd
+  zh: f509d68b4158a6d5
+/something-bite-me-plugin-design/workspace-and-session-attribution:
+  en: 9b753d9d22dac5de
+  zh: 5afe3faaa128179e
+/something-bite-me-plugin-design/concurrency-migration-and-retention:
+  en: 9b2aba025ece54bd
+  zh: 88d973837d3501c2
+/something-bite-me-plugin-design/reminders:
+  en: 1ebebde2f7c86b58
+  zh: d96065b35db3c724
+/something-bite-me-plugin-design/preinstallation-and-default-installation:
+  en: 0fb70925d4aa6a3a
+  zh: e42dc13004900f95
+/something-bite-me-plugin-design/implementation-file-scope:
+  en: ba459c3bf5ee3ae3
+  zh: 78b3393ad8c3296a
+/something-bite-me-plugin-design/remaining-open-items:
+  en: 77742667f477c07c
+  zh: 27e00cb41911ef80
+/something-bite-me-plugin-design/current-decision:
+  en: 37516472964aa1eb
+  zh: 85be9bf46b3ac25d
