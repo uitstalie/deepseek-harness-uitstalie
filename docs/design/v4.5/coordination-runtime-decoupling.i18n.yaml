@@ -15,20 +15,20 @@
   en: 25b57f2f89eb0b91
   zh: 09cce5de3445e4d2
 /workspace-file-and-workspace-taskmanager-task-messaging-and-write-lease-design/1-current-implementation-and-failure-chains/1-3-write-coordination-per-call-lease-and-dispatch-write-reservation:
-  en: 5af5ad884ca6a6ab
-  zh: b00ede4d3fb5a8de
+  en: fe5e034b613299cc
+  zh: b01bd38440ba9031
 /workspace-file-and-workspace-taskmanager-task-messaging-and-write-lease-design/1-current-implementation-and-failure-chains/1-4-message-delivery-and-queue-behavior:
   en: 160a2d8c84f4a656
   zh: 75665e373897a35b
 /workspace-file-and-workspace-taskmanager-task-messaging-and-write-lease-design/1-current-implementation-and-failure-chains/1-5-real-failure-chains-script-defects-excluded:
-  en: 636de5bd0fbf7ec4
-  zh: cad104804e554986
+  en: 8a32b4c16a93007a
+  zh: 6d0ba6ca4b5ea20d
 /workspace-file-and-workspace-taskmanager-task-messaging-and-write-lease-design/2-goals-non-goals-and-ownership:
   en: 528a3e13b98f8167
   zh: 58009b4c7758ffe2
 /workspace-file-and-workspace-taskmanager-task-messaging-and-write-lease-design/2-goals-non-goals-and-ownership/2-1-goals:
-  en: 1749e2da6d9d67c8
-  zh: 7ea0ef0957694d9e
+  en: 57add642a09e065a
+  zh: 50a6057b41479a42
 /workspace-file-and-workspace-taskmanager-task-messaging-and-write-lease-design/2-goals-non-goals-and-ownership/2-2-non-goals:
   en: 7aed8e92f1b43fac
   zh: f415a8133741419e
@@ -87,8 +87,8 @@
   en: be47ae068e2c3882
   zh: 85434543a38637cc
 /workspace-file-and-workspace-taskmanager-task-messaging-and-write-lease-design/5-messaging-and-delivery-in-workspace-taskmanager/5-4-final-reports-and-progress-updates:
-  en: 9dcef1d4ae6ee8d0
-  zh: 270008e048776b8d
+  en: d059cc7d4b28b35b
+  zh: b76ac763a412d9ed
 /workspace-file-and-workspace-taskmanager-task-messaging-and-write-lease-design/5-messaging-and-delivery-in-workspace-taskmanager/5-5-turn-boundaries-queues-and-visible-waiting-state:
   en: bd8fb3bea6a8fb68
   zh: 8ff910f7ca5a3123
@@ -96,8 +96,8 @@
   en: 6680b124547ef2ca
   zh: 0129fb273ba83854
 /workspace-file-and-workspace-taskmanager-task-messaging-and-write-lease-design/6-lifecycle-data-permissions-concurrency-and-fault-matrix:
-  en: e4010ea41a74fc4c
-  zh: 9e97839363d8f0e6
+  en: f44b4f8fcd882c90
+  zh: 00f88912ecc5d744
 /workspace-file-and-workspace-taskmanager-task-messaging-and-write-lease-design/7-compatibility-migration-and-staged-plan:
   en: 5071ed1bc572b840
   zh: 1a08f271a8bcec5f
@@ -123,14 +123,14 @@
   en: 0e5c212c5f7427c7
   zh: 0411b755fc5a35e6
 /workspace-file-and-workspace-taskmanager-task-messaging-and-write-lease-design/8-test-and-acceptance-matrix/8-1-unit-and-integration-coverage:
-  en: 80f9aa6fa4eef9f8
-  zh: 69c7c997b4dd1da3
+  en: c0fdc5cd7403c728
+  zh: 0d73a5771fc5e37e
 /workspace-file-and-workspace-taskmanager-task-messaging-and-write-lease-design/8-test-and-acceptance-matrix/8-2-fault-injection-and-recovery:
-  en: 7b78df19ba1befee
-  zh: 9f8ff9d1e091911c
+  en: 4d39e692ea5cee13
+  zh: c90613ef27ed65f2
 /workspace-file-and-workspace-taskmanager-task-messaging-and-write-lease-design/8-test-and-acceptance-matrix/8-3-real-scenario-regression-and-performance:
-  en: d08769cb1e0c32fb
-  zh: 341c46488444a07d
+  en: 4add955f1f6b8aaf
+  zh: 68faf234d7ef837a
 /workspace-file-and-workspace-taskmanager-task-messaging-and-write-lease-design/8-test-and-acceptance-matrix/8-4-current-verification-status:
   en: ae6a34a9c4e60f3a
   zh: 728c9774598bc438
@@ -138,8 +138,8 @@
   en: 6d2c219233b10480
   zh: 15ddf45e2c8a65c8
 /workspace-file-and-workspace-taskmanager-task-messaging-and-write-lease-design/9-confirmed-decisions-design-proposals-and-pending-decisions/9-1-user-confirmed-decisions:
-  en: 5f7d8f736dabf31c
-  zh: bb427ecf1250beec
+  en: 436c7073833adde6
+  zh: 4a0f4b2396d47380
 /workspace-file-and-workspace-taskmanager-task-messaging-and-write-lease-design/9-confirmed-decisions-design-proposals-and-pending-decisions/9-2-design-proposals-not-yet-user-confirmed:
   en: ba9b1ee23b26bdd5
   zh: 463bcd1c2c157774

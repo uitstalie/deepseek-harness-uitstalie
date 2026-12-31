@@ -85,7 +85,7 @@
 
 - 状态：仅设计，未实现｜2026-12-31｜已记录用户决定的两插件方案：`workspace-file` 拥有 `.dsh/project(s)` 文件域，`workspace-taskmanager` 负责任务管理、会话间传输与通用资源写租约。代码仍在 `workspace-tools`，安装版不变；包 ID、默认启用、投递语义与 TTL 取值待用户审阅。
 - 方向：2026-12-31 用户指示指出消息要么一口气涌入、要么沉默很久，且写锁频繁 stale，并决定把 `workspace` 拆为两个具名插件：管理 `.dsh/project(s)` 文件的 `workspace-file`，以及负责任务管理、会话间传输与通用资源写租约的 `workspace-taskmanager`。
-- 范围：`workspace-file` 拥有 `.dsh/projects/index.md`、项目结构文件、AGENTS 指针、terms/decisions/state/outputs 记录或投影、索引刷新、文档布局、`workspace_records` 与 `workspace_index`；`workspace-taskmanager` 拥有任务、回执、幂等、产物引用、持久收件箱、最终与进度通道、完成通知、通用资源租约、`workspace_tasks*`、`workspace_message*`、`workspace_overview` 与会话控制/派发适配器。两个插件没有依赖边，可独立启停；同时存在时只读拼合任务/租约/投递/产物投影，旧的 `uitstalie-workspace` bundle 只作为过渡元 bundle 或门面。
+- 范围：`workspace-file` 拥有 `.dsh/projects/index.md`、项目结构文件、AGENTS 指针、terms/decisions/state/outputs 记录或投影、索引刷新、文档布局、`workspace_records` 与 `workspace_index`；`workspace-taskmanager` 拥有任务、回执、幂等、产物引用、持久收件箱、最终与进度通道、完成通知、通用资源租约、`workspace_tasks*`、`workspace_message*`、`workspace_overview` 与会话控制/派发适配器。两个插件没有依赖边，可独立启停；同时存在时只读拼合任务/租约/投递/产物投影，旧的 `uitstalie-workspace` bundle 只作为过渡元 bundle 或门面。设计还修正了 PTC 回报投递失败：`run_code` 属于写类，任务终态释放使调用方绑定陈旧时，它会在 exempt 的 `workspace_message_send` 运行前拒绝整个程序；最终回报、任务回执与控制确认因此需要可在调用方写租约与写类外层工具之外调用的投递路径。
 - 文档：[workspace-file 与 workspace-taskmanager：任务、消息与写租约设计](coordination-runtime-decoupling.zh.md)。文档记录当前源码证据与故障链、所有权、资源租约、任务与消息设计、故障矩阵、分阶段迁移、测试与待用户决定项。
 
 ### code_lint 规则与工具

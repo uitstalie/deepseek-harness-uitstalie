@@ -34,7 +34,7 @@ workspace 插件 bundle `@deepseek-ai/dsh-uitstalie-workspace` 通过 `packages/
 
 每个派发工具动作 `run`、`start`、`append`、`prompt` 都要求显式 `access: read | write`（`sessions.ts:1685-1692`）。写派发在创建或投递前调用 `acquireDispatchReservation`（`sessions.ts:1124-1132`、`1152-1161`、`1169-1170`、`1229-1230`、`1252-1253`；定义见 `sessions.ts:1715-1752`），创建后将新会话绑定到该代次（`sessions.ts:2134-2143`），投递后记录访问绑定（`sessions.ts:2155-2167`、`1787-1813`）。持有者上面向人的标题落在 `oneLine(titleSeed, 120)`，其中 `titleSeed` 是派发文本或首个任务（`sessions.ts:1124-1126`、`1152-1154`、`1169-1170`、`1229-1230`、`1252-1253`），总览把该标题投影为 `holderTitle`（`overview.ts:266-298`、`overview.ts:508`、`overview.ts:722`）。因此 prompt 变更或任务换绑会改变总览所显示的锁持有者。
 
-租约类别在注册时由各工具声明，六个工具名按动作解析（`lease.ts:149-170`）。`workspace_tasks` 声明 `lease: 'exempt'`（`tasks.ts:175`），`workspace_message` 声明 `lease: 'exempt'`（`messages.ts:289`），三个复合工具的全部细粒度投影都声明 `lease: 'exempt'`（`split.ts:36-54`）。`workspace_sessions` 声明 `lease: 'write'`（`sessions.ts:698`）。当类别不是 `write` 时，`beforeTool` 在预留检查之前就已经返回（`lease.ts:994-1003`）。所以陈旧预留拒绝直接阻断的是 shell 脚本、文件编辑等写类工具；当前源码中的 `workspace_tasks` 与 `workspace_message` 调用本身绕过该守卫。若某次回执被归因于此代码路径阻断，需要单独复现；下文关于写类工作的锁耦合故障链仍然成立。
+租约类别在注册时由各工具声明，六个工具名按动作解析（`lease.ts:149-170`）。`workspace_tasks` 声明 `lease: 'exempt'`（`tasks.ts:175`），`workspace_message` 声明 `lease: 'exempt'`（`messages.ts:289`），三个复合工具的全部细粒度投影都声明 `lease: 'exempt'`（`split.ts:36-54`）。`workspace_sessions` 声明 `lease: 'write'`（`sessions.ts:698`）。当类别不是 `write` 时，`beforeTool` 在预留检查之前就已经返回（`lease.ts:994-1003`）。所以陈旧预留拒绝直接阻断的是 shell 脚本、文件编辑等写类工具；当前源码中的 `workspace_tasks` 与 `workspace_message` 调用本身绕过该守卫。此前草稿称「若某次回执被归因于此代码路径阻断，需要单独复现」；会话日志已给出解释。直接、不经写类外层工具的调用在源码中会绕过该守卫，但 PTC 入口属于写类：`run_code` 声明 `lease: 'write'`（`packages/core/tool-registry-ptc/src/ptc.ts:377-379`），程序内每次嵌套工具调用（如 `tools.workspace_message_send`）都在该外层调用内经由 `tools/execute` 派发（`ptc.ts:576-686`）。因此陈旧预留检查在程序执行前先落在 `run_code` 上；外层被拒时，内层声明的 exempt 定义不会被查询。在设计会话 `session-6c18901c-7cc1-4caa-8d7d-9eda90b6f008` 中，任务 `task-da998c6794e565b0` 到达 done 并释放预留后，接下来的两次 `run_code` 调用均被 `WORKSPACE_WRITE_RESERVATION_STALE` 拒绝，错误字段为 `tool: run_code`、`binding generation: 48`、`current holder: none`（会话日志 seq 1059/1060 与 1065/1066）。预期的 `workspace_message_send` 位于第二个程序内部，从未被派发。此前「`workspace_message_send` 自身收到该错误」的判断撤回：源码的 exempt 规则与运行日志一致，失败来自写类外层工具。用户可见的失败仍然真实：任务终态使调用方绑定陈旧，并通过当时唯一可用的 PTC 入口阻断了最终回报与回执投递。
 
 ### 1.4 消息投递与队列行为
 
@@ -56,6 +56,8 @@ workspace 插件 bundle `@deepseek-ai/dsh-uitstalie-workspace` 通过 `packages/
 
 故障链 C，沉默之后突发涌入：reviewer 在超级代理运行期间发送进度与最终回报。宿主把每条消息作为下一回合排队输入接收；正在运行的回合直到回合边界才看到它（`messages.ts:1408-1446`），超过 `queueLimit` 的消息等待或合并；`turn/end` 时所有待处理消息在一个循环里刷新（`messages.ts:2017-2090`），长时间沉默后一次涌入多段报告。最终回报可能被合进摘要、过期成为不唤醒收件箱记录，或在状态为 `delivered` 时没有任何消费状态可供发送方检查（`records.ts:181-186`、`messages.ts:1408-1446`、`2053-2082`）。派发方上下文在回合边界前一直滞后；除显式消息外唯一的唤醒路径是完成通知，它受状态、已回复跳过、数量上限与仅记日志的失败规则限制。停用或重载 workspace bundle 会连同消息工具、队列刷新器与通知监听器一起移除。
 
+故障链 D，最终回报被写类工具入口上的任务终态释放阻断：在设计会话 `session-6c18901c-7cc1-4caa-8d7d-9eda90b6f008` 中，任务 `task-da998c6794e565b0` 的 done 回执释放其 task-bound 预留，而该会话的写绑定仍为代次 48。接下来的两次 `run_code` 调用被 `WORKSPACE_WRITE_RESERVATION_STALE` 拒绝，错误字段为 `tool: run_code`（会话日志 seq 1059/1060 与 1065/1066）；第一次尝试写 scratch 回执并发送最终回报，第二次只尝试发送最终回报。`workspace_message_send` 从未执行，因此尽管它自身的工具类别为 exempt，发给派发方的报告仍在投递路径上丢失。只要唯一可调用的入口是写类工具（如本例的 PTC 会话），任务终态就会间接阻断完成回报与回执；报告所依赖的锁被它所报告的任务释放了。
+
 ## 2. 目标、非目标与所有权
 
 ### 2.1 目标
@@ -66,6 +68,7 @@ workspace 插件 bundle `@deepseek-ai/dsh-uitstalie-workspace` 通过 `packages/
 - 两个插件互不依赖，可以独立启停或重载。`workspace-taskmanager` 不依赖 `workspace-file`，也不依赖旧的 `uitstalie-workspace`；`workspaceId` 与工作区根是可选关联与资源元数据，通过可选定位器解析，缺失不得使任务、消息或租约失效。`workspace-file` 不依赖 `workspace-taskmanager`；两者同时存在时，总览与记录把 taskmanager 的任务、租约、投递与产物事实作为只读投影拼入。
 - 让租约生命周期独立于任务状态、prompt 文本与 `workspace-file` 插件。任务终态、取消、重开或会话换绑不得释放或阻断资源租约，停用 `workspace-file` 不得影响租约。
 - 让消息在任何投递尝试前持久化，按状态可观测、可重试、可去重；给最终回报不过期、不合并的独立通道；进度更新合并并限速；不依赖模型 sleep 或轮询。
+- 为完成回报、任务回执与控制确认提供可调用的投递路径，不依赖调用方的写绑定，也不依赖 `run_code` 这类写类外层工具；任务终态、换绑、绑定陈旧或 `workspace-file` 状态不得阻断投递。
 - 通过单写源分阶段迁移保留现有工具名、动作、错误码与记录，每阶段可独立回滚；旧的 `@deepseek-ai/dsh-uitstalie-workspace` bundle 与 `workspace-tools` 包在目标形态退役，或只保留为过渡兼容元 bundle 或门面。
 
 ### 2.2 非目标
@@ -163,7 +166,7 @@ workspace 插件 bundle `@deepseek-ai/dsh-uitstalie-workspace` 通过 `packages/
 
 ### 5.4 最终回报与进度更新
 
-每条消息声明投递类别。`final` 是完成回报：在任何尝试前持久化，拥有独立序列通道，从不合并、限速、过期或降级，持续重试直到准入或目标已确认终止；终止时失败对发送方与用户可见，带原因与尝试次数。它从不查询任务状态、租约状态、只读派发绑定或 `workspace-file` 可用性；其投递不经过写租约守卫。`progress` 是增量更新：`workspace-taskmanager` 按目标与任务维护一条待处理摘要，含最新文本、合并条数与覆盖序列范围；每个目标回合边界至多准入一批合并进度，且不超过配置的限速窗口；超过突发上限的待处理进度落到持久记录，而不是撑大模型上下文。`control` 是显式紧急 steer 或停止指令，受现有紧急原因校验规则约束，与两条通道都分开。最终回报不会排到之后进度更新后面；序列号保持各通道内部顺序。
+每条消息声明投递类别。`final` 是完成回报：在任何尝试前持久化，拥有独立序列通道，从不合并、限速、过期或降级，持续重试直到准入或目标已确认终止；终止时失败对发送方与用户可见，带原因与尝试次数。它从不查询任务状态、租约状态、只读派发绑定或 `workspace-file` 可用性；其投递不经过写租约守卫。`progress` 是增量更新：`workspace-taskmanager` 按目标与任务维护一条待处理摘要，含最新文本、合并条数与覆盖序列范围；每个目标回合边界至多准入一批合并进度，且不超过配置的限速窗口；超过突发上限的待处理进度落到持久记录，而不是撑大模型上下文。`control` 是显式紧急 steer 或停止指令，受现有紧急原因校验规则约束，与两条通道都分开。最终回报不会排到之后进度更新后面；序列号保持各通道内部顺序。最终通道还必须无需先经过 `run_code` 这类写类外层工具即可调用；运行时提供控制面发送入口，其授权依据是参与者关系，不是写租约，因此陈旧的写绑定无法在消息尝试前拒绝外层调用。
 
 ### 5.5 回合边界、队列与可见等待状态
 
@@ -192,6 +195,8 @@ workspace 插件 bundle `@deepseek-ai/dsh-uitstalie-workspace` 通过 `packages/
 | 切换后停用或移除旧 `uitstalie-workspace` 元 bundle 或门面 | 两个新插件独立继续工作 | 仅在独立与组合验证后退役门面 | 两个插件仍挂载且功能正常 |
 | 任务变化触发 `.dsh` 投影刷新 | taskmanager 只改变自身真源；`workspace-file` 只读读取并写 `.dsh` 文件 | 每个事实单一写者；投影失败不影响真源 | 任务迁移行；投影版本/内容；源不可用标记 |
 | 任务完成、取消、重开或换绑 | 不因任务状态释放租约、改变代次或拒绝写入 | 任务与租约分离；停止是显式派发命令 | 任务迁移行；租约不变 |
+| 任务 done、cancel 或换绑使调用方写绑定陈旧，而此时有报告或回执待投递 | 写类工具可以拒绝，但最终回报、任务回执与控制确认仍通过控制面路径投递 | 投递入口可在写租约与写类 `run_code` 之外调用；重试保持报告持久 | 投递与回执行；陈旧拒绝仅限写类工具 |
+| 调用方唯一入口是写类 `run_code` 程序 | 程序被拒绝时，最终回报与回执仍有独立可调用路径 | 运行时为报告与回执提供非写类投递入口；平台测试覆盖 PTC 入口 | `tool: run_code` 拒绝；报告与回执存在 |
 | 排队发送时目标忙碌 | 消息持久排队；进度合并；最终回报保留 | 回合边界刷新；重试定时器；无轮询 | 排队数、年龄、下次重试、回执 |
 | 目标死亡、归档或删除 | 记录进入可观测的 undeliverable 或终态并带事实 | 为发送方或用户保留；发送方可重试或改投 | `undeliverable`、错误、目标事实 |
 | 长任务在中途没有消息 | 不静默丢失：最终回报持久并重试；进度可选 | 工作进程重试；任务、会话或文件插件状态不阻断投递 | 队列年龄、重试次数、失败原因 |
@@ -236,16 +241,17 @@ workspace 插件 bundle `@deepseek-ai/dsh-uitstalie-workspace` 通过 `packages/
 - 任务：迁移表、只能经回执 done、过期引用标记、回执 request-id 重放、乐观版本冲突、按稳定 id 迁移、未知字段保留、损坏记录失败；`.dsh/projects` 投影只有一个写者。
 - 收件箱：尝试前落盘、重复发送/重试去重、admitted 与 consumed 区分、会话日志核对、重启恢复、edit/retract 边界、终止目标回报。
 - 最终与进度通道：最终回报从不合并/过期/限速；进度合并与突发上限；各通道顺序；完成通知重试与可观测失败。
+- 投递独立性：任务 done、cancel、重开或换绑使调用方写绑定陈旧后，以及 `workspace-file` 停用、卸载或重载期间，最终回报、任务回执与控制确认仍可投递；断言写类调用收到 `WORKSPACE_WRITE_RESERVATION_STALE` 的同时报告与回执投递成功，分别覆盖直接细粒度投影调用与 PTC `run_code` 路径，并断言写类外层 `run_code` 被拒不会消费或丢失已排队的最终回报。
 - 插件独立性：停用、卸载或重载 `workspace-file` 后，任务创建/回执、消息发送/消费、租约获取/释放与任务/租约总览继续工作；停用、卸载或重载 `workspace-taskmanager` 后，`workspace-file` 的索引、记录与文件管理继续工作；两者同时存在时只读拼合任务/租约/投递/产物投影且无双重写入。
 - 兼容：现有 `workspace_tasks_*`、`workspace_message_*`、`workspace_records`、`workspace_index`、`workspace_overview` 与 `workspace_sessions` 的每个动作与结果字段通过各自适配器继续工作；旧错误码保持映射；切换后移除旧元 bundle 仍使两个新插件工作。
 
 ### 8.2 故障注入与恢复
 
-在工具体期间杀死持有进程；把时钟推进到空闲 TTL 与硬上限之后；用旧代次释放；两个进程并发访问同一资源键；发送时丢弃控制器；在收件箱认领与会话追加之间重启；排队期间归档或删除目标；在最终回报前制造进度突发；在排队投递与持有租约期间停用或重载 `workspace-file`；在 `workspace-file` 提供记录与索引期间停用或重载 `workspace-taskmanager`；切换后移除旧门面。期望结果遵循第 6 节矩阵，每个用例断言幂等重放、代次围栏、有界队列以及可观测的失败或恢复行。任何用例都不得把失败静默伪装为成功或删除最终回报。
+在工具体期间杀死持有进程；把时钟推进到空闲 TTL 与硬上限之后；用旧代次释放；两个进程并发访问同一资源键；发送时丢弃控制器；在收件箱认领与会话追加之间重启；排队期间归档或删除目标；在最终回报前制造进度突发；先让任务完成以使报告会话的写绑定陈旧，再分别通过直接细粒度投影调用与写类 `run_code` 外层投递最终回报；在排队投递与持有租约期间停用或重载 `workspace-file`；在 `workspace-file` 提供记录与索引期间停用或重载 `workspace-taskmanager`；切换后移除旧门面。期望结果遵循第 6 节矩阵，每个用例断言幂等重放、代次围栏、有界队列以及可观测的失败或恢复行。任何用例都不得把失败静默伪装为成功或删除最终回报。
 
 ### 8.3 真实场景回归与性能
 
-重放用户报告过的体验：已完成或换绑的任务后，旧会话写入不得收到陈旧锁拒绝；改变 prompt 不得改变租约持有者身份；reviewer 的最终回报在派发方上下文中只出现一次，不出现长时间沉默后多段回报突发；有频繁进度更新的长任务产生有界数量的进度摘要与一条最终回报；停用 `workspace-file` 后任务、消息与租约仍可用；停用 `workspace-taskmanager` 后 `.dsh` 文件管理、索引与记录仍可用。测量每次操作的租约文件读写与审计增长、收件箱行与溢出文件大小、每回合唤醒次数（预期零轮询）以及合并内存；在实现前定义阈值并记录未验证估计。多主机共享 home 与网络文件系统行为、操作系统掉电 fsync 保证以及非 DSH 写者未验证，且超出范围，除非用户追加要求。
+重放用户报告过的体验：任务到达 done 后，陈旧的写绑定必须拒绝写类工作，不得阻断最终回报或回执；已完成或换绑的任务后，旧会话写入不得收到陈旧锁拒绝；改变 prompt 不得改变租约持有者身份；reviewer 的最终回报在派发方上下文中只出现一次，不出现长时间沉默后多段回报突发；有频繁进度更新的长任务产生有界数量的进度摘要与一条最终回报；停用 `workspace-file` 后任务、消息与租约仍可用；停用 `workspace-taskmanager` 后 `.dsh` 文件管理、索引与记录仍可用。测量每次操作的租约文件读写与审计增长、收件箱行与溢出文件大小、每回合唤醒次数（预期零轮询）以及合并内存；在实现前定义阈值并记录未验证估计。多主机共享 home 与网络文件系统行为、操作系统掉电 fsync 保证以及非 DSH 写者未验证，且超出范围，除非用户追加要求。
 
 ### 8.4 当前验证状态
 
@@ -259,7 +265,7 @@ workspace 插件 bundle `@deepseek-ai/dsh-uitstalie-workspace` 通过 `packages/
 - `workspace-taskmanager` 拥有任务管理、会话间传输与通用资源写租约：任务生命周期、回执、幂等、产物引用；带发送先落盘、投递确认、重试、去重、进度合并与限速的持久收件箱；独立最终通道与完成通知；资源键、leaseId 加代次围栏、心跳与 TTL、回合与会话释放、卸载释放、崩溃回收；以及 `workspace_tasks*`、`workspace_message*`、`workspace_overview` 的派发、租约、任务投影与兼容工具。
 - 两个插件互相独立，可分别启停，且互不依赖。`workspace-taskmanager` 不依赖 `workspace-file` 或旧的 `uitstalie-workspace`；`workspaceId` 与工作区根是通过可选定位器解析的可选关联与资源元数据，缺失不得使任务、消息或租约失效。`workspace-file` 不依赖 `workspace-taskmanager`；两者同时存在时，总览与记录把 taskmanager 的任务、租约、投递与产物事实作为只读投影拼入。
 - 旧的 `@deepseek-ai/dsh-uitstalie-workspace` 与 `workspace-tools` 在目标形态退役，或只保留为过渡兼容元 bundle 或门面；迁移期旧 bundle 可依赖两个新插件，验证后移除。`workspace_sessions` 派发编排与会话控制不属于 `.dsh` 文件管理，不得重新耦合到 `workspace-file`；在本设计中归 `workspace-taskmanager` 的会话控制或派发适配器，且不新增第三个插件。
-- 此前已确认的约束继续有效：租约生命周期独立于任务状态、prompt 与 `workspace-file`；收件箱在任何尝试前持久化；最终回报独立通道且进度合并限速；迁移保持兼容；本轮只写设计文档，不改代码、包、profile、安装版或打包。
+- 此前已确认的约束继续有效：租约生命周期独立于任务状态、prompt 与 `workspace-file`；收件箱在任何尝试前持久化；最终回报独立通道且进度合并限速；最终回报、任务回执与控制确认不得因任务终态、换绑、会话绑定陈旧或 `workspace-file` 状态而被阻断，其投递路径必须可在 `run_code` 这类写类外层工具之外调用；迁移保持兼容；本轮只写设计文档，不改代码、包、profile、安装版或打包。
 
 ### 9.2 设计提案（尚未经用户确认）
 
