@@ -4,6 +4,8 @@
 
 状态：FWK 总设计；第一片已实现（refresh 总命令外壳、纯校验 project_overview 子项、.dsh/state.json 条目）；其余设计步骤未实施｜2026-12-31 按用户多次澄清修正；第一片于 2026-12-31 实现｜来源：用户否决了此前的 FWK 设计与实现，丢弃了那些改动，并要求整个 FWK 按使用场景重新设计；2026-12-31 用户纠正核心结论：Agent 优先使用 refresh 工具校验这些 FWK 文档，写作规范由文档所有者定义，AGENTS.md 按规则重写，按子命令把 `sha256` 状态值保存在 `.dsh/state.json`，`refresh` 类似 CLI 的总命令，并按子命令拆分 FWK 设计，因此 `refresh` 是只提供 `list` 与 `help` 的总命令与路由外壳，子插件自行定义参数、写作规范、校验逻辑与子项操作。用户随后澄清，设计只约定文档协作规则与位置：Agent 用常规工作区文件工具自己写 `AGENTS.md` 与 `.dsh/workspace/index.md`，写完后运行 `refresh project_overview` 校验，`project_overview` 只校验，绝不生成、写入、更新、归档、删除或修改文档。本文取代较早的 FWK 目标设计，包括本文件历史中的五工具和两工具草案，以及旧记录中的 FWK 目标部分。`refresh project_overview` 子命令由 [refresh project_overview 子命令](refresh-project-overview.zh.md) 设计，状态文件由 [refresh state.json](refresh-state-json.zh.md) 设计。第一片实现位于 `packages/uitstalie/refresh`：外壳只提供 list/help/路由，内置子项只校验而不写文档，`.dsh/state.json` 记录按子命令的条目。其他所有者子项、规则迁移、旧工具退场、共享 refresh-core/refresh_global 删除与真实工作区试用仍未实施。
 
+> 状态更新（2026-12-31）：已被 [FWK refresh 工具设计](fwk-refresh-design.zh.md) 取代，仅作历史记录。本文的 FWK 工具面与外壳设计、`list`/`help` 契约、`.dsh/state.json` 和状态条目、以及把 `refresh` 当作总命令与维护入口的约定不再作为当前设计；新设计只保留只读校验项，删除状态文件与状态读写。本文正文保持历史原样。
+
 ## 结论
 
 FWK 对模型只暴露一个工具：`refresh`。设计约定文档协作规则与位置：Agent 用常规工作区文件工具写 FWK 管理的文档，`refresh` 子项按各自所有者的写作规范校验其覆盖的文档。校验结果返回违反的具体规范与可执行的修正指导，让 Agent 用常规文件工具修正文档并再次校验。内置子项 `project_overview` 只校验 `AGENTS.md` 与 `.dsh/workspace/index.md`，绝不生成、写入、更新、归档、删除或修改文档。

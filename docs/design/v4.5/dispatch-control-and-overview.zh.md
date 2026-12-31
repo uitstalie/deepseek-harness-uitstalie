@@ -4,7 +4,7 @@
 
 状态：已实施；实现代码与离线测试覆盖已进入源码和 `origin/cli-desktop`；未包含在当前安装的 Windows 构建中｜2026-12-25；状态同步于 2026-12-26｜来源：用户指示改进调度能力与大局观（「调度能力和大局观现在变得如此之差，dev需要改进。写入v4.5的设计变更去」）及 2026-12-25 开放点回复｜开放点 a–f 按推荐确认；g 保留 2026-12-24 审计现状；没有待定的产品决策。最终的隔离场景重放与完成通知噪音观察尚未执行，需授权后进行，见第 8 节。
 
-> 目标设计说明（2026-12-30）：本文描述的 `workspace_index` 行为（包括它在 `AGENTS.md` 中的指针块）记录当前实现。按 [以工具为中心的 FWK 重设计](fwk-tool-first.zh.md)，模型可见的唯一 `refresh` 工具生成并刷新 FWK 管理的指引，包括 `AGENTS.md` 中的指南区和 `.dsh/workspace/index.md` 工作区索引；`workspace_index` 停止写 `AGENTS.md`，其生成地图的职责被取代。实现落地时一并更新本记录。
+> 目标设计说明（2026-12-31）：本文描述的 `workspace_index` 行为（包括它在 `AGENTS.md` 中的指针块）记录当前实现。按 [FWK refresh 工具设计](fwk-refresh-design.zh.md)，`workspace_index` 退场，`AGENTS.md` 与 `.dsh/workspace/index.md` 由 Agent 用普通文件工具编写，`refresh` 只做只读校验，不生成或刷新指引；实现落地时一并更新本记录。
 
 > 目标设计说明（2026-12-31）：[任务、消息与写锁协调从 workspace 插件解耦](coordination-runtime-decoupling.zh.md) 扩展并取代本文第 3 节与第 6 节中写预留的所有权、生命周期与执行关系，并替换「任务终态释放预留」规则。在迁移代码落地前，本文描述的旧实现仍是当前行为；只读总览继续作为新设计所列所有者的消费者。
 

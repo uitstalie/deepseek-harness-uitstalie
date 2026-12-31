@@ -4,7 +4,7 @@ English | [中文](contribution-organizer-and-doctor.zh.md)
 
 Status: implemented; included in the currently installed Windows build | 2026-12-24; status synced 2026-12-26 | Source: user direction for v4.5. Implemented in source and `origin/cli-desktop`; the decisions recorded here are frozen with no open design question. The 2026-12-26 architecture decision makes FWK core the bottom plugin providing prompt interface points: `dafeiyu` owns the host-level neutral `name` fallback and the per-agent `promptVariables` interface point, and all other self-developed bundles depend on FWK core.
 
-> Target-design status (2026-12-30): this page records the earlier implemented FWK core contributions and doctor design and remains current-implementation history until replacement code lands. For FWK's target design see [Tool-first FWK redesign](fwk-tool-first.md); that document supersedes this page where it describes FWK's target tools, ownership, rule delivery, or required mechanics.
+> Target-design status (2026-12-31): this page records the earlier implemented FWK core contributions and doctor design and remains current-implementation history until replacement code lands. For FWK's target design see [FWK refresh tool design](fwk-refresh-design.md); that document supersedes this page where it describes FWK's target tools, ownership, rule delivery, or required mechanics. `doctor` remains a host read-only diagnostic, not an FWK model tool.
 
 ## User decisions
 

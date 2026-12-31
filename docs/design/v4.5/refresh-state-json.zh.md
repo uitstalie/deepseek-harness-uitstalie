@@ -4,6 +4,8 @@
 
 状态：第一片已在 `packages/uitstalie/refresh` 实现（project_overview 的 `.dsh/state.json` 读取、校验、比较与更新）；待评审｜2026-12-31 按用户澄清修正；第一片于 2026-12-31 实现｜来源：用户要求按子命令把 `sha256` 校验值保存到单独的 `state.json`，取代 `.dsh/fwk-state.json` 中整个 `.dsh` 的单一 ID；设计记录位置与 JSON 结构、按子命令的条目、读取、比较与更新时机、外部修改检测，以及未变化不写盘。用户进一步澄清，`refresh project_overview` 是纯校验且绝不写入文档，因此只校验的子命令仅在校验通过且覆盖内容与记录摘要不同时更新自己的条目。本文就状态文件取代[以工具为中心的 FWK 重设计](fwk-tool-first.zh.md) 中的统一状态 ID 一节。第一片已在 `packages/uitstalie/refresh` 实现 project_overview 校验条目的读写；不存在文档写入路径。
 
+> 状态更新（2026-12-31）：整体作废，仅作历史记录。按 [FWK refresh 工具设计](fwk-refresh-design.zh.md)，`.dsh/state.json` 的状态条目、摘要比较与更新机制全部删除，不再作为设计依据；本设计不要求自动删除已有的 `.dsh/state.json` 文件。
+
 ## 范围
 
 FWK 在每个工作区的 `.dsh/state.json` 保存一个状态文件。它为每个会更新它的子命令保存一个条目；每个条目记录该子命令在其自身覆盖范围上的 `sha256`。该文件取代 `.dsh/fwk-state.json` 及其整个 `.dsh` 的单一 ID。该文件不是 Agent 通过 `refresh` 写入的文档；每个子命令在操作中读取、比较并更新自己的条目。`project_overview` 这类只校验的子命令不写工作区文档；它只在校验通过且覆盖内容与记录摘要不同时写入自己的状态条目。

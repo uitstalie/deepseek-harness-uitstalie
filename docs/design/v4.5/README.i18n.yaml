@@ -3,8 +3,8 @@
 # After editing either side, bring the other along and re-record with:
 #   pnpm run verify-translation-pairing --write docs/design/v4.5/README.md
 /v4-5-design:
-  en: 84a714dc9d06584a
-  zh: a9a6b26f032e0e46
+  en: 381cbe3c170e70d1
+  zh: 547eaf26ac00cfda
 /v4-5-design/optimization-items:
   en: 841086cc60dc0367
   zh: 7e3b3691d4c7e525
@@ -38,15 +38,18 @@
 /v4-5-design/design-evaluations/code-lint-rules-and-tool:
   en: 498e26886fe28cd0
   zh: a3563cb70d32c53d
+/v4-5-design/design-evaluations/fwk-refresh-tool-design:
+  en: 589a03fbbff96a3f
+  zh: 884395ccc8d8a060
 /v4-5-design/design-evaluations/tool-first-fwk-redesign:
-  en: c08374c129f53cc9
-  zh: 770e13cd9ce75387
+  en: 650c6bcc534c1d9a
+  zh: 2c20ff5de0c428d1
 /v4-5-design/design-evaluations/refresh-project-overview-subcommand:
-  en: d75e6aa806255537
-  zh: d58b81cfb7eda49c
+  en: 39bbd1cb91b90851
+  zh: 18a9159c92d6a04b
 /v4-5-design/design-evaluations/refresh-state-json:
-  en: b3f590a5aa846b29
-  zh: 74f7a0737a541a35
+  en: 35395e8dfa8db37d
+  zh: e229eda23b225073
 /v4-5-design/design-evaluations/something-bite-me-feedback-plugin:
   en: 6bae482305ee93ec
   zh: 6b7e53b2962b8e03

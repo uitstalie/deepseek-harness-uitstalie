@@ -1,0 +1,37 @@
+# Bilingual-pair consistency record for fwk-refresh-design.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write docs/design/v4.5/fwk-refresh-design.md
+/fwk-refresh-tool-design:
+  en: 82472fba9d9d702c
+  zh: 1f29eb164658c0db
+/fwk-refresh-tool-design/responsibilities:
+  en: 0b42ea78ee569500
+  zh: 1e1d70c3e507e6d6
+/fwk-refresh-tool-design/calls:
+  en: c41e17ac03d2d7f7
+  zh: 5853b89adeba4f2e
+/fwk-refresh-tool-design/return-contract:
+  en: 06d8021a26efaa0f
+  zh: f289a3e23e80d0cb
+/fwk-refresh-tool-design/validation-item-registration-contract:
+  en: c49813c9359c4b91
+  zh: ff8f8fb6179fa5ab
+/fwk-refresh-tool-design/project-overview:
+  en: ee2954dc49760b97
+  zh: 607f6d8fbcf093b2
+/fwk-refresh-tool-design/writing-rules:
+  en: 9d15a2ae02a2008c
+  zh: 3661c6f67a87b3c5
+/fwk-refresh-tool-design/removed-mechanisms:
+  en: d5131f450ec5d0f4
+  zh: 09a2bfa15c42bd52
+/fwk-refresh-tool-design/disposition-of-related-tools-and-the-legacy-kernel:
+  en: 9e7f47d45880e1a9
+  zh: ed6a1b2845d8277f
+/fwk-refresh-tool-design/implementation-and-documentation-impact-pending-approval:
+  en: 759cd68eb4ec28f8
+  zh: 31bc615216a086f7
+/fwk-refresh-tool-design/relationship-to-earlier-designs:
+  en: 51f17eeec1e6336f
+  zh: 5b385341f220f7a0
