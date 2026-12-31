@@ -17,8 +17,6 @@ const FEATURE_SWITCHES = [
   'softToolPolicy',
   'agentInstructions',
   'toolPairRepair',
-  'compactionUnload',
-  'compactionWholeTurnUnload',
   'signalDiscipline',
   'workspaceRole',
   'subagentPresetDefault',

@@ -1,6 +1,6 @@
 # 特性开关（feature flag）控制：评估与设计草案（2026-12-05）
 
-> 状态：现行｜2026-12-28｜开关机制仍在使用；运行时默认值按 2026-12-09 拍板全开；定义点迁至 `packages/core/feature`，`FEATURE_NAMES` 当前为 15 项（`softToolPolicy` / `agentInstructions` / `toolPairRepair` / `compactionUnload` / `compactionWholeTurnUnload` / `signalDiscipline` / `workspaceRole` / `subagentPresetDefault` / `headlessPolicy` / `alwaysVisibleTools` / `workspaceDecisionSeam` / `workspaceDispatchRelations` / `workspaceStorageMirror` / `providerDeveloperInstructions` / `systemReminderFence`），`sessionIndexStatus` 与 `sessionSearchDefaultBundle` 已删除，`FeatureDefinition.requires` 在加载期校验依赖并拒绝非法组合；四个零读取空壳开关已删除；其余原生分支行为按「纯通用能力 / 强绑面 / 受开关控制」逐项归类收口，共享分支常量统一收敛于 `packages/core/feature/src/constant.ts`
+> 状态：现行｜2026-12-28｜开关机制仍在使用；运行时默认值按 2026-12-09 拍板全开；定义点迁至 `packages/core/feature`，`FEATURE_NAMES` 当前为 13 项（`softToolPolicy` / `agentInstructions` / `toolPairRepair` / `signalDiscipline` / `workspaceRole` / `subagentPresetDefault` / `headlessPolicy` / `alwaysVisibleTools` / `workspaceDecisionSeam` / `workspaceDispatchRelations` / `workspaceStorageMirror` / `providerDeveloperInstructions` / `systemReminderFence`），`sessionIndexStatus` 与 `sessionSearchDefaultBundle` 已删除；四个零读取空壳开关已删除；其余原生分支行为按「纯通用能力 / 强绑面 / 受开关控制」逐项归类收口，共享分支常量统一收敛于 `packages/core/feature/src/constant.ts`
 
 结论：TypeScript 侧可用「`feature.ts` 定义点 + 两层取值 + `feature.<name>.isEnabled()` / `isDisabled()` 读取 + `apply` 首句 gate」实现，不需要编译期宏；开关只切换*附加*行为，关闭时行为与 upstream 一致，而**默认值是发行方的事**——口径为上游兼容层默认关、uitstalie 发行版默认全开（2026-12-09 用户拍板，见 02 §四）：这是本分支自己的分发，不必为兼容保守而阉割功能，改回等价 upstream 只需改 `runtimeDefault` 与 `built` 两个值。这套机制与 [2026-12-08-alpha4-接口适配.md](2026-12-08-alpha4-接口适配.md) §六 的硬性要求是同一套，`feature.ts` 是它的定义点而不是另一套机制。分类：21 个已标注文件里 13 个可干净收敛为开关，8 个结构性强绑（desktop 打包、preset 文件、生成物、门禁聚合清单），强绑项以「记录差异 + 合并时保留」代替开关。
 
@@ -8,7 +8,7 @@
 
 本节与 [2026-12-08-alpha4-接口适配.md](2026-12-08-alpha4-接口适配.md) §六 是同一套机制：`feature.ts` 与「feature flag」不是两种设计，`feature.ts` 是这套机制里「名字、两层取值与默认值的唯一定义点」。
 
-- **定义点**：`packages/core/feature/src/feature.ts`，每个 feature 一条——名字、只读层值（编译期定：`true` / `false` / 静态推导）、运行时层默认值、对应的 settings 键；可选的 `requires` 声明必须同时启用的其他 feature，`FeatureService` 在加载期拒绝依赖未启用的启用项，报错点名相关 settings 键与修复动作。一个 feature 一个名字，不在别处重复定义。
+- **定义点**：`packages/core/feature/src/feature.ts`，每个 feature 一条——名字、只读层值（编译期定：`true` / `false` / 静态推导）、运行时层默认值、对应的 settings 键。一个 feature 一个名字，不在别处重复定义。
 - **读取 API**：`feature.<name>.isEnabled()` / `feature.<name>.isDisabled()`（后者是 `!isEnabled()`），由 `feature` 服务（`ctx.feature`）提供：服务插件是一个 Loader 条目，它的 config 就是运行时层，settings 编辑该条目会重放它；消费方在 gate 时解析服务（`ctx.get('feature')`，包内封装成 `featureEnabled(ctx, name)`），所以这次重放不需要重启消费方。宿主侧 settings 没有跨条目订阅，桥接由服务承担。代码 gate 只走这两个方法，不直接读 `Config` 字段、不读环境变量。
 - **两层**：只读层在构建期决定（ro 属性、写死、静态推导），改它要重新构建；运行时层是 settings / SP 类可变值，默认值取自 `feature.ts`，来源是 `ctx.settings`（本分支目前未用）。组合规则：
 
@@ -82,20 +82,18 @@
 | `feature.softToolPolicy` | `true` | `true` | `feature.softToolPolicy` | `tool-fs` 的软策略桥接 | 与 upstream 完全一致 |
 | `feature.agentInstructions` | `true` | `true` | `feature.agentInstructions` | `agent-instructions-plus` 的 `apply` 首句 | 不追加常驻上下文来源 |
 | `feature.toolPairRepair` | `true` | `true` | `feature.toolPairRepair` | agent-loop 请求前工具配对修复 | 请求直接携带派生历史（upstream 行为） |
-| `feature.compactionUnload` | `true` | `true` | `feature.compactionUnload` | compaction-basic 每次卸载触发时读取，覆盖结果与整轮卸载 | 不执行卸载 |
-| `feature.compactionWholeTurnUnload` | `true` | `true` | `feature.compactionWholeTurnUnload` | compaction-basic 的整轮卸载层；`requires: compactionUnload, workspaceDecisionSeam`，非法组合加载期拒绝 | 整轮保持完整，普通工具结果仍可卸载 |
 | `feature.signalDiscipline` | `true` | `true` | `feature.signalDiscipline` | system-prompt 的 hard-boundary 与 signal-discipline 段 | 只保留 identity 与 persona 段 |
 | `feature.workspaceRole` | `true` | `true` | `feature.workspaceRole` | session-controller 的 Workspace 角色解析与 commander 默认预设、workspace-controller 的角色投影 | 不解析 Workspace 角色，投影一律为 `agent` |
 | `feature.subagentPresetDefault` | `true` | `true` | `feature.subagentPresetDefault` | tool-subagent 中未配置的独立 spawn 子级默认 `subagent-slim` | 继承父预设 |
 | `feature.headlessPolicy` | `true` | `true` | `feature.headlessPolicy` | headless 的 `--policy` 开关与配置字段 | 恢复 `--permission-mode` 与 permissionPresets 路径 |
 | `feature.alwaysVisibleTools` | `true` | `true` | `feature.alwaysVisibleTools` | preset 的 `tool-face` 追加始终可见基线 | 只保留 allow 列表 |
-| `feature.workspaceDecisionSeam` | `true` | `true` | `feature.workspaceDecisionSeam` | 委派 Agent 的决策记录与关闭轮次卸载的决策账本查询 | 不记录派发决策，整轮卸载同时要求关闭 |
+| `feature.workspaceDecisionSeam` | `true` | `true` | `feature.workspaceDecisionSeam` | 委派 Agent 的决策记录 | 不记录派发决策 |
 | `feature.workspaceDispatchRelations` | `true` | `true` | `feature.workspaceDispatchRelations` | 跨 Workspace 会话读取的派发关系授权 | 不做派发关系授权 |
 | `feature.workspaceStorageMirror` | `true` | `true` | `feature.workspaceStorageMirror` | per-domain 存储镜像 | 不执行已注册的镜像 |
 | `feature.providerDeveloperInstructions` | `true` | `true` | `feature.providerDeveloperInstructions` | 不支持工具更新的路由上的非工具 developer 指令 | 丢弃非工具 developer 指令 |
 | `feature.systemReminderFence` | `true` | `true` | `feature.systemReminderFence` | 运行时上下文的 system-reminder 定界符转义 | 不转义定界符 |
 
-「只读层」列写的是本分支构建；upstream 构建里同一项为 `false`，对应代码整段不存在。上表的运行时默认在 2026-12-09 由 `false` 全部改为 `true`（本发行版全开）；当前树上表 15 个开关都有真实消费点，`writableRoots`、`sandboxSoftPolicy`、`bashGuards`、`workspaceSlots` 四个零读取空壳已在 2026-12-27 删除，`sessionIndexStatus` 与 `sessionSearchDefaultBundle` 也已删除——偏差对账见 [02-设计判断.md](02-设计判断.md) 与 [2026-12-18-差距复查.md](2026-12-18-差距复查.md) 的已关闭项。
+「只读层」列写的是本分支构建；upstream 构建里同一项为 `false`，对应代码整段不存在。上表的运行时默认在 2026-12-09 由 `false` 全部改为 `true`（本发行版全开）；当前树上表 13 个开关都有真实消费点，`writableRoots`、`sandboxSoftPolicy`、`bashGuards`、`workspaceSlots` 四个零读取空壳已在 2026-12-27 删除，`sessionIndexStatus` 与 `sessionSearchDefaultBundle` 也已删除——偏差对账见 [02-设计判断.md](02-设计判断.md) 与 [2026-12-18-差距复查.md](2026-12-18-差距复查.md) 的已关闭项。
 
 ## 6. 已标注 21 个文件的开关可行性归类
 

@@ -6,19 +6,6 @@
 
 import type { LlmCallConfig } from '@deepseek-ai/dsh-llm'
 import { deepFreeze } from '@deepseek-ai/dsh-util-values'
-import {
-  DEFAULT_DISPATCH_TOOLS,
-  DEFAULT_PROBE_TOOLS,
-  DEFAULT_UNLOAD_MAX_BATCH_TOKENS,
-  DEFAULT_UNLOAD_MIN_PENDING_TOKENS,
-} from '@deepseek-ai/dsh-feature/constant'
-
-export {
-  DEFAULT_DISPATCH_TOOLS,
-  DEFAULT_PROBE_TOOLS,
-  DEFAULT_UNLOAD_MAX_BATCH_TOKENS,
-  DEFAULT_UNLOAD_MIN_PENDING_TOKENS,
-} from '@deepseek-ai/dsh-feature/constant'
 import { fittedOutputCap } from './output-cap.ts'
 import type {
   BasicCompactionConfig,
@@ -28,9 +15,7 @@ import type {
   ResolvedConfig,
   ResolvedRetention,
   ResolvedTargetPolicy,
-  ResolvedUnloadConfig,
   ToolResultLimits,
-  UnloadToolResultConfig,
 } from './types.ts'
 
 /** Default request-pressure fraction for every routed model. */
@@ -89,16 +74,6 @@ const BASIC_COMPACT_CONFIG_KEYS: ReadonlySet<string> = new Set([
   ...POLICY_CONFIG_KEYS,
   'modelPolicies',
   'auto',
-  'unload',
-])
-
-/** Complete closed-turn tool-result unloading key set. */
-const UNLOAD_CONFIG_KEYS: ReadonlySet<string> = new Set([
-  'toolResults',
-  'maxBatchTokens',
-  'minPendingTokens',
-  'probeTools',
-  'dispatchTools',
 ])
 
 /** Complete exact-target override key set. */
@@ -190,7 +165,6 @@ export function resolveConfig(config: BasicCompactionConfig = {}): ResolvedConfi
     maxOverflowRetries: config.maxOverflowRetries ?? 1,
     modelPolicies,
     auto: config.auto ?? true,
-    unload: resolveUnload(config.unload),
   })
 }
 
@@ -334,51 +308,6 @@ export function resolveCompactSpec(
     maxPressureFailures: policy.maxPressureFailures,
     maxOverflowRetries: policy.maxOverflowRetries,
   })
-}
-
-/** Validate and detach the closed-turn tool-result unloading policy. */
-function resolveUnload(config: UnloadToolResultConfig | undefined): ResolvedUnloadConfig {
-  if (config === undefined) {
-    return deepFreeze({
-      toolResults: true,
-      maxBatchTokens: DEFAULT_UNLOAD_MAX_BATCH_TOKENS,
-      minPendingTokens: DEFAULT_UNLOAD_MIN_PENDING_TOKENS,
-      probeTools: new Set(DEFAULT_PROBE_TOOLS),
-      dispatchTools: new Set(DEFAULT_DISPATCH_TOOLS),
-    })
-  }
-  if (!isUnknownRecord(config)) throw /* plain-error: legacy */ new Error('BasicCompactionConfig.unload must be an object')
-  validateKeys(config, UNLOAD_CONFIG_KEYS, 'BasicCompactionConfig.unload')
-  if (config.toolResults !== undefined && typeof config.toolResults !== 'boolean') {
-    throw /* plain-error: legacy */ new Error('BasicCompactionConfig.unload.toolResults must be a boolean')
-  }
-  const maxBatchTokens = config.maxBatchTokens ?? DEFAULT_UNLOAD_MAX_BATCH_TOKENS
-  assertPositiveInteger('BasicCompactionConfig.unload.maxBatchTokens', maxBatchTokens)
-  const minPendingTokens = config.minPendingTokens ?? DEFAULT_UNLOAD_MIN_PENDING_TOKENS
-  assertNonNegativeInteger('BasicCompactionConfig.unload.minPendingTokens', minPendingTokens)
-  return deepFreeze({
-    toolResults: config.toolResults ?? true,
-    maxBatchTokens,
-    minPendingTokens,
-    probeTools: resolveToolNames('BasicCompactionConfig.unload.probeTools', config.probeTools, DEFAULT_PROBE_TOOLS),
-    dispatchTools: resolveToolNames('BasicCompactionConfig.unload.dispatchTools', config.dispatchTools, DEFAULT_DISPATCH_TOOLS),
-  })
-}
-
-/** Validate one optional tool-name list and detach it as a set. */
-function resolveToolNames(
-  name: string,
-  configured: unknown,
-  fallback: readonly string[],
-): ReadonlySet<string> {
-  if (configured === undefined) return new Set(fallback)
-  if (!Array.isArray(configured)) throw /* plain-error: legacy */ new Error(`${name} must be an array of tool names`)
-  const names = new Set<string>()
-  for (const [index, value] of configured.entries()) {
-    assertNonEmptyString(`${name}[${index}]`, value)
-    names.add(value)
-  }
-  return names
 }
 
 /** Choose an explicit retention form or inherit the already-resolved fallback. */

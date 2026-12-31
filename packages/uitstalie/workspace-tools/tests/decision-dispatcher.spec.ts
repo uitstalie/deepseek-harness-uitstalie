@@ -39,14 +39,6 @@ interface StoredRow {
 
 /** A row one delegation seam call records. */
 interface DecisionsSeam {
-  decidedTurns(
-    query: { readonly sessionId: string; readonly createdAt?: number },
-    signal?: AbortSignal,
-  ): Promise<{
-    readonly registered: boolean
-    readonly turns: readonly number[]
-    readonly unknownTurnRows: number
-  }>
   recordDispatch(
     input: {
       readonly request: string
@@ -239,111 +231,6 @@ test('a task created for a target Session records a row and cites it; a task wit
   })
   expect(pooled.isError, textOf(pooled)).toBe(false)
   expect(await ledgerRows()).toHaveLength(1)
-})
-
-test('the seam answers which turns of a Session decided something', async () => {
-  const seam = mounted.ctx.get(WORKSPACE_DECISIONS_SERVICE) as DecisionsSeam | undefined
-  if (seam === undefined) throw new Error('the toolset must publish the decision seam')
-  // Nothing recorded yet: registered, no deciding turns, nothing unattributable.
-  expect(await seam.decidedTurns({ sessionId: String(caller.session.id) })).toEqual({
-    registered: true,
-    turns: [],
-    unknownTurnRows: 0,
-  })
-
-  openTurn(2)
-  await callTool(mounted.ctx, caller, 'workspace_judgment', {
-    workspace: String(workspace.id), question: 'q2', conclusion: 'c2', reason: 'r2',
-  })
-  openTurn(5)
-  await callTool(mounted.ctx, caller, 'workspace_judgment', {
-    workspace: String(workspace.id), question: 'q5', conclusion: 'c5', reason: 'r5',
-  })
-  expect(await seam.decidedTurns({ sessionId: String(caller.session.id) })).toEqual({
-    registered: true,
-    turns: [2, 5],
-    unknownTurnRows: 0,
-  })
-  // Another Session in the same workspace sees none of those turns as its own.
-  expect(await seam.decidedTurns({ sessionId: 'another-session' })).toEqual({ registered: false, turns: [], unknownTurnRows: 0 })
-})
-
-test('a row written before the Session existed does not put it in doubt', async () => {
-  const seam = mounted.ctx.get(WORKSPACE_DECISIONS_SERVICE) as DecisionsSeam | undefined
-  if (seam === undefined) throw new Error('the toolset must publish the decision seam')
-  await mounted.ctx.dshStore.writeObserved(undefined, `workspaces/${String(workspace.id)}/decisions/log.jsonl`, `${JSON.stringify({
-    id: 'decision-predates',
-    at: '2026-11-01T00:00:00.000Z',
-    request: 'a row from before this Session',
-    judgment: 'approved',
-    target: String(workspace.id),
-    result: 'pending',
-    pointer: { sessionId: 'target' },
-  })}\n`, { scope: 'global' })
-
-  // Created after the row: nothing could have been decided in this Session
-  // before it started, so the row does not make its turns unsure.
-  const later = Date.parse('2026-12-01T00:00:00.000Z')
-  expect(await seam.decidedTurns({ sessionId: String(caller.session.id), createdAt: later })).toEqual({
-    registered: true,
-    turns: [],
-    unknownTurnRows: 0,
-  })
-  // Created before the row: the row could have been written in one of its turns.
-  const earlier = Date.parse('2026-10-01T00:00:00.000Z')
-  expect((await seam.decidedTurns({ sessionId: String(caller.session.id), createdAt: earlier })).unknownTurnRows).toBe(1)
-  // No instant at all cannot be answered exactly, so the row counts as doubt.
-  expect((await seam.decidedTurns({ sessionId: String(caller.session.id) })).unknownTurnRows).toBe(1)
-})
-
-test('a row that names no turn makes the answer unsure instead of empty', async () => {
-  const seam = mounted.ctx.get(WORKSPACE_DECISIONS_SERVICE) as DecisionsSeam | undefined
-  if (seam === undefined) throw new Error('the toolset must publish the decision seam')
-  // A row from a build that recorded the dispatcher but not its turn.
-  await mounted.ctx.dshStore.writeObserved(undefined, `workspaces/${String(workspace.id)}/decisions/log.jsonl`, `${JSON.stringify({
-    id: 'decision-untimed',
-    at: '2026-11-01T00:00:00.000Z',
-    request: 'an untimed dispatch',
-    judgment: 'approved',
-    target: String(workspace.id),
-    result: 'pending',
-    pointer: { sessionId: 'target' },
-    dispatcherSessionId: String(caller.session.id),
-  })}\n`, { scope: 'global' })
-
-  expect(await seam.decidedTurns({ sessionId: String(caller.session.id) })).toEqual({
-    registered: true,
-    turns: [],
-    unknownTurnRows: 1,
-  })
-})
-
-test('a row that names no dispatcher makes the answer unsure for every Session', async () => {
-  const seam = mounted.ctx.get(WORKSPACE_DECISIONS_SERVICE) as DecisionsSeam | undefined
-  if (seam === undefined) throw new Error('the toolset must publish the decision seam')
-  await mounted.ctx.dshStore.writeObserved(undefined, `workspaces/${String(workspace.id)}/decisions/log.jsonl`, `${JSON.stringify({
-    id: 'decision-anonymous',
-    at: '2026-11-01T00:00:00.000Z',
-    request: 'a pre-dispatcher row',
-    judgment: 'approved',
-    target: String(workspace.id),
-    result: 'pending',
-    pointer: { sessionId: 'target' },
-  })}\n`, { scope: 'global' })
-
-  expect((await seam.decidedTurns({ sessionId: String(caller.session.id) })).unknownTurnRows).toBe(1)
-  // A second Session of the same workspace sees the same doubt, because the row
-  // could have been written in any of their turns.
-  const sibling = await createRoot(mounted, 'sibling-root', project)
-  await workspace.attachSession(sibling.session.id)
-  expect(await seam.decidedTurns({ sessionId: String(sibling.session.id) })).toEqual({
-    registered: true,
-    turns: [],
-    unknownTurnRows: 1,
-  })
-  // A Session outside every workspace was never readable here: it reports
-  // unregistered, which the caller treats as unknown rather than as no decisions.
-  expect((await seam.decidedTurns({ sessionId: 'some-other-session' })).registered).toBe(false)
 })
 
 test('the decision seam records a delegation the subagent runtime dispatches', async () => {

@@ -1093,8 +1093,6 @@ export interface BasicCompactionConfig extends CompactionPolicyConfig {
   modelPolicies?: ModelCompactPolicyConfig[]
   /** Enable automatic step-boundary pressure and overflow-recovery listeners. Defaults to `true`. */
   auto?: boolean
-  /** Closed-turn tool-result unloading. Enabled by default; see {@link UnloadToolResultConfig}. */
-  unload?: UnloadToolResultConfig
 }
 
 /** Policy fields shared by the default policy and exact model overrides. */
@@ -1167,32 +1165,6 @@ export interface ModelCompactPolicyConfig extends CompactionPolicyConfig {
   provider: string
   /** Exact routed model id to match within `provider`. */
   model: string
-}
-
-/**
- * Closed-turn tool-result unloading policy. When enabled, probe tool results
- * from turns that already ended are replaced on the surface by a pointer to
- * their log segment; the current turn and non-probe tools stay untouched.
- */
-export interface UnloadToolResultConfig {
-  /**
-   * Master switch. Enabled by default; `false` registers no listener and
-   * appends no event, so the surface and every request stay byte-identical to
-   * the behavior without this policy.
-   */
-  toolResults?: boolean
-  /** Heuristic token budget for one unload batch; candidates beyond it wait for the next trigger. Defaults to `20000`. */
-  maxBatchTokens?: number
-  /**
-   * Minimum heuristic tokens accumulated across eligible closed-turn probe
-   * results before any unload runs. Below it the pass emits no `compaction/prune`
-   * event at all. Defaults to `10000`; `0` unloads whenever a candidate exists.
-   */
-  minPendingTokens?: number
-  /** Tool names whose results may be unloaded. Defaults to the read-only probe tools. */
-  probeTools?: string[]
-  /** Tool names whose completion counts as a dispatch boundary. Defaults to the workspace dispatch tools. */
-  dispatchTools?: string[]
 }
 
 /** Character budgets for one tool argument string or result, counted in Unicode code points. */
@@ -2510,10 +2482,6 @@ export interface Config {
   agentInstructions?: boolean
   /** The request-local tool-pair repair before provider calls. Defaults to `true`. */
   toolPairRepair?: boolean
-  /** The closed-turn tool-result unloading pass in basic compaction. Defaults to `true`. */
-  compactionUnload?: boolean
-  /** The whole-turn unloading tier of basic compaction. Requires `compactionUnload` and `workspaceDecisionSeam`. Defaults to `true`. */
-  compactionWholeTurnUnload?: boolean
   /** The harness-owned hard-boundary and signal-discipline prompt sections. Defaults to `true`. */
   signalDiscipline?: boolean
   /** The durable Workspace role driving Agent role, presets, and the client projection. Defaults to `true`. */
@@ -2524,7 +2492,7 @@ export interface Config {
   headlessPolicy?: boolean
   /** Whether each preset tool-face appends the ALWAYS_VISIBLE baseline to its allow list. Defaults to `true`. */
   alwaysVisibleTools?: boolean
-  /** The workspace decision-ledger seam consulted by delegated Agents and closed-turn unloading. Defaults to `true`. */
+  /** The workspace decision-ledger seam consulted by delegated Agents. Defaults to `true`. */
   workspaceDecisionSeam?: boolean
   /** The dispatch-relation authorization for cross-workspace Session reads. Defaults to `true`. */
   workspaceDispatchRelations?: boolean

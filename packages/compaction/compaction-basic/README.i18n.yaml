@@ -24,8 +24,8 @@
   en: 55c4f73f7c948dc1
   zh: f613283f2855a3c5
 /deepseek-ai-dsh-compaction-basic/use-this-package/tuning-when-condensation-starts:
-  en: 8c33f1a593c58ccf
-  zh: 0d369c291db1f010
+  en: 05c1e8ea21de8a4c
+  zh: 4d288e961eb5c8de
 /deepseek-ai-dsh-compaction-basic/use-this-package/what-happens-when-condensation-runs:
   en: 8c5cf5921bb9b131
   zh: 73fc4ed962fe01b1
@@ -40,10 +40,7 @@
   zh: 0961727f7da27b20
 /deepseek-ai-dsh-compaction-basic/use-this-package/on-demand-condensation-with-compact:
   en: 4c5067e4c57ca708
-  zh: 5bb26cbf650eb596
-/deepseek-ai-dsh-compaction-basic/use-this-package/unloading-old-tool-results:
-  en: 19bc9eb64db25dfb
-  zh: be7408acca110620
+  zh: 1c0e70319b9b2112
 /deepseek-ai-dsh-compaction-basic/use-this-package/trimming-oversized-tool-outputs:
   en: 3fa29778a7f35cea
   zh: 86817268dc421869
@@ -91,19 +88,7 @@
   zh: 8a8d810334939fc7
 /deepseek-ai-dsh-compaction-basic/model-experience/conversation-history/kv-cache-effect:
   en: 2a66321bac5519fa
-  zh: 645302224aa4b7e5
-/deepseek-ai-dsh-compaction-basic/model-experience/unloaded-tool-result:
-  en: 6c232e666f982ab1
-  zh: 4546bd92156ea9d3
-/deepseek-ai-dsh-compaction-basic/model-experience/unloaded-tool-result/what-the-model-sees:
-  en: 3d29dfdbbc963f0c
-  zh: 4ab21ee53ff9f750
-/deepseek-ai-dsh-compaction-basic/model-experience/unloaded-tool-result/token-effect:
-  en: a45582127f60189a
-  zh: b2fc79187db65803
-/deepseek-ai-dsh-compaction-basic/model-experience/unloaded-tool-result/kv-cache-effect:
-  en: 98b5453233a38469
-  zh: 6c4fe270b7c9a136
+  zh: 2de38c014363668f
 /deepseek-ai-dsh-compaction-basic/model-experience/auxiliary-summarizer-request:
   en: 7169bd02a7a6c396
   zh: 7c62e3d4a97c73f7

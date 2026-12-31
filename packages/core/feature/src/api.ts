@@ -25,10 +25,6 @@ export interface Config {
   agentInstructions?: boolean
   /** The request-local tool-pair repair before provider calls. Defaults to `true`. */
   toolPairRepair?: boolean
-  /** The closed-turn tool-result unloading pass in basic compaction. Defaults to `true`. */
-  compactionUnload?: boolean
-  /** The whole-turn unloading tier of basic compaction. Requires `compactionUnload` and `workspaceDecisionSeam`. Defaults to `true`. */
-  compactionWholeTurnUnload?: boolean
   /** The harness-owned hard-boundary and signal-discipline prompt sections. Defaults to `true`. */
   signalDiscipline?: boolean
   /** The durable Workspace role driving Agent role, presets, and the client projection. Defaults to `true`. */
@@ -39,7 +35,7 @@ export interface Config {
   headlessPolicy?: boolean
   /** Whether each preset tool-face appends the ALWAYS_VISIBLE baseline to its allow list. Defaults to `true`. */
   alwaysVisibleTools?: boolean
-  /** The workspace decision-ledger seam consulted by delegated Agents and closed-turn unloading. Defaults to `true`. */
+  /** The workspace decision-ledger seam consulted by delegated Agents. Defaults to `true`. */
   workspaceDecisionSeam?: boolean
   /** The dispatch-relation authorization for cross-workspace Session reads. Defaults to `true`. */
   workspaceDispatchRelations?: boolean
@@ -79,8 +75,6 @@ export class FeatureService extends Service {
     softToolPolicy: z.boolean().default(FEATURES.softToolPolicy.runtimeDefault),
     agentInstructions: z.boolean().default(FEATURES.agentInstructions.runtimeDefault),
     toolPairRepair: z.boolean().default(FEATURES.toolPairRepair.runtimeDefault),
-    compactionUnload: z.boolean().default(FEATURES.compactionUnload.runtimeDefault),
-    compactionWholeTurnUnload: z.boolean().default(FEATURES.compactionWholeTurnUnload.runtimeDefault),
     signalDiscipline: z.boolean().default(FEATURES.signalDiscipline.runtimeDefault),
     workspaceRole: z.boolean().default(FEATURES.workspaceRole.runtimeDefault),
     subagentPresetDefault: z.boolean().default(FEATURES.subagentPresetDefault.runtimeDefault),
@@ -105,23 +99,6 @@ export class FeatureService extends Service {
     this.values = Object.freeze(Object.fromEntries(
       FEATURE_NAMES.map(name => [name, config[name] ?? FEATURES[name].runtimeDefault]),
     ) as Record<FeatureName, boolean>)
-    const violations: string[] = []
-    for (const name of FEATURE_NAMES) {
-      const definition = FEATURES[name]
-      if (!resolveEnabled(name, this.values[name])) continue
-      const requires = definition.requires ?? []
-      const missing = requires.filter(required => !resolveEnabled(required, this.values[required]))
-      if (missing.length === 0) continue
-      const requiredKeys = requires.map(required => FEATURES[required].settingsKey)
-      violations.push(
-        `${definition.settingsKey} is enabled but requires ${requiredKeys.join(' and ')} `
-        + `(disabled: ${missing.map(required => FEATURES[required].settingsKey).join(', ')}); `
-        + `enable ${missing.map(required => FEATURES[required].settingsKey).join(', ')} or disable ${definition.settingsKey}`,
-      )
-    }
-    if (violations.length > 0) {
-      throw /* plain-error: legacy */ new Error(`feature: invalid switch combination: ${violations.join('; ')}`)
-    }
     this.handles = Object.freeze(Object.fromEntries(
       FEATURE_NAMES.map(name => [name, Object.freeze({
         isEnabled: () => resolveEnabled(name, this.values[name]),
@@ -156,10 +133,6 @@ export class FeatureService extends Service {
   get agentInstructions(): FeatureHandle { return this.handles.agentInstructions }
   /** The request-local tool-pair repair before provider calls. */
   get toolPairRepair(): FeatureHandle { return this.handles.toolPairRepair }
-  /** The closed-turn tool-result unloading pass in basic compaction. */
-  get compactionUnload(): FeatureHandle { return this.handles.compactionUnload }
-  /** The whole-turn unloading tier of basic compaction, requiring `compactionUnload` and `workspaceDecisionSeam`. */
-  get compactionWholeTurnUnload(): FeatureHandle { return this.handles.compactionWholeTurnUnload }
   /** The harness-owned hard-boundary and signal-discipline prompt sections. */
   get signalDiscipline(): FeatureHandle { return this.handles.signalDiscipline }
   /** The durable Workspace role driving Agent role, presets, and the client projection. */
@@ -170,7 +143,7 @@ export class FeatureService extends Service {
   get headlessPolicy(): FeatureHandle { return this.handles.headlessPolicy }
   /** Whether each preset tool-face appends the ALWAYS_VISIBLE baseline to its allow list. */
   get alwaysVisibleTools(): FeatureHandle { return this.handles.alwaysVisibleTools }
-  /** The workspace decision-ledger seam consulted by delegated Agents and closed-turn unloading. */
+  /** The workspace decision-ledger seam consulted by delegated Agents. */
   get workspaceDecisionSeam(): FeatureHandle { return this.handles.workspaceDecisionSeam }
   /** The dispatch-relation authorization for cross-workspace Session reads. */
   get workspaceDispatchRelations(): FeatureHandle { return this.handles.workspaceDispatchRelations }

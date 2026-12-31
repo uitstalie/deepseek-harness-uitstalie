@@ -40,8 +40,6 @@
         softToolPolicy: true
         agentInstructions: true
         toolPairRepair: true
-        compactionUnload: true
-        compactionWholeTurnUnload: true
         signalDiscipline: true
         workspaceRole: true
         subagentPresetDefault: true

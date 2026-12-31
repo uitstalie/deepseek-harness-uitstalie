@@ -47,7 +47,6 @@ async function fixture(withSeam: boolean, featureEnabled = true) {
   })
   await ctx.plugin(FeatureService, {
     workspaceDecisionSeam: featureEnabled,
-    compactionWholeTurnUnload: featureEnabled,
   })
   await mountAgentLoopTestDependencies(ctx, { workingDirectory: true })
   await ctx.plugin(AgentLoop, { agents: [] })

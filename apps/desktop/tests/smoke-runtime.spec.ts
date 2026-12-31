@@ -77,7 +77,7 @@ it('uses the private readiness Cookie for every packaged runtime HTTP probe', as
       else if (path === '/desktop-smoke-installed') response.end('installed plugin ready')
       else if (path === '/desktop-smoke-skills') response.end(JSON.stringify(loadedSkills))
       else if (path === '/desktop-smoke-features') response.end(JSON.stringify(Object.fromEntries(
-        ['softToolPolicy', 'agentInstructions', 'toolPairRepair', 'compactionUnload', 'compactionWholeTurnUnload', 'signalDiscipline', 'workspaceRole', 'subagentPresetDefault', 'headlessPolicy', 'alwaysVisibleTools', 'workspaceDecisionSeam', 'workspaceDispatchRelations', 'workspaceStorageMirror', 'providerDeveloperInstructions', 'systemReminderFence']
+        ['softToolPolicy', 'agentInstructions', 'toolPairRepair', 'signalDiscipline', 'workspaceRole', 'subagentPresetDefault', 'headlessPolicy', 'alwaysVisibleTools', 'workspaceDecisionSeam', 'workspaceDispatchRelations', 'workspaceStorageMirror', 'providerDeveloperInstructions', 'systemReminderFence']
           .map(name => [name, true]))))
       else if (path === '/desktop-smoke-workspace') {
         response.end(JSON.stringify({ created: 'workspace-smoke', listed: ['workspace-smoke'] }))
@@ -153,8 +153,6 @@ describe('assertFeatureSwitchesEnabled', () => {
     softToolPolicy: true,
     agentInstructions: true,
     toolPairRepair: true,
-    compactionUnload: true,
-    compactionWholeTurnUnload: true,
     signalDiscipline: true,
     workspaceRole: true,
     subagentPresetDefault: true,
@@ -178,6 +176,6 @@ describe('assertFeatureSwitchesEnabled', () => {
 
   it('rejects a host that mounts no feature service', () => {
     expect(() => { assertFeatureSwitchesEnabled(undefined) })
-      .toThrow('desktop runtime: feature switches read disabled: softToolPolicy, agentInstructions, toolPairRepair, compactionUnload, compactionWholeTurnUnload, signalDiscipline, workspaceRole, subagentPresetDefault, headlessPolicy, alwaysVisibleTools, workspaceDecisionSeam, workspaceDispatchRelations, workspaceStorageMirror, providerDeveloperInstructions, systemReminderFence')
+      .toThrow('desktop runtime: feature switches read disabled: softToolPolicy, agentInstructions, toolPairRepair, signalDiscipline, workspaceRole, subagentPresetDefault, headlessPolicy, alwaysVisibleTools, workspaceDecisionSeam, workspaceDispatchRelations, workspaceStorageMirror, providerDeveloperInstructions, systemReminderFence')
   })
 })

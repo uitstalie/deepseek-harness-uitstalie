@@ -22,15 +22,6 @@ English | [中文](README.zh.md)
 
 Items carried into v4.5 for evaluation. Recording an item here neither changes the v4 conclusions nor, unless its status entry records delivered work, changes the current tool face or installed build.
 
-### Old-session first-open unload policy
-
-- Status: pending evaluation | 2026-12-19 | the current defaults, unload code and installed build stay unchanged.
-- Question: whether the first batch should add a turn-age or tail cap, and whether its policy or default enabled scope should be adjusted.
-- Measured evidence (2026-12-19, isolated replay of `session-ecc925ac`): one superAgent/`cordis` session with 1,027 closed old turns; 74 pending items / 219,278 tokens; the first batch selects 5 whole turns + 3 probe results = 8 items / 19,998 tokens, leaving 66 items / 199,280 tokens; projected context pressure falls 41%→39% (425,972→406,498), and the earliest rewrite is surface position 1, the `compact-checkpoint` summary left by the last manual compaction. No real model request was sent, and the original session was not modified.
-- Estimates (not measured on a real request): the cached prefix is about 197,039 tokens, so the full-price resend tail of the next request immediately after unload would be about 209,459 tokens (51.5% of 406,498, about 300× the previous real `inputTokens=701`); reaching the 727,040 auto-compaction threshold is delayed by about 3.6–6.2 turns. The sample is one session with only 5 probe candidates, and real resend usage was not measured.
-- Decision: 2026-12-19 user decision — "leave it as is for now; keep it for v4.5". Record "old-session first-open unload policy" as a v4.5 optimization item for evaluation; the v4 round does not process it further.
-- Relation to v4: item 1 in the v4 gap review is no longer counted as an open high-priority v4 gap; v4 later closed M2 and M3, moved M4 here, dropped M5, and cancelled M6, so v4 now has high 0 / medium 0 / low 2 = 2 open items (low item 12, unverified items, is deferred to the final stage by the 2026-12-19 user decision). Current defaults, unload code and installed build are unchanged.
-
 ### Necessity of the intent-check tools
 
 - Status: pending evaluation | 2026-12-19 | both tools stay mounted as they are; this round does not remove them. The retirement of workspace intent cards concerns `workspace_intents` and does not affect `intent_check` or `intent_heuristic`.

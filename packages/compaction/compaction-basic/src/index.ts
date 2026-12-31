@@ -17,24 +17,9 @@ import { AgentBusyError, type Agent, type ModelSelection, type PreStepDecision }
 import type { CommandId } from '@deepseek-ai/dsh-commands/types'
 // Type-only: makes the optional sibling service available to `ctx.get()`.
 import type {} from '@deepseek-ai/dsh-compaction-tool-result-pruner'
-// Type-only: pulls in the `ctx.feature` declaration so `ctx.get(FEATURE_SERVICE)` is typed.
-import type {} from '@deepseek-ai/dsh-feature'
-import { FEATURE_SERVICE, WORKSPACE_DECISIONS_SERVICE } from '@deepseek-ai/dsh-feature/constant'
 import { answeredRouteProjectionDefinition } from './answered-route.ts'
 import type { AnsweredRoute } from './answered-route.ts'
 import {
-  applyTurnUnloadBatch,
-  applyUnloadBatch,
-  selectUnloadBatch,
-  toolCallIndexProjectionDefinition,
-  turnStartIndexProjectionDefinition,
-} from './unload.ts'
-import type { ToolCallIndex, TurnStartIndex } from './unload.ts'
-import {
-  DEFAULT_DISPATCH_TOOLS,
-  DEFAULT_PROBE_TOOLS,
-  DEFAULT_UNLOAD_MAX_BATCH_TOKENS,
-  DEFAULT_UNLOAD_MIN_PENDING_TOKENS,
   resolveCompactSpec,
   resolveConfig,
   resolveQuoteTokens,
@@ -68,30 +53,6 @@ function completeRoute(route: { provider?: string; model?: string } | undefined)
   if (route?.provider === undefined || route.provider.length === 0
     || route.model === undefined || route.model.length === 0) return undefined
   return { provider: route.provider, model: route.model }
-}
-
-/**
- * Whether the latest assistant message dispatched through one of the
- * configured tools. Dispatch itself is a tool call, so the boundary is the
- * next step after that result landed.
- * @param session - agent session whose surface is inspected.
- * @param dispatchTools - tool names that count as a dispatch boundary.
- * @returns true when the latest assistant message contains a dispatch call.
- */
-function lastAssistantDispatched(session: Session, dispatchTools: ReadonlySet<string>): boolean {
-  const nodes = session.surface.nodes
-  for (let index = nodes.length - 1; index >= 0; index -= 1) {
-    const node = nodes[index]
-    /* v8 ignore next -- the index is within the surface array. */
-    if (node === undefined) continue
-    // oxlint-disable-next-line typescript/no-deprecated -- Surface read; migration tracked by the deprecation note.
-    const event = session.eventAt(node)
-    if (event?.type !== 'assistant/message') continue
-    return event.data.message.content.some(block => (
-      block.type === 'tool-call' && dispatchTools.has(block.name)
-    ))
-  }
-  return false
 }
 
 /**
@@ -187,13 +148,6 @@ export class BasicCompactionEngine extends CompactionEngine {
     ...policySchemas,
     modelPolicies: z.array(modelPolicy),
     auto: z.boolean(),
-    unload: z.object({
-      toolResults: z.boolean().default(true),
-      maxBatchTokens: z.number().step(1).min(1).default(DEFAULT_UNLOAD_MAX_BATCH_TOKENS),
-      minPendingTokens: z.number().step(1).min(0).default(DEFAULT_UNLOAD_MIN_PENDING_TOKENS),
-      probeTools: z.array(z.string()).default([...DEFAULT_PROBE_TOOLS]),
-      dispatchTools: z.array(z.string()).default([...DEFAULT_DISPATCH_TOOLS]),
-    }),
   })
 
   /** Resolved and validated compaction configuration. */
@@ -212,99 +166,11 @@ export class BasicCompactionEngine extends CompactionEngine {
     this.config = resolveConfig(config)
     this.answeredRoute = this.ctx.sessionProjections.register(answeredRouteProjectionDefinition)
     if (this.config.auto) this._registerAutomaticCompaction()
-    // The feature switches are read on every pass, so editing the composed
-    // feature entry reaches an already registered unload pass.
-    if (this.config.unload.toolResults) this.unloadCalls = this._registerUnload()
   }
 
   /** Fail plugin activation when a projection this engine reads cannot register. */
   protected async [Service.init](): Promise<void> {
     await this.answeredRoute
-    await this.unloadCalls
-  }
-
-  /** Registered at construction when `unload.toolResults` is enabled. */
-  private readonly unloadCalls: Promise<UnloadProjections> | undefined
-
-  /**
-   * Whether the workspace decision ledger answers which turns of a Session
-   * decided something. `undefined` disables whole-turn unloading: a Session
-   * outside every workspace, a ledger that cannot attribute a row to a turn, and
-   * an unreadable ledger all mean "unknown", never "no decision".
-   */
-  private async decidedTurns(
-    seam: DecisionSeam | undefined,
-    session: Session,
-  ): Promise<ReadonlySet<number> | undefined> {
-    if (seam === undefined) return undefined
-    try {
-      const answer = await seam.decidedTurns({ sessionId: String(session.id), createdAt: session.header.createdAt })
-      if (!answer.registered || answer.unknownTurnRows > 0) return undefined
-      return new Set(answer.turns)
-    } catch (error: unknown) {
-      this.ctx.logger.warn(
-        'compaction: the decision ledger could not answer which turns of %s decided something (%s); '
-        + 'whole-turn unloading is skipped for this pass',
-        String(session.id),
-        error instanceof Error ? error.message : String(error),
-      )
-      return undefined
-    }
-  }
-
-  /**
-   * Register the two closed-turn unload boundaries: before a turn closes and at
-   * the dispatch step that follows a dispatch tool call. Both passes replace
-   * only results from turns that already ended, so the open turn stays intact.
-   */
-  private async _registerUnload(): Promise<UnloadProjections> {
-    const { ctx } = this
-    const calls = ctx.sessionProjections.register(toolCallIndexProjectionDefinition)
-    const turnStarts = ctx.sessionProjections.register(turnStartIndexProjectionDefinition)
-    const unload = async (agent: Agent, turn: number, trigger: 'dispatch' | 'turn-end'): Promise<void> => {
-      const feature = ctx.get(FEATURE_SERVICE)
-      if (feature?.isEnabled('compactionUnload') !== true) return
-      const handle = await calls
-      const starts = await turnStarts
-      const wholeTurns = feature.isEnabled('compactionWholeTurnUnload')
-        && feature.isEnabled('workspaceDecisionSeam')
-      const seam = wholeTurns ? ctx.get(WORKSPACE_DECISIONS_SERVICE) as DecisionSeam | undefined : undefined
-      const decided = wholeTurns ? await this.decidedTurns(seam, agent.session) : undefined
-      const { turns, selections, remaining } = selectUnloadBatch(
-        agent.session,
-        handle.stateOf(agent.session),
-        this.config.unload,
-        ctx.tokenMeter,
-        turn,
-        decided === undefined
-          ? undefined
-          : { starts: starts.stateOf(agent.session), decided },
-      )
-      if (turns.length === 0 && selections.length === 0) return
-      const result = turns.length === 0 ? undefined : applyTurnUnloadBatch(agent.session, turns)
-      const nodes = selections.length === 0 ? undefined : applyUnloadBatch(agent.session, selections, ctx.tokenMeter)
-      ctx.logger.info(
-        `unload (${trigger}): ${String(result?.turns.length ?? 0)} turn(s) `
-        + `(~${String(result?.tokensFreed ?? 0)} tokens), ${String(nodes?.unloaded.length ?? 0)} result node(s) `
-        + `(~${String(nodes?.tokensFreed ?? 0)} tokens)`
-        + (remaining === 0 ? '' : `, ${String(remaining)} deferred`),
-      )
-    }
-    ctx.on('agent/turn-stopping', async ({ agent, turn }) => {
-      // The turn is ending here, so its own closed results are candidates too:
-      // passing `turn + 1` makes the just-finished turn eligible, matching the
-      // G1 boundary. Mid-step dispatch still passes the open turn, which keeps
-      // the current turn's results.
-      await unload(agent, turn + 1, 'turn-end')
-    })
-    ctx.on('agent/pre-step', async ({ agent, turn, signal }, next) => {
-      const dispatched = !signal.aborted && lastAssistantDispatched(agent.session, this.config.unload.dispatchTools)
-      if (dispatched) await unload(agent, turn, 'dispatch')
-      return next()
-    })
-    // Resolved here so activation fails loud when either projection cannot
-    // register, before any turn boundary reads it.
-    return { calls: await calls, turnStarts: await turnStarts }
   }
 
   /**
@@ -754,22 +620,3 @@ export class BasicCompactionEngine extends CompactionEngine {
 }
 
 export default BasicCompactionEngine
-
-/** Projections the unload pass reads. */
-interface UnloadProjections {
-  readonly calls: ProjectionHandle<ToolCallIndex>
-  readonly turnStarts: ProjectionHandle<TurnStartIndex>
-}
-
-/**
- * The workspace decision seam, declared locally: compaction must not depend on
- * the workspace toolset to unload, and an assembly without it simply keeps the
- * result-level behavior.
- */
-interface DecisionSeam {
-  decidedTurns(query: { readonly sessionId: string; readonly createdAt?: number }): Promise<{
-    readonly registered: boolean
-    readonly turns: readonly number[]
-    readonly unknownTurnRows: number
-  }>
-}

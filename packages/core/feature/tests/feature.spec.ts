@@ -29,8 +29,6 @@ test('every defined feature defaults to enabled', async () => {
   expect(service.softToolPolicy.isEnabled()).toBe(true)
   expect(service.agentInstructions.isEnabled()).toBe(true)
   expect(service.toolPairRepair.isEnabled()).toBe(true)
-  expect(service.compactionUnload.isEnabled()).toBe(true)
-  expect(service.compactionWholeTurnUnload.isEnabled()).toBe(true)
   expect(service.signalDiscipline.isEnabled()).toBe(true)
   expect(service.workspaceRole.isEnabled()).toBe(true)
   expect(service.subagentPresetDefault.isEnabled()).toBe(true)
@@ -86,37 +84,6 @@ test('an unknown feature switch is rejected at load with the available names', a
 test('the helper reads disabled while no feature entry is composed', async () => {
   ctx = new Context()
   expect(featureEnabled(ctx, 'softToolPolicy')).toBe(false)
-})
-
-test('compactionWholeTurnUnload declares its required features and settings keys', () => {
-  expect(FEATURES.compactionWholeTurnUnload.requires).toEqual(['compactionUnload', 'workspaceDecisionSeam'])
-  expect(FEATURES.compactionWholeTurnUnload.settingsKey).toBe('feature.compactionWholeTurnUnload')
-})
-
-test('an enabled feature whose required feature is disabled is rejected with the settings keys and fix', async () => {
-  for (const [config, disabledKey] of [
-    [{ compactionUnload: false }, 'feature.compactionUnload'],
-    [{ workspaceDecisionSeam: false }, 'feature.workspaceDecisionSeam'],
-  ] as const) {
-    ctx = new Context()
-    await expect(ctx.plugin(FeatureService, config)).rejects.toThrow(
-      new RegExp(`feature\\.compactionWholeTurnUnload is enabled but requires .*${disabledKey.replaceAll('.', '\\.')}.*disable feature\\.compactionWholeTurnUnload`),
-    )
-  }
-})
-
-test('valid three-switch combinations load with the expected whole-turn value', async () => {
-  for (const [config, enabled] of [
-    [{}, true],
-    [{ compactionWholeTurnUnload: false }, false],
-    [{ compactionWholeTurnUnload: false, workspaceDecisionSeam: false }, false],
-    [{ compactionWholeTurnUnload: false, compactionUnload: false, workspaceDecisionSeam: false }, false],
-  ] as const) {
-    ctx = new Context()
-    await ctx.plugin(FeatureService, config)
-    expect(ctx.get(FEATURE_SERVICE)!.isEnabled('compactionWholeTurnUnload')).toBe(enabled)
-    await ctx.fiber.dispose()
-  }
 })
 
 test('a consumer resolving the service per call sees the replayed entry', async () => {

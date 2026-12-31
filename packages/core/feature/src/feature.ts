@@ -15,8 +15,6 @@ export const FEATURE_NAMES = [
   'softToolPolicy',
   'agentInstructions',
   'toolPairRepair',
-  'compactionUnload',
-  'compactionWholeTurnUnload',
   'signalDiscipline',
   'workspaceRole',
   'subagentPresetDefault',
@@ -49,12 +47,6 @@ export interface FeatureDefinition {
   readonly settingsKey: string
   /** What the feature adds when enabled. */
   readonly summary: string
-  /**
-   * Other features that must also be active while this one is active.
-   * `FeatureService` rejects an enabled feature whose required feature is
-   * disabled at load, naming the related settings keys and the fix.
-   */
-  readonly requires?: readonly FeatureName[]
 }
 
 /**
@@ -83,19 +75,6 @@ export const FEATURES: Readonly<Record<FeatureName, FeatureDefinition>> = Object
     runtimeDefault: true,
     settingsKey: 'feature.toolPairRepair',
     summary: 'The request-local tool-pair repair before provider calls in the agent loop.',
-  }),
-  compactionUnload: Object.freeze({
-    built: true,
-    runtimeDefault: true,
-    settingsKey: 'feature.compactionUnload',
-    summary: 'The closed-turn tool-result unloading pass in basic compaction.',
-  }),
-  compactionWholeTurnUnload: Object.freeze({
-    built: true,
-    runtimeDefault: true,
-    settingsKey: 'feature.compactionWholeTurnUnload',
-    summary: 'The whole-turn unloading tier of basic compaction, which also requires compactionUnload and workspaceDecisionSeam.',
-    requires: Object.freeze(['compactionUnload', 'workspaceDecisionSeam'] as const),
   }),
   signalDiscipline: Object.freeze({
     built: true,
@@ -131,7 +110,7 @@ export const FEATURES: Readonly<Record<FeatureName, FeatureDefinition>> = Object
     built: true,
     runtimeDefault: true,
     settingsKey: 'feature.workspaceDecisionSeam',
-    summary: 'The workspace decision-ledger seam consulted by delegated Agents and closed-turn unloading.',
+    summary: 'The workspace decision-ledger seam consulted by delegated Agents.',
   }),
   workspaceDispatchRelations: Object.freeze({
     built: true,
