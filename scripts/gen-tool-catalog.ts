@@ -1033,7 +1033,7 @@ const TOOL_PACKAGES: ToolPackage[] = [
     dir: 'refresh',
     source: 'packages/uitstalie/refresh/src/index.ts',
     requires: ['ctx.tools', 'ctx.dafeiyu', 'ctx.fs'],
-    writes: ['`.dsh/state.json` project_overview entry', 'tool/call', 'tool/result'],
+    writes: ['tool/call', 'tool/result'],
     async mount(ctx) {
       await mountCatalogOrganizerAgent(ctx, 'tool-catalog-refresh', async (inner) => {
         await inner.plugin(Dafeiyu)
@@ -1041,7 +1041,7 @@ const TOOL_PACKAGES: ToolPackage[] = [
       })
     },
     note:
-      'FWK refresh: one agent tool acting as a master-command shell with list (sub-maintenance items, total count, owner, description), help (item parameters and description), and item routing. The built-in project_overview item validates AGENTS.md and .dsh/workspace/index.md with P1-P9 mechanical format lint, never generates or modifies documents, and updates its own .dsh/state.json entry only when validation passes and coverage changes.',
+      'FWK refresh: one read-only agent tool with list (validation items: names, owners, descriptions), help (name, owner, description, parameters, writing rules), and item routing. The built-in project_overview item validates AGENTS.md and .dsh/workspace/index.md with P1-P9 mechanical format lint and link-target existence probes, never generates or modifies documents, and returns only status and message.',
   },
   {
     pkg: '@deepseek-ai/dsh-models-dev',

@@ -3,8 +3,8 @@
 # After editing either side, bring the other along and re-record with:
 #   pnpm run verify-translation-pairing --write docs/design/v4.5/fwk-refresh-design.md
 /fwk-refresh-tool-design:
-  en: 82472fba9d9d702c
-  zh: 1f29eb164658c0db
+  en: ecf4063e68689dd5
+  zh: f0ec06be82d12efe
 /fwk-refresh-tool-design/responsibilities:
   en: 0b42ea78ee569500
   zh: 1e1d70c3e507e6d6
@@ -29,9 +29,9 @@
 /fwk-refresh-tool-design/disposition-of-related-tools-and-the-legacy-kernel:
   en: 9e7f47d45880e1a9
   zh: ed6a1b2845d8277f
-/fwk-refresh-tool-design/implementation-and-documentation-impact-pending-approval:
-  en: 759cd68eb4ec28f8
-  zh: 31bc615216a086f7
+/fwk-refresh-tool-design/implementation-and-documentation-impact-approved:
+  en: 8f8cc30b72f24612
+  zh: 7e1d53c0c21549a0
 /fwk-refresh-tool-design/relationship-to-earlier-designs:
   en: 416302f50ec8bec5
   zh: c9e252786a5cd2df

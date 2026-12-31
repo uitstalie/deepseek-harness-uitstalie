@@ -1,6 +1,6 @@
 {
   "name": "@deepseek-ai/dsh-refresh",
-  "description": "FWK refresh agent tool: master-command shell with list/help and item routing plus the validation-only project_overview item with P1-P9 lint and .dsh/state.json entries",
+  "description": "FWK refresh agent tool: read-only writing-rule validation for AGENTS.md and .dsh/ documents, with list/help and the project_overview item",
   "version": "0.4.1-alpha.1",
   "private": true,
   "type": "module",
@@ -30,10 +30,10 @@
     "@deepseek-ai/dsh-dafeiyu": "workspace:*",
     "@deepseek-ai/dsh-error": "workspace:*",
     "@deepseek-ai/dsh-fs": "workspace:*",
-    "@deepseek-ai/dsh-refresh-core": "workspace:*",
     "@deepseek-ai/dsh-session": "workspace:*",
     "@deepseek-ai/dsh-tools": "workspace:*",
-    "@deepseek-ai/dsh-util-values": "workspace:*"
+    "@deepseek-ai/dsh-util-values": "workspace:*",
+    "@deepseek-ai/dsh-workspace": "workspace:*"
   },
   "devDependencies": {
     "@deepseek-ai/cordis": "workspace:~",

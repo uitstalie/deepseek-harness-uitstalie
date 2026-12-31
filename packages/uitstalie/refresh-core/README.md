@@ -1,5 +1,5 @@
 ---
-description: "Neutral refresh protocol kernel shared by FWK refresh and memory refresh_global: scan projection, in-memory bound candidates, session-evidence verification, immutable archives and audits."
+description: "Neutral refresh protocol kernel retained for memory refresh_global: scan projection, in-memory bound candidates, session-evidence verification, immutable archives and audits."
 kind: "package-reference"
 ---
 
@@ -9,7 +9,7 @@ English | [中文](README.zh.md)
 
 ## Summary
 
-`dsh-refresh-core` owns the mechanics shared by the workspace `refresh` tool and the global-memory `refresh_global` tool. It is a plain library with no capability registration: FWK and the memory provider each register their own tool over this kernel. The kernel projects read-only scans, resolves host-recorded session evidence through the optional `sessionQuery` service, keeps single-use candidates in process memory bound to local user, session, workspace, and target, writes create-if-absent archives and audits, revalidates each item before apply, and reports per-item `retired`, `stale`, `failed`, and `not_attempted` outcomes. It has no dependency on the memory package.
+`dsh-refresh-core` owns the retirement mechanics used by the global-memory `refresh_global` tool; the read-only FWK `refresh` validation tool does not depend on it. It is a plain library with no capability registration: the memory provider registers its tool over the kernel. The kernel projects read-only scans, resolves session evidence through optional `sessionQuery`, keeps single-use candidates in memory bound to local user, session, workspace, and target, writes create-if-absent archives and audits, revalidates each item before apply, and reports `retired`, `stale`, `failed`, and `not_attempted` outcomes. It has no dependency on memory.
 
 ## Table of Contents
 
@@ -23,7 +23,7 @@ English | [中文](README.zh.md)
 
 ## Use this package
 
-Owning plugins construct one `RefreshEngine` per plugin instance with an adapter factory `(session, workspace) => RefreshDomainAdapter`, or call `createRefreshTool` to obtain a tool definition plus a candidate-store disposer. The adapter owns four domain operations: `scan`, `read`, `archive`, `retire`, plus `isWritable`. Rules, skills, and terms come from the FWK refresh adapter; active global entries come from the memory provider's adapter. The kernel never imports either domain implementation.
+Owning plugins construct one `RefreshEngine` per plugin instance with an adapter factory `(session, workspace) => RefreshDomainAdapter`, or call `createRefreshTool` to obtain a tool definition plus a candidate-store disposer. The adapter owns four domain operations: `scan`, `read`, `archive`, `retire`, plus `isWritable`. Active global entries come from the memory provider's adapter; the FWK `refresh` tool no longer provides a workspace adapter. The kernel never imports a domain implementation.
 
 `RefreshEngine` exposes `scan(session, workspace, signal)`, `propose(session, workspace, input, signal)`, and `apply(session, workspace, candidateIds, signal)`. Candidate ids are opaque `rc-` prefixed random values held only in this instance; TTL is configured by the owning plugin (`candidateTtlMs`, default ten minutes). Unload or process restart drops every live candidate.
 
@@ -69,4 +69,4 @@ Neither owning tool changes prompt sections or earlier messages. Tool schemas st
 
 ### Dev Note
 
-Tests cover read-only scan/propose, evidence rejection, candidate binding, replay/expiry, stale changes, archive failure and partial failure audit readability. Run `pnpm exec vitest run packages/uitstalie/refresh/tests packages/uitstalie/memory/tests/refresh-global.spec.ts`.
+Tests cover read-only scan/propose, evidence rejection, candidate binding, replay/expiry, stale changes, archive failure and partial failure audit readability. Run `pnpm exec vitest run packages/uitstalie/memory/tests/refresh-global.spec.ts`.

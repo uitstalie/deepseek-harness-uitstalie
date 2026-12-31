@@ -24,6 +24,7 @@ flowchart LR
   pkg_workspace_tools["workspace-tools"]
   svc_workspaceTerms["ctx.workspaceTerms<br/>Workspace terms"]
   pkg_refresh["refresh"]
+  svc_refresh["ctx.refresh<br/>FWK refresh validation items"]
   pkg_plugin_recommendations["plugin-recommendations"]
   svc_pluginRecommendations["ctx.pluginRecommendations<br/>Explicit-need plugin recommendations"]
   pkg_client_ui_plugin_recommendations["client-ui-plugin-recommendations"]
@@ -578,6 +579,7 @@ flowchart LR
   pkg_ptc_runtime_node --> svc_ptcRuntime
   pkg_pwsh_local --> svc_shell
   pkg_read_aloud --> svc_readAloud
+  pkg_refresh --> svc_refresh
   pkg_remote_config --> svc_remoteConfig
   pkg_sandbox --> svc_sandbox
   pkg_sandbox_local --> svc_sandbox
@@ -889,7 +891,6 @@ flowchart LR
   svc_workingDirectory --> pkg_workspace_changes
   svc_workspaceRegistry --> pkg_api_session_controller
   svc_workspaceRegistry --> pkg_api_workspace_controller
-  svc_workspaceTerms --> pkg_refresh
   svc_worktrees --> pkg_client_ui_worktree
   svc_worktrees --> pkg_experimental_client_ui_forge
   svc_worktrees --> pkg_experimental_tool_worktree
@@ -903,7 +904,8 @@ flowchart LR
 | `ctx.remoteConnection` | `service` | [`client-remote-connection`](../packages/client/remote-connection) | - | - | - | 管理二维码邀请、获批的配对申请、Remote 浏览器凭据和匿名登录文档；Client 提供审批控件及独立的 Token 链接入口。 |
 | `ctx.actionCards` | `service` | [`action-cards`](../packages/interaction/action-cards) | - | [`creation-recommendations`](../packages/extensions/creation-recommendations), [`client-ui-action-cards`](../packages/client/ui-action-cards) | - | 负责卡片状态、用户操作和状态通知；各卡片种类注册自己的动作和处理器。 |
 | `ctx.feature` | `service` | [`feature`](../packages/core/feature) | - | - | - | 从经验证的配置解析每个实验性功能开关，回退到其运行期默认值，并通过 settings 持久化用户覆盖。 |
-| `ctx.workspaceTerms` | `service` | [`workspace-tools`](../packages/uitstalie/workspace-tools) | - | [`refresh`](../packages/uitstalie/refresh) | - | 列出并读取当前工作区的 terms.md 词条，并在 FWK refresh 请求时条件退场其中一个词条。 |
+| `ctx.workspaceTerms` | `service` | [`workspace-tools`](../packages/uitstalie/workspace-tools) | - | - | - | 列出并读取当前工作区的 terms.md 词条，并条件退场其中一个词条；当前没有模型工具消费该服务。 |
+| `ctx.refresh` | `service` | [`refresh`](../packages/uitstalie/refresh) | - | - | - | 收集 FWK refresh 外壳的只读校验项，并解析 refresh 工具调用所选的校验项。 |
 | `ctx.pluginRecommendations` | `service` | [`plugin-recommendations`](../packages/extensions/plugin-recommendations) | - | [`client-ui-plugin-recommendations`](../packages/client/ui-plugin-recommendations) | - | 读取官方插件卡片的当前目录文本，并在用户点击后通过配置插件管理器启用该插件。 |
 | `ctx.deepseekChatImport` | `service` | [`deepseek-chat-import`](../packages/account/deepseek-chat-import) | - | - | - | 提供仅 owner 可用的上传路由，把 DeepSeek 会话导出的每个对话导入为一个会话，并提供浏览器先行检查的上传上限。 |
 | `ctx.sessionAutoResume` | `service` | [`session-auto-resume`](../packages/experimental/session-auto-resume) | - | - | - | 继续上一次 Host 进程中断的会话，并提供恢复卡片的视图与决定。 |
@@ -986,7 +988,7 @@ flowchart LR
 | `ctx.deepseekAccount` | `service` | [`deepseek-account`](../packages/account/deepseek-account) | - | [`deepseek-account-notifications`](../packages/account/deepseek-account-notifications), [`deepseek-chat-import`](../packages/account/deepseek-chat-import), [`llm-deepseek-account`](../packages/llm/llm-deepseek-account) | - | Host 负责浏览器授权和本地凭证，把账号登录注册为 DeepSeek 请求鉴权的凭据来源，并为通知服务和会话导入的 Harness API 请求授权；账号模型路由注册其运行中任务报告，UI 使用方只接收不含 token 的状态。 |
 | `ctx.deepseekAuth` | `service` | [`deepseek-auth`](../packages/account/deepseek-auth) | - | [`deepseek-account`](../packages/account/deepseek-account), [`llm-deepseek-account`](../packages/llm/llm-deepseek-account), [`llm-deepseek-api-key`](../packages/llm/llm-deepseek-api-key), [`web-deepseek-api`](../packages/web/web-deepseek-api), [`web-search-deepseek`](../packages/web/web-search-deepseek) | - | 每个 DeepSeek 模型 API 消费方给出其 API 接受的凭据种类；服务按计费方式排定 API 密钥与账号登录的顺序，把每一种绑定到其部署，并释放请求头。账号服务把账号登录注册为来源。 |
 | `ctx.deepseekAccountNotifications` | `service` | [`deepseek-account-notifications`](../packages/account/deepseek-account-notifications) | - | [`client-ui-account-notifications`](../packages/client/ui-account-notifications) | - | 向浏览器提供已登录账号的通知列表、单条通知的内容和交互上报；每个请求都带着账号服务释放的授权发往 Harness API。 |
-| `ctx.authorization` | `seam` | [`authorization`](../packages/credentials/authorization) | - | [`llm-pi-ai`](../packages/llm/llm-pi-ai) | - | flow 由知道如何取得某份凭据的插件注册，并以其写入的记录为键；seam 拥有这段对话与"每个键同时只跑一次尝试"的生命周期，而非协议本身。 |
+| `ctx.authorization` | `seam` | [`authorization`](../packages/credentials/authorization) | - | [`llm-pi-ai`](../packages/llm/llm-pi-ai) | - | flow 由知道如何取得某份凭据的插件注册，并以其写入的记录为键；seam 拥有这段对话与"每个键同时只跑一次尝试"的生命周期，而不是协议本身。 |
 | `ctx.productAnalytics` | `service` | [`client-product-analytics`](../packages/client/product-analytics) | - | - | - | 根据 Host 动态采集策略接收指定桌面事件、补充可用登录身份并监听实时压缩。 |
 | `ctx.otel` | `service` | [`otel`](../packages/telemetry/otel) | - | [`host-product-telemetry-otel`](../packages/host/product-telemetry-otel), [`session-telemetry-otel`](../packages/session/session-telemetry-otel) | - | 产品埋点和 Session 反馈适配器通过同一个注入服务创建独立上报通道。 |
 | `ctx.productTelemetry` | `service` | [`host-product-telemetry-otel`](../packages/host/product-telemetry-otel) | - | - | - | 通过 OTLP/HTTP 发送显式提交的分析事件；仅挂载插件不会采集信息。 |

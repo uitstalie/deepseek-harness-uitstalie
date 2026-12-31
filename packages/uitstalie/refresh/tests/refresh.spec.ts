@@ -1,14 +1,14 @@
 /**
- * Real-composition tests for the validate-only FWK refresh shell, the built-in
- * project_overview item, and `.dsh/state.json` entries over isolated workspaces.
+ * Real-composition tests for the read-only FWK refresh validation shell and its
+ * built-in project_overview item over isolated workspaces.
  */
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
-import { createHash } from 'node:crypto'
 import { mkdir, mkdtemp, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { Context } from '@deepseek-ai/cordis'
 import type { Fiber } from '@deepseek-ai/cordis'
+import { FsError } from '@deepseek-ai/dsh-fs'
 import { LocalFileSystem } from '@deepseek-ai/dsh-fs-local'
 import { ToolCallId } from '@deepseek-ai/dsh-llm'
 import { SessionId } from '@deepseek-ai/dsh-session'
@@ -19,6 +19,7 @@ import Dafeiyu from '@deepseek-ai/dsh-dafeiyu'
 import type { ToolExecutionResult } from '@deepseek-ai/dsh-tools'
 import { WorkspaceId, type EnvironmentId } from '@deepseek-ai/dsh-workspace'
 import * as Refresh from '../src/index.ts'
+import { PROJECT_OVERVIEW_PASSED_MESSAGE } from '../src/index.ts'
 import type { RefreshItemRegistration } from '../src/index.ts'
 
 const AGENTS_VALID = [
@@ -34,12 +35,15 @@ const AGENTS_VALID = [
 
 const DOC_VALID = '# Documentation style\n\nFollow the documented checks.\n'
 
+const DOCS_DIR = '.dsh/workspace/docs'
+const DOCS_LINK = 'docs'
+
 const INDEX_VALID = [
   '# Workspace index',
   '',
   '## Documentation',
   '### Writing standards',
-  '- [Documentation style](docs/writing-style.md): read before editing a published document.',
+  `- [Documentation style](${DOCS_LINK}/writing-style.md): read before editing a published document.`,
   '',
 ].join('\n')
 
@@ -88,6 +92,7 @@ beforeEach(async () => {
 
 afterEach(async () => {
   vi.unstubAllEnvs()
+  vi.restoreAllMocks()
   if (ctx !== undefined) await ctx.fiber.dispose()
   ctx = undefined
   await rm(project, { recursive: true, force: true })
@@ -187,7 +192,7 @@ async function write(relative: string, content: string | Uint8Array): Promise<vo
 async function writeValidDocs(): Promise<void> {
   await write('AGENTS.md', AGENTS_VALID)
   await write('.dsh/workspace/index.md', INDEX_VALID)
-  await write('.dsh/workspace/docs/writing-style.md', DOC_VALID)
+  await write(`${DOCS_DIR}/writing-style.md`, DOC_VALID)
 }
 
 async function snapshot(rootDir: string): Promise<string[]> {
@@ -211,24 +216,8 @@ async function snapshot(rootDir: string): Promise<string[]> {
   return out
 }
 
-async function readState(): Promise<Record<string, unknown>> {
-  const value: unknown = JSON.parse(await readFile(join(project, '.dsh', 'state.json'), 'utf8'))
-  return asRecord(value)
-}
-
-function expectedDigest(files: Record<string, string>): string {
-  const records: string[] = []
-  for (const [path, content] of Object.entries(files)) records.push(`file:${path}:${createHash('sha256').update(content, 'utf8').digest('hex')}`)
-  if (files['AGENTS.md'] !== undefined && files['.dsh/workspace/index.md'] !== undefined) {
-    records.push('dir:.dsh/workspace')
-    records.push('dir:.dsh/workspace/docs')
-  }
-  records.sort()
-  return createHash('sha256').update(records.join('\n'), 'utf8').digest('hex')
-}
-
 describe('refresh shell', () => {
-  test('list and help report the built-in item without writing files or state', async () => {
+  test('list and help report validation items without reading or writing state', async () => {
     await mount()
     const before = await snapshot(project)
     const list = valueOf<Record<string, unknown>>(await call({ list: true }))
@@ -237,12 +226,14 @@ describe('refresh shell', () => {
     const items = asArray(list['items']).map(asRecord)
     expect(items).toEqual([expect.objectContaining({ name: 'project_overview', owner: 'FWK' })])
     expect(typeof items[0]?.['description']).toBe('string')
+    expect(items[0]).not.toHaveProperty('writingRules')
 
     const help = valueOf<Record<string, unknown>>(await call({ help: true, item: 'project_overview' }))
     expect(help['kind']).toBe('help')
     const item = asRecord(help['item'])
     expect(item['name']).toBe('project_overview')
     expect(item['owner']).toBe('FWK')
+    expect(typeof item['description']).toBe('string')
     expect(asArray(item['parameters'])).toEqual([])
     expect(asArray(item['writingRules']).length).toBeGreaterThan(0)
     expect(await snapshot(project)).toEqual(before)
@@ -253,214 +244,146 @@ describe('refresh shell', () => {
     expect((await call({})).isError).toBe(true)
   })
 
-  test('missing documents report missing and create nothing', async () => {
+  test('missing documents report needs_changes with each missing target named', async () => {
     await mount()
     const before = await snapshot(project)
-    const result = valueOf<Record<string, unknown>>(await call({ item: 'project_overview' }))
-    expect(result['valid']).toBe(false)
-    const targets = asArray(result['targets']).map(asRecord)
-    expect(targets.map(target => [target['path'], target['outcome']])).toEqual([
-      ['AGENTS.md', 'missing'],
-      ['.dsh/workspace/index.md', 'missing'],
-    ])
-    for (const target of targets) {
-      const diagnostic = asRecord(asArray(target['diagnostics'])[0])
-      expect(diagnostic['path']).toBe(target['path'])
-      expect(typeof diagnostic['message']).toBe('string')
-      expect(typeof diagnostic['guidance']).toBe('string')
-    }
-    const state = asRecord(result['state'])
-    expect(state['comparison']).toBe('unrecorded')
-    expect(state['updated']).toBe(false)
+    const result = await call({ item: 'project_overview' })
+    const value = valueOf<Record<string, unknown>>(result)
+    expect(Object.keys(value).sort()).toEqual(['message', 'status'])
+    expect(value['status']).toBe('needs_changes')
+    const message = String(value['message'])
+    expect(message).toContain('AGENTS.md: missing')
+    expect(message).toContain('.dsh/workspace/index.md: missing')
+    expect(message).toContain('Create AGENTS.md')
+    expect(message).toContain('Create .dsh/workspace/index.md')
+    expect(text(result)).toBe(message)
     expect(await snapshot(project)).toEqual(before)
     await expect(stat(join(project, '.dsh'))).rejects.toThrow()
   })
 
-  test('valid documents pass, record the exact digest, and documents stay byte-identical', async () => {
-    await writeValidDocs()
+  test('valid documents pass with only status/message and linked document bodies are not read', async () => {
+    await write('AGENTS.md', AGENTS_VALID)
+    await write('.dsh/workspace/index.md', INDEX_VALID)
+    await write(`${DOCS_DIR}/writing-style.md`, new Uint8Array([0, 0xff, 0xfe]))
     await mount()
     const agentsBefore = await readFile(join(project, 'AGENTS.md'))
     const indexBefore = await readFile(join(project, '.dsh/workspace/index.md'))
-    const result = valueOf<Record<string, unknown>>(await call({ item: 'project_overview' }))
-    expect(result['valid']).toBe(true)
-    const targets = asArray(result['targets']).map(asRecord)
-    expect(targets.map(target => target['outcome'])).toEqual(['valid', 'valid'])
-    const state = asRecord(result['state'])
-    expect(state['comparison']).toBe('unrecorded')
-    expect(state['updated']).toBe(true)
+    const readSpy = vi.spyOn(ctx!.fs, 'readBytes')
+    const result = await call({ item: 'project_overview' })
+    const value = valueOf<Record<string, unknown>>(result)
+    expect(value).toEqual({ status: 'ok', message: PROJECT_OVERVIEW_PASSED_MESSAGE })
+    expect(readSpy).toHaveBeenCalledTimes(2)
     expect(await readFile(join(project, 'AGENTS.md'))).toEqual(agentsBefore)
     expect(await readFile(join(project, '.dsh/workspace/index.md'))).toEqual(indexBefore)
-    const stored = await readState()
-    expect(stored['version']).toBe(1)
-    const entry = asRecord(asRecord(stored['subcommands'])['project_overview'])
-    const expected = expectedDigest({
-      'AGENTS.md': AGENTS_VALID,
-      '.dsh/workspace/index.md': INDEX_VALID,
-      '.dsh/workspace/docs/writing-style.md': DOC_VALID,
-    })
-    expect(entry['sha256']).toBe(expected)
-    expect(state['sha256']).toBe(expected)
-    expect(typeof entry['updatedAt']).toBe('string')
+    await expect(stat(join(project, '.dsh/state.json'))).rejects.toThrow()
   })
 
-  test('lint violation returns diagnostics; ordinary file correction and retry turns valid', async () => {
+  test('lint violations report file, line, rule, and fix; retry after correction passes', async () => {
     await write('AGENTS.md', '# AGENTS\n\n## Conventions\nKeep this guide brief.\n')
     await write('.dsh/workspace/index.md', INDEX_VALID)
-    await write('.dsh/workspace/docs/writing-style.md', DOC_VALID)
+    await write(`${DOCS_DIR}/writing-style.md`, DOC_VALID)
     await mount()
     const failed = valueOf<Record<string, unknown>>(await call({ item: 'project_overview' }))
-    expect(failed['valid']).toBe(false)
-    const targets = asArray(failed['targets']).map(asRecord)
-    expect(asRecord(targets[0])['outcome']).toBe('rule-violation')
-    const diagnostics = asArray(asRecord(targets[0])['diagnostics']).map(asRecord)
-    expect(diagnostics.some(diagnostic => diagnostic['ruleId'] === 'P6')).toBe(true)
-    expect(diagnostics.every(diagnostic => typeof diagnostic['guidance'] === 'string')).toBe(true)
-    expect(asRecord(failed['state'])['updated']).toBe(false)
-    await expect(stat(join(project, '.dsh', 'state.json'))).rejects.toThrow()
+    expect(failed['status']).toBe('needs_changes')
+    const message = String(failed['message'])
+    expect(message).toContain('AGENTS.md')
+    expect(message).toContain('[P6]')
+    expect(message).toContain('Add a Markdown link to .dsh/workspace/index.md')
+    expect(message).toContain('Writing rules:')
+    await expect(stat(join(project, '.dsh/state.json'))).rejects.toThrow()
     expect(await readFile(join(project, 'AGENTS.md'), 'utf8')).toContain('Keep this guide brief.')
 
     await write('AGENTS.md', AGENTS_VALID)
     const passed = valueOf<Record<string, unknown>>(await call({ item: 'project_overview' }))
-    expect(passed['valid']).toBe(true)
-    expect(asRecord(passed['state'])['updated']).toBe(true)
-    expect((await readState())['version']).toBe(1)
+    expect(passed).toEqual({ status: 'ok', message: PROJECT_OVERVIEW_PASSED_MESSAGE })
     expect(await readFile(join(project, 'AGENTS.md'), 'utf8')).toBe(AGENTS_VALID)
   })
 
-  test('unchanged validation writes nothing, including state.json; external edits are detected', async () => {
-    await writeValidDocs()
+  test('P8 link targets are probed for existence without reading their bodies or leaving the workspace', async () => {
+    await write('AGENTS.md', AGENTS_VALID)
+    await write('.dsh/workspace/index.md', `# Workspace index\n\n- [Missing](${DOCS_LINK}/missing.md): read it.\n`)
     await mount()
-    const first = valueOf<Record<string, unknown>>(await call({ item: 'project_overview' }))
-    expect(asRecord(first['state'])['updated']).toBe(true)
-    const stateBefore = await readFile(join(project, '.dsh', 'state.json'))
-    const writeSpy = vi.spyOn(ctx!.fs, 'writeText')
-    const second = valueOf<Record<string, unknown>>(await call({ item: 'project_overview' }))
-    expect(second['valid']).toBe(true)
-    expect(asRecord(second['state'])['comparison']).toBe('matched')
-    expect(asRecord(second['state'])['updated']).toBe(false)
-    expect(writeSpy).not.toHaveBeenCalled()
-    expect(await readFile(join(project, '.dsh', 'state.json'))).toEqual(stateBefore)
-    writeSpy.mockRestore()
+    const readSpy = vi.spyOn(ctx!.fs, 'readBytes')
+    const missing = valueOf<Record<string, unknown>>(await call({ item: 'project_overview' }))
+    expect(missing['status']).toBe('needs_changes')
+    const missingMessage = String(missing['message'])
+    expect(missingMessage).toContain('.dsh/workspace/index.md line 3 [P8]')
+    expect(missingMessage).toContain(`${DOCS_DIR}/missing.md`)
+    expect(readSpy).toHaveBeenCalledTimes(2)
 
-    // External edit inside .dsh/workspace/docs changes coverage only.
-    await write('.dsh/workspace/docs/writing-style.md', '# Documentation style\n\nUpdated guidance.\n')
-    const external = valueOf<Record<string, unknown>>(await call({ item: 'project_overview' }))
-    expect(external['valid']).toBe(true)
-    expect(asRecord(external['state'])['comparison']).toBe('changed')
-    expect(asRecord(external['state'])['updated']).toBe(true)
-    const updatedState = await readState()
-    const updatedEntry = asRecord(asRecord(updatedState['subcommands'])['project_overview'])
-    expect(updatedEntry['sha256']).toBe(asRecord(external['state'])['sha256'])
+    await write('.dsh/workspace/index.md', '# Workspace index\n\n- [Escape](../../../../etc/passwd): read it.\n')
+    readSpy.mockClear()
+    const escaping = valueOf<Record<string, unknown>>(await call({ item: 'project_overview' }))
+    expect(escaping['status']).toBe('needs_changes')
+    expect(String(escaping['message'])).toContain('escapes the workspace')
+    expect(readSpy).toHaveBeenCalledTimes(2)
 
-    // A later violation detects changed coverage but leaves the state entry untouched.
-    const indexBad = '# Workspace index\n\n- No link here\n'
-    await write('.dsh/workspace/index.md', indexBad)
-    const stateBeforeBad = await readFile(join(project, '.dsh', 'state.json'))
-    const bad = valueOf<Record<string, unknown>>(await call({ item: 'project_overview' }))
-    expect(bad['valid']).toBe(false)
-    expect(asRecord(bad['state'])['comparison']).toBe('changed')
-    expect(asRecord(bad['state'])['updated']).toBe(false)
-    expect(await readFile(join(project, '.dsh', 'state.json'))).toEqual(stateBeforeBad)
-    const failedTargets = asArray(bad['targets']).map(asRecord)
-    expect(asRecord(failedTargets[1])['outcome']).toBe('rule-violation')
+    await write('.dsh/workspace/index.md', '# Workspace index\n\n- [Agents](../../AGENTS.md): read it.\n')
+    readSpy.mockClear()
+    const outside = valueOf<Record<string, unknown>>(await call({ item: 'project_overview' }))
+    expect(outside['status']).toBe('needs_changes')
+    expect(String(outside['message'])).toContain('does not resolve under .dsh/workspace/docs/')
+    expect(readSpy).toHaveBeenCalledTimes(2)
+
+    await write('.dsh/workspace/index.md', `# Workspace index\n\n- [Style](${DOCS_LINK}/style.md): read it.\n`)
+    await write(`${DOCS_DIR}/style.md`, new Uint8Array([0, 0xff]))
+    readSpy.mockClear()
+    const existing = valueOf<Record<string, unknown>>(await call({ item: 'project_overview' }))
+    expect(existing).toEqual({ status: 'ok', message: PROJECT_OVERVIEW_PASSED_MESSAGE })
+    expect(readSpy).toHaveBeenCalledTimes(2)
   })
 
-  test('state format errors fail explicitly without touching documents or state', async () => {
+  test('an existing .dsh/state.json is neither read, written, nor deleted', async () => {
     await writeValidDocs()
-    await write('.dsh/state.json', '{ not json\n')
+    const stateText = '{ not json\n'
+    await write('.dsh/state.json', stateText)
     await mount()
-    const before = await snapshot(project)
-    const badJson = await call({ item: 'project_overview' })
-    expect(badJson.isError).toBe(true)
-    expect(text(badJson)).toContain('.dsh/state.json')
-    expect(await snapshot(project)).toEqual(before)
-
-    for (const content of [
-      JSON.stringify({ version: 2, subcommands: {} }),
-      JSON.stringify({ version: 1, subcommands: [] }),
-      JSON.stringify({ version: 1, subcommands: { project_overview: { updatedAt: '2026-01-01T00:00:00Z' } } }),
-      JSON.stringify({ version: 1, subcommands: { project_overview: { sha256: 'abc', updatedAt: '2026-01-01T00:00:00Z' } } }),
-      JSON.stringify({ version: 1, subcommands: { project_overview: { sha256: 'a'.repeat(64) } } }),
-    ]) {
-      await write('.dsh/state.json', content)
-      const failed = await call({ item: 'project_overview' })
-      expect(failed.isError).toBe(true)
-      expect(text(failed)).toContain('.dsh/state.json')
-      expect(await readFile(join(project, '.dsh', 'state.json'), 'utf8')).toBe(content)
-    }
+    const readTextSpy = vi.spyOn(ctx!.fs, 'readText')
+    const writeTextSpy = vi.spyOn(ctx!.fs, 'writeText')
+    const result = valueOf<Record<string, unknown>>(await call({ item: 'project_overview' }))
+    expect(result).toEqual({ status: 'ok', message: PROJECT_OVERVIEW_PASSED_MESSAGE })
+    expect(readTextSpy).not.toHaveBeenCalled()
+    expect(writeTextSpy).not.toHaveBeenCalled()
+    expect(await readFile(join(project, '.dsh/state.json'), 'utf8')).toBe(stateText)
   })
 
-  test('state write failure is explicit and leaves the entry and documents unchanged', async () => {
+  test('read failures and internal errors are tool errors, not needs_changes', async () => {
     await writeValidDocs()
     await mount()
-    const docsBefore = await snapshot(project)
-    const original = ctx!.fs.writeText.bind(ctx!.fs)
-    ctx!.fs.writeText = async () => { throw new Error('disk full') }
+    const source = ctx!.fs.readBytes.bind(ctx!.fs)
+    ctx!.fs.readBytes = async () => { throw new FsError('read failed', 'FS_IO_ERROR') }
     try {
       const failed = await call({ item: 'project_overview' })
       expect(failed.isError).toBe(true)
-      expect(text(failed)).toContain('.dsh/state.json')
-      expect(text(failed)).toContain('disk full')
+      expect(failed.isError && failed.error.info).toMatchObject({ name: 'FsError', code: 'FS_IO_ERROR' })
+      expect(text(failed)).not.toContain('project_overview needs changes')
     } finally {
-      ctx!.fs.writeText = original
+      ctx!.fs.readBytes = source
     }
-    await expect(stat(join(project, '.dsh', 'state.json'))).rejects.toThrow()
-    const after = await snapshot(project)
-    expect(after).toEqual(docsBefore.filter(entry => !entry.includes('state.json')))
+
+    await rm(join(project, 'AGENTS.md'))
+    await mkdir(join(project, 'AGENTS.md'))
+    const directory = await call({ item: 'project_overview' })
+    expect(directory.isError).toBe(true)
+    expect(directory.isError && directory.error.info).toMatchObject({ name: 'RefreshToolError', code: 'REFRESH_TARGET_INVALID' })
   })
 
-  test('other subcommand entries and version are preserved when project_overview updates its own entry', async () => {
-    await writeValidDocs()
-    const otherEntry = { sha256: 'a'.repeat(64), updatedAt: '2026-01-01T00:00:00Z' }
-    const ownOld = { sha256: 'b'.repeat(64), updatedAt: '2026-01-01T00:00:00Z' }
-    await write('.dsh/state.json', JSON.stringify({
-      version: 1,
-      subcommands: { other_item: otherEntry, project_overview: ownOld },
-      extra_top_level: 'keep me',
-    }, null, 2))
-    await mount()
-    const result = valueOf<Record<string, unknown>>(await call({ item: 'project_overview' }))
-    expect(result['valid']).toBe(true)
-    expect(asRecord(result['state'])['comparison']).toBe('changed')
-    expect(asRecord(result['state'])['updated']).toBe(true)
-    const stored = await readState()
-    expect(stored['version']).toBe(1)
-    expect(stored['extra_top_level']).toBe('keep me')
-    const subcommands = asRecord(stored['subcommands'])
-    expect(subcommands['other_item']).toEqual(otherEntry)
-    const own = asRecord(subcommands['project_overview'])
-    expect(own['sha256']).toBe(asRecord(result['state'])['sha256'])
-    expect(own['sha256']).not.toBe(ownOld.sha256)
-  })
-
-  test('a validation failure never updates the state entry even after coverage changed', async () => {
-    await writeValidDocs()
-    await mount()
-    await call({ item: 'project_overview' })
-    const stateBefore = await readFile(join(project, '.dsh', 'state.json'))
-    await write('.dsh/workspace/docs/writing-style.md', '# Updated\n\nChanged content.\n')
-    await write('AGENTS.md', '# AGENTS\n\n## Conventions\nNo link now.\n')
-    const result = valueOf<Record<string, unknown>>(await call({ item: 'project_overview' }))
-    expect(result['valid']).toBe(false)
-    expect(asRecord(result['state'])['comparison']).toBe('changed')
-    expect(asRecord(result['state'])['updated']).toBe(false)
-    expect(await readFile(join(project, '.dsh', 'state.json'))).toEqual(stateBefore)
-  })
-
-  test('project_overview rejects item parameters and the item shell handles unknown items', async () => {
+  test('project_overview rejects item parameters and the shell handles unknown items', async () => {
     await writeValidDocs()
     await mount()
     const withParams = await call({ item: 'project_overview', params: { files: [] } })
     expect(withParams.isError).toBe(true)
+    expect(withParams.isError && withParams.error.info).toMatchObject({ name: 'ToolArgsError', code: 'INVALID_ARGS' })
     expect(text(withParams)).toContain('takes no parameters')
     const unknown = await call({ item: 'other_item' })
     expect(unknown.isError).toBe(true)
+    expect(unknown.isError && unknown.error.info).toMatchObject({ name: 'RefreshToolError', code: 'REFRESH_ITEM_UNKNOWN' })
     expect(text(unknown)).toContain('unknown refresh item')
   })
 })
 
 describe('refresh item registration and routing', () => {
-  test('registered items appear in list/help, receive raw params, and dispose cleanly with isolation rules', async () => {
+  test('registered items appear in list/help, receive raw params, return status/message, and dispose cleanly', async () => {
     await mount()
     const service = ctx!.get('refresh')
     expect(service).toBeDefined()
@@ -471,7 +394,6 @@ describe('refresh item registration and routing', () => {
       description: 'Sample owner item for routing tests.',
       parameters: [{ name: 'payload', type: 'json', required: true, description: 'Opaque item payload.' }],
       writingRules: ['Sample rule.'],
-      ownedPaths: ['sample.md'],
       async execute(invocation) {
         seen.push({
           params: invocation.params,
@@ -482,7 +404,7 @@ describe('refresh item registration and routing', () => {
         if (typeof payload !== 'object' || payload === null || Array.isArray(payload)) {
           throw new Error('sample_item requires an object payload')
         }
-        return { echoed: payload }
+        return { status: 'needs_changes', message: 'sample message' }
       },
     }
     const dispose = service!.register(item)
@@ -495,10 +417,13 @@ describe('refresh item registration and routing', () => {
     const helpItem = asRecord(help['item'])
     expect(helpItem['owner']).toBe('TEST')
     expect(asArray(helpItem['parameters'])).toEqual([expect.objectContaining({ name: 'payload', required: true })])
+    expect(asArray(helpItem['writingRules'])).toEqual(['Sample rule.'])
 
     const payload = { nested: [1, true, 'x'], keep: 'exact' }
-    const routed = valueOf<Record<string, unknown>>(await call({ item: 'sample_item', params: payload }))
-    expect(routed['echoed']).toEqual(payload)
+    const routedResult = await call({ item: 'sample_item', params: payload })
+    const routed = valueOf<Record<string, unknown>>(routedResult)
+    expect(routed).toEqual({ status: 'needs_changes', message: 'sample message' })
+    expect(text(routedResult)).toBe('sample message')
     expect(seen[0]?.['params']).toEqual(payload)
     expect(asRecord(seen[0]?.['workspace'])['path']).toBe(project)
     expect(seen[0]?.['sessionId']).toBe(String(root.id))
@@ -508,8 +433,6 @@ describe('refresh item registration and routing', () => {
     expect(text(bad)).toContain('sample_item requires an object payload')
 
     expect(() => service!.register({ ...item })).toThrow(/already registered/)
-    expect(() => service!.register({ ...item, name: 'overlap_item', ownedPaths: ['AGENTS.md'] })).toThrow(/overlap/)
-    expect(() => service!.register({ ...item, name: 'overlap_dup', ownedPaths: ['sample.md'] })).toThrow(/overlap/)
 
     dispose()
     const afterDispose = valueOf<Record<string, unknown>>(await call({ list: true }))
@@ -518,36 +441,33 @@ describe('refresh item registration and routing', () => {
     expect((await call({ help: true, item: 'sample_item' })).isError).toBe(true)
   })
 
-  test('two item calls in the same workspace are serialized', async () => {
+  test('item calls are not serialized by a workspace queue', async () => {
     await mount()
     const service = ctx!.get('refresh')
     let active = 0
     let peak = 0
-    const order: number[] = []
+    let release: () => void = () => undefined
+    const gate = new Promise<void>((resolve) => { release = resolve })
     service!.register({
-      name: 'serial_item',
+      name: 'parallel_item',
       owner: 'TEST',
-      description: 'Serialization probe.',
-      ownedPaths: ['serial.md'],
-      async execute(invocation) {
-        const params = asRecord(invocation.params)
-        const id = typeof params['id'] === 'number' ? params['id'] : -1
+      description: 'Concurrency probe.',
+      async execute() {
         active += 1
         peak = Math.max(peak, active)
-        order.push(id)
-        await new Promise(resolve => setTimeout(resolve, 25))
+        await gate
         active -= 1
-        return { id }
+        return { status: 'ok', message: 'done' }
       },
     })
-    const firstCall = call({ item: 'serial_item', params: { id: 1 } })
-    await new Promise(resolve => setTimeout(resolve, 5))
-    const secondCall = call({ item: 'serial_item', params: { id: 2 } })
+    const firstCall = call({ item: 'parallel_item' })
+    const secondCall = call({ item: 'parallel_item' })
+    await vi.waitFor(() => { expect(active).toBe(2) })
+    expect(peak).toBe(2)
+    release()
     const [first, second] = await Promise.all([firstCall, secondCall])
-    expect(valueOf<Record<string, unknown>>(first)['id']).toBe(1)
-    expect(valueOf<Record<string, unknown>>(second)['id']).toBe(2)
-    expect(peak).toBe(1)
-    expect(order).toEqual([1, 2])
+    expect(valueOf<Record<string, unknown>>(first)).toEqual({ status: 'ok', message: 'done' })
+    expect(valueOf<Record<string, unknown>>(second)).toEqual({ status: 'ok', message: 'done' })
   })
 })
 
@@ -572,10 +492,8 @@ describe('refresh reload and unload lifecycle', () => {
       expect(asArray(item['parameters'])).toEqual([])
 
       const result = valueOf<Record<string, unknown>>(await call({ item: 'project_overview' }))
-      expect(result['valid']).toBe(true)
-      const state = asRecord(result['state'])
-      expect(state['comparison']).toBe(cycle === 1 ? 'unrecorded' : 'matched')
-      expect(state['updated']).toBe(cycle === 1)
+      expect(result).toEqual({ status: 'ok', message: PROJECT_OVERVIEW_PASSED_MESSAGE })
+      void cycle
     }
     expect(ctx!.dafeiyu.status().filter(entry => entry.id === 'refresh')).toEqual([
       expect.objectContaining({ state: 'active' }),
@@ -590,8 +508,7 @@ describe('refresh reload and unload lifecycle', () => {
       name: 'sample_item',
       owner: 'TEST',
       description: 'Reload probe item.',
-      ownedPaths: ['sample.md'],
-      async execute() { return { ok: true } },
+      async execute() { return { status: 'ok', message: 'ok' } },
     })
     await reload()
     const list = valueOf<Record<string, unknown>>(await call({ list: true }))
@@ -602,7 +519,7 @@ describe('refresh reload and unload lifecycle', () => {
       name: 'project_overview',
       owner: 'TEST',
       description: 'Duplicate built-in item.',
-      async execute() { return {} },
+      async execute() { return { status: 'ok', message: 'ok' } },
     })).toThrow(/already registered/)
 
     dispose()
@@ -624,7 +541,7 @@ describe('refresh reload and unload lifecycle', () => {
       name: 'after_unload',
       owner: 'TEST',
       description: 'Registration after unload must fail.',
-      async execute() { return {} },
+      async execute() { return { status: 'ok', message: 'ok' } },
     })).toThrow(/disposed/)
     await refreshFiber.dispose()
 
@@ -637,7 +554,7 @@ describe('refresh reload and unload lifecycle', () => {
       name: 'stale_service',
       owner: 'TEST',
       description: 'The previous plugin instance registry stays disposed.',
-      async execute() { return {} },
+      async execute() { return { status: 'ok', message: 'ok' } },
     })).toThrow(/disposed/)
   })
 })

@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "Refresh",
-    "description": "AGENTS.md とワークスペースインデックスを検証します。FWK サブメンテナンス項目のマスターコマンドシェルと、サブコマンドごとの状態エントリ。"
+    "description": "AGENTS.md と .dsh/ のドキュメントに対する記述ルールの読み取り専用チェック。"
   }
 }

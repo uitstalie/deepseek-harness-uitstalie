@@ -1,6 +1,6 @@
 /**
- * The single model-facing refresh tool: master-command shell with list, help,
- * and item routing plus one short per-workspace serialization.
+ * The single model-facing refresh tool: a read-only validation shell with list, help,
+ * and validation-item routing.
  * @module @deepseek-ai/dsh-refresh/tool
  */
 
@@ -9,14 +9,18 @@ import type { Session } from '@deepseek-ai/dsh-session'
 import { defineTool, ToolArgsError } from '@deepseek-ai/dsh-tools'
 import type { ToolDefinition } from '@deepseek-ai/dsh-tools'
 import type { JsonValue } from '@deepseek-ai/dsh-util-values'
-import { resolveCallerWorkspace } from '@deepseek-ai/dsh-refresh-core'
 import { RefreshToolError } from './errors.ts'
-import { isRecord } from './state.ts'
-import type { RefreshItemRegistration, RefreshWorkspace } from './types.ts'
+import type { RefreshWorkspace } from './types.ts'
 import type { RefreshItemRegistry } from './registry.ts'
+import { resolveCallerWorkspace } from './workspace.ts'
 
-/** Short master-command prompt shown to the model. */
-export const REFRESH_DESCRIPTION = 'Use `refresh` to validate this workspace\'s FWK documents and rules. Call `refresh` with `list` to see the workspace\'s sub-maintenance items, their total count, owners, and descriptions; call `refresh` with `help` for an item\'s parameters and description. Write workspace documents with ordinary file tools, then call the owning item to validate them under its owner\'s rules: valid documents pass, invalid content returns the violated rules and correction guidance without writing any document. `project_overview` only validates `AGENTS.md` and `.dsh/workspace/index.md` and never generates or modifies documents. Do not copy detailed rules into `AGENTS.md` or the index.'
+/** Short model-visible description of the read-only refresh validation tool. */
+export const REFRESH_DESCRIPTION = 'When you need to add, adjust, or modify content in AGENTS.md or .dsh/, use this tool to check writing rules.'
+
+/** Whether a value is a plain non-array object record. */
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
 
 /** Require the calling agent session for a refresh call. */
 function requireSession(session: Session | undefined): Session {
@@ -29,7 +33,7 @@ function requireSession(session: Session | undefined): Session {
 /** Build the explicit failure for an item name that is not registered. */
 function unknownItem(name: string): RefreshToolError {
   return new RefreshToolError(
-    `unknown refresh item "${name}"; call refresh with list to see available sub-maintenance items`,
+    `unknown refresh item "${name}"; call refresh with list to see available validation items`,
     'REFRESH_ITEM_UNKNOWN',
   )
 }
@@ -38,7 +42,7 @@ function unknownItem(name: string): RefreshToolError {
 function renderList(value: JsonValue): string {
   if (!isRecord(value)) return JSON.stringify(value)
   const total = typeof value['total'] === 'number' ? value['total'] : 0
-  const lines = [`Sub-maintenance items: ${String(total)}`]
+  const lines = [`Validation items: ${String(total)}`]
   const items = value['items']
   if (Array.isArray(items)) {
     for (const item of items) {
@@ -84,50 +88,27 @@ function renderHelp(value: JsonValue): string {
   return lines.join('\n')
 }
 
-/** Render one item-defined result using its renderer or a JSON fallback. */
-function renderItemResult(registry: RefreshItemRegistry, itemName: string | undefined, value: JsonValue): string {
-  const item: RefreshItemRegistration | undefined = itemName === undefined ? undefined : registry.get(itemName)
-  if (item?.render !== undefined) return item.render(value)
+/** Render one validation-item result by displaying its message directly. */
+function renderItemMessage(value: JsonValue): string {
+  if (isRecord(value) && typeof value['message'] === 'string') return value['message']
   return JSON.stringify(value, null, 2)
-}
-
-/** One per-workspace FIFO queue so two calls never interleave item reads and state updates. */
-class WorkspaceSerialQueue {
-  private readonly tails = new Map<string, Promise<void>>()
-
-  async run<T>(key: string, task: () => Promise<T>): Promise<T> {
-    const previous = this.tails.get(key) ?? Promise.resolve()
-    let release: () => void = () => undefined
-    const gate = new Promise<void>((resolve) => { release = resolve })
-    const tail = previous.then(() => gate)
-    this.tails.set(key, tail)
-    await previous
-    try {
-      return await task()
-    } finally {
-      release()
-      if (this.tails.get(key) === tail) this.tails.delete(key)
-    }
-  }
-
 }
 
 /**
  * Build the single refresh shell tool bound to one item registry.
  * @param ctx - plugin context carrying workspaceRegistry and fs.
- * @param registry - sub-maintenance item registry.
+ * @param registry - validation item registry.
  * @returns the tool definition to register on the dafeiyu contribution.
  */
 export function createRefreshTool(ctx: Context, registry: RefreshItemRegistry): ToolDefinition {
-  const queue = new WorkspaceSerialQueue()
   const tool = defineTool({
     lease: 'exempt',
     name: 'refresh',
     description: REFRESH_DESCRIPTION,
     parameters: {
-      list: { type: 'boolean', description: 'Return the workspace\'s sub-maintenance items, total count, owners, and descriptions.' },
-      help: { type: 'boolean', description: 'Return the selected item\'s parameters and description; requires item.' },
-      item: { type: 'string', description: 'Registered sub-maintenance item name to call, or to describe with help.' },
+      list: { type: 'boolean', description: 'Return the available validation items with their names, owners, and descriptions.' },
+      help: { type: 'boolean', description: 'Return the selected validation item\'s name, owner, description, parameters, and writing rules; requires item.' },
+      item: { type: 'string', description: 'Registered validation item name to run, or to describe with help.' },
       params: { type: 'json', description: 'Item-defined parameters passed unchanged to the selected item; the item validates its own parameters.' },
     },
     output: {
@@ -135,7 +116,7 @@ export function createRefreshTool(ctx: Context, registry: RefreshItemRegistry): 
       render: (args, value) => {
         if (args.list === true) return [{ type: 'text', text: renderList(value) }]
         if (args.help === true) return [{ type: 'text', text: renderHelp(value) }]
-        return [{ type: 'text', text: renderItemResult(registry, args.item, value) }]
+        return [{ type: 'text', text: renderItemMessage(value) }]
       },
     },
     async execute(args, exec) {
@@ -193,12 +174,13 @@ export function createRefreshTool(ctx: Context, registry: RefreshItemRegistry): 
       }
       const item = registry.get(args.item)
       if (item === undefined) throw unknownItem(args.item)
-      return await queue.run(workspace.path, async () => await item.execute({
+      const result = await item.execute({
         params: args.params,
         workspace,
         session,
         signal: exec.signal,
-      }))
+      })
+      return { status: result.status, message: result.message }
     },
   })
   return tool

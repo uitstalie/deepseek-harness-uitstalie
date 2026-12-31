@@ -2,7 +2,7 @@
 
 English | [中文](fwk-refresh-design.zh.md)
 
-Status: v4.5 deliverable design, awaiting approval for implementation; design document only, no product code changed | 2026-12-31 | Source: the user asked to rewrite the FWK `refresh` tool design and land it as a v4.5 deliverable design document. This document replaces [Tool-first FWK redesign](fwk-tool-first.md) and [refresh project_overview subcommand](refresh-project-overview.md), and wholly withdraws [refresh state.json](refresh-state-json.md): `refresh` performs read-only validation only and neither reads nor writes `.dsh/state.json`.
+Status: v4.5 deliverable design, approved for implementation and implemented in `packages/uitstalie/refresh` | 2026-12-31 | Source: the user asked to rewrite the FWK `refresh` tool design and land it as a v4.5 deliverable design document. This document replaces [Tool-first FWK redesign](fwk-tool-first.md) and [refresh project_overview subcommand](refresh-project-overview.md), and wholly withdraws [refresh state.json](refresh-state-json.md): `refresh` performs read-only validation only and neither reads nor writes `.dsh/state.json`.
 
 ## Responsibilities
 
@@ -95,7 +95,7 @@ This draft rewrites only `refresh`; `refresh` no longer carries the retirement o
 - `refresh-core` retires and the new `refresh` does not depend on it; global memory's `refresh_global` keeps its own tool scope, and if it still uses the old kernel it is decoupled in a later implementation.
 - `doctor` can remain a host read-only diagnostic, not an FWK model tool; `refresh` is FWK's only model tool.
 
-## Implementation and documentation impact (pending approval)
+## Implementation and documentation impact (approved)
 
 Implementation changes only the `refresh` contract and implementation: `project_overview` returns only `status`/`message` and drops state reads and writes; the shell drops the serialization queue, arbitrary results, and custom rendering; the registration interface drops `ownedPaths` and `render`; the mechanical checks in `lint.ts` stay unchanged except for adding link-existence probing. The state file and state-only exports and errors are deleted, and related tests are updated.
 

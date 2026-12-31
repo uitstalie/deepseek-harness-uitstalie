@@ -2,7 +2,7 @@
 
 [English](README.md) | 中文
 
-> 2026-12-31（FWK refresh 设计重写，交付设计待批准）：[FWK refresh 工具设计](fwk-refresh-design.zh.md) 取代 [以工具为中心的 FWK 重设计](fwk-tool-first.zh.md) 与 [refresh project_overview 子命令](refresh-project-overview.zh.md)，并整体作废 [refresh state.json](refresh-state-json.zh.md)。`refresh` 只做只读校验：`list` 列出校验项，`help` 说明校验项，校验项调用只返回 `status`（`ok` 或 `needs_changes`）与 `message`，不读写 `.dsh/state.json`，不保存状态；`project_overview` 检查 `AGENTS.md` 与 `.dsh/workspace/index.md` 并探测索引链接目标是否存在。`workspace_index`、`manage_rules`、`manage_skills`、`agent-instructions-plus` 的规则注入、`refresh-core` 与旧 `refresh` 的退场含义随之退场；`refresh_global` 保持全局记忆范围，`doctor` 仍是宿主只读诊断。当前仅为设计文档，未改产品代码；旧三篇保留为历史记录。
+> 2026-12-31（FWK refresh 设计重写，交付设计已批准并实现）：[FWK refresh 工具设计](fwk-refresh-design.zh.md) 取代 [以工具为中心的 FWK 重设计](fwk-tool-first.zh.md) 与 [refresh project_overview 子命令](refresh-project-overview.zh.md)，并整体作废 [refresh state.json](refresh-state-json.zh.md)。`refresh` 只做只读校验：`list` 列出校验项，`help` 说明校验项，校验项调用只返回 `status`（`ok` 或 `needs_changes`）与 `message`，不读写 `.dsh/state.json`，不保存状态；`project_overview` 检查 `AGENTS.md` 与 `.dsh/workspace/index.md` 并探测索引链接目标是否存在。`workspace_index`、`manage_rules`、`manage_skills`、`agent-instructions-plus` 的规则注入、`refresh-core` 与旧 `refresh` 的退场含义随之退场；`refresh_global` 保持全局记忆范围，`doctor` 仍是宿主只读诊断。实现位于 `packages/uitstalie/refresh`；旧三篇保留为历史记录。
 
 > 2026-12-31（历史记录，已被 [FWK refresh 工具设计](fwk-refresh-design.zh.md) 取代；FWK 设计拆分；第一片已实现）：用户要求按子命令拆分 FWK 设计，并澄清设计只约定文档协作规则与位置：Agent 用常规工作区文件工具自己写 `AGENTS.md` 与 `.dsh/workspace/index.md`，写完后运行 `refresh project_overview` 校验，`project_overview` 只校验，绝不生成、写入、更新、归档、删除或修改文档。[以工具为中心的 FWK 重设计](fwk-tool-first.zh.md) 是总命令与路由外壳设计：`refresh` 只提供 `list`（子维护项、总数、所有者、说明）与 `help`（子项参数与说明），子插件自行定义子项参数、写作规范、校验逻辑与子项操作。[refresh project_overview 子命令](refresh-project-overview.zh.md) 设计对 `AGENTS.md` 与 `.dsh/workspace/index.md` 的纯校验，包括只报告诊断而不写入的机械格式 lint 脚本；[refresh state.json](refresh-state-json.zh.md) 设计 `.dsh/state.json` 中按子命令的 `sha256` 条目，纯校验子项仅在校验通过且覆盖范围不同时更新。只有原生对 `AGENTS.md` 的加载是自动的；规则是普通工作区文档，由只被 `AGENTS.md` 引用的 `.dsh/workspace/index.md` 管理，FWK 绝不把规则或文档注入每次请求。第一片实现已在源码与 `origin/cli-desktop`：`refresh` 总命令外壳（`list`/`help`/路由与 `ctx.refresh`）、带 P1-P9 lint 的纯校验 `project_overview` 子项，以及 `.dsh/state.json` 按子命令条目。其他所有者子项、规则迁移、旧工具退场与真实工作区试用仍未实施。较早的 FWK 设计记录仍是当前实现和历史材料。
 
@@ -92,13 +92,13 @@
 
 ### FWK refresh 工具设计
 
-- 状态：v4.5 交付设计，待批准实施；仅设计文档，未改产品代码｜2026-12-31｜取代 [以工具为中心的 FWK 重设计](fwk-tool-first.zh.md) 与 [refresh project_overview 子命令](refresh-project-overview.zh.md)，并整体作废 [refresh state.json](refresh-state-json.zh.md)。
+- 状态：v4.5 交付设计，已批准实施，已在 `packages/uitstalie/refresh` 实现｜2026-12-31｜取代 [以工具为中心的 FWK 重设计](fwk-tool-first.zh.md) 与 [refresh project_overview 子命令](refresh-project-overview.zh.md)，并整体作废 [refresh state.json](refresh-state-json.zh.md)。
 - 范围：`refresh` 只做只读校验，不保存状态；`list` 列出校验项，`help` 说明校验项，校验项调用只返回 `status`（`ok` 或 `needs_changes`）与 `message`；`project_overview` 检查 `AGENTS.md` 与 `.dsh/workspace/index.md` 并探测索引中的本地链接目标是否存在。`workspace_index`、`manage_rules`、`manage_skills`、`agent-instructions-plus` 的规则注入、`refresh-core` 与旧 `refresh` 的退场含义退场；`refresh_global` 与 `doctor` 的范围见设计。
 - 文档：[FWK refresh 工具设计](fwk-refresh-design.zh.md)。文档记录职责、调用、返回契约、校验项注册契约、`project_overview`、写作规范、删掉的机制、相关工具与历史内核的去留、实现与文档影响以及和旧设计的关系。
 
 ### 以工具为中心的 FWK 重设计
 
-- 状态：已被取代（保留为历史记录）｜2026-12-31｜由 [FWK refresh 工具设计](fwk-refresh-design.zh.md) 取代；原第一片实现仍在源码中，尚未按新设计替换。
+- 状态：已被取代（保留为历史记录）｜2026-12-31｜由 [FWK refresh 工具设计](fwk-refresh-design.zh.md) 取代；第一片实现已在源码中按只读校验设计替换。
 - 工具面：模型只看到一个 `refresh` 工具，它作为总命令与路由外壳只提供 `list`（子维护项、总数、所有者、说明）与 `help`（子项参数与说明）。子插件定义每个子项的参数、写作规范、校验逻辑与子项操作；`refresh` 路由调用并返回子项结果。Agent 用常规文件工具写文档并经拥有它的子项校验；`project_overview` 只校验且不写任何文档。指南、索引、文档、规则、目录和诊断都留在内部。
 - 所有者子插件：其他子插件向 FWK 拥有的 `refresh` 工具注册子维护项，定义子项名、所有者、说明、参数、拥有的文件、写作规范、校验逻辑与操作。所有者卸载或失败时，其现有文件与状态条目保持原样。
 - 替换关系：规则是 `.dsh/workspace/docs/` 下的普通工作区文档，由只被 `AGENTS.md` 引用、从不自动注入的 `.dsh/workspace/index.md` 管理。只有原生对 `AGENTS.md` 的加载是自动的。`workspace_index`、`manage_rules`、`manage_skills`、旧 `refresh` 的退场含义、其共享 `refresh-core` 内核、`refresh_global`、`agent-instructions-plus` 的规则注入、`doctor` 作为 FWK 模型工具的用法，以及 `.dsh/fwk-state.json`，都按设计被取代或退场。状态文件的原子写、短暂串行与按子命令的 `.dsh/state.json` 条目只在子项需要时存在。
@@ -106,7 +106,7 @@
 
 ### refresh project_overview 子命令
 
-- 状态：已被取代（保留为历史记录）｜2026-12-31｜由 [FWK refresh 工具设计](fwk-refresh-design.zh.md) 的 `project_overview` 一节取代；原第一片实现仍返回旧字段并读写状态，尚未按新设计替换。
+- 状态：已被取代（保留为历史记录）｜2026-12-31｜由 [FWK refresh 工具设计](fwk-refresh-design.zh.md) 的 `project_overview` 一节取代；源码中的替换实现只返回 `status`/`message`，不再读写 `.dsh/state.json`。
 - 范围：子项无参数；读取并校验 Agent 写好的 `AGENTS.md` 与 `.dsh/workspace/index.md`；绝不生成、写入、更新、归档、删除或修改文档；此前的内容与组织规则保留为 Agent 写作规范；确定性机械格式 lint 脚本（`P1`–`P9`）返回规则 ID、路径、行号、消息与修正诊断且不写入；缺失文件、格式违规与待修正内容均为校验失败；`project_overview` 状态条目仅在校验通过且覆盖范围不同时更新；假设待用户决定。
 - 文档：[refresh project_overview 子命令](refresh-project-overview.zh.md)。
 

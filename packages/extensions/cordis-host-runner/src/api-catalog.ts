@@ -4670,8 +4670,8 @@ export const SERVICE_API: readonly ServiceApiEntry[] = [
     methods: [
       {
         signature: 'register(item: RefreshItemRegistration): () => void',
-        description: 'Register one sub-maintenance item while the owner is mounted.',
-        parameters: [{ name: 'item', description: 'item definition, parameters, writing rules, and operation.' }],
+        description: 'Register one validation item while the owner is mounted.',
+        parameters: [{ name: 'item', description: 'item definition, parameters, writing rules, and validation operation.' }],
         returns: 'disposer that removes the registration.',
       },
     ],
@@ -7503,8 +7503,8 @@ export const SERVICE_API: readonly ServiceApiEntry[] = [
   },
   {
     key: 'workspaceTerms',
-    summary: 'Service provided by workspace-tools for optional FWK refresh consumption.',
-    description: 'Service provided by workspace-tools for optional FWK refresh consumption.',
+    summary: 'Service provided by workspace-tools for workspace terminology listing and conditional per-entry retirement.',
+    description: 'Service provided by workspace-tools for workspace terminology listing and conditional per-entry retirement.',
     methods: [
       {
         signature: 'list(session: Session, signal?: AbortSignal): Promise<WorkspaceTermsSnapshot>',
@@ -13119,7 +13119,15 @@ export const TYPE_API: readonly TypeApiEntry[] = [
   },
   {
     name: 'RefreshItemRegistration',
-    declaration: 'export interface RefreshItemRegistration {\n    readonly name: string;\n    readonly owner: string;\n    readonly description: string;\n    readonly parameters?: readonly RefreshItemParameter[];\n    readonly writingRules?: readonly string[];\n    readonly ownedPaths?: readonly string[];\n    execute(invocation: RefreshItemInvocation): Promise<JsonValue>;\n    render?(result: JsonValue): string;\n}',
+    declaration: 'export interface RefreshItemRegistration {\n    readonly name: string;\n    readonly owner: string;\n    readonly description: string;\n    readonly parameters?: readonly RefreshItemParameter[];\n    readonly writingRules?: readonly string[];\n    execute(invocation: RefreshItemInvocation): Promise<RefreshValidationResult>;\n}',
+  },
+  {
+    name: 'RefreshValidationResult',
+    declaration: 'export interface RefreshValidationResult {\n    readonly status: RefreshValidationStatus;\n    readonly message: string;\n}',
+  },
+  {
+    name: 'RefreshValidationStatus',
+    declaration: 'export type RefreshValidationStatus = \'ok\' | \'needs_changes\';',
   },
   {
     name: 'RefreshWorkspace',

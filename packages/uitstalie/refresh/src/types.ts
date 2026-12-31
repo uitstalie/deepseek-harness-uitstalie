@@ -1,5 +1,5 @@
 /**
- * Shared types for the refresh shell, item registration, and project_overview validation.
+ * Shared types for the refresh validation shell, item registration, and project_overview checks.
  * @module @deepseek-ai/dsh-refresh/types
  */
 
@@ -26,7 +26,7 @@ export interface RefreshItemParameter {
   readonly description: string
 }
 
-/** Execution context passed to one registered item. */
+/** Execution context passed to one registered validation item. */
 export interface RefreshItemInvocation {
   /** Raw item-defined parameters; the shell passes them through unchanged. */
   readonly params: JsonValue | undefined
@@ -38,7 +38,18 @@ export interface RefreshItemInvocation {
   readonly signal: AbortSignal
 }
 
-/** One registered sub-maintenance item owned by a subplugin. */
+/** Outcome of one validation-item call. */
+export type RefreshValidationStatus = 'ok' | 'needs_changes'
+
+/** Fixed result returned by a validation item. */
+export interface RefreshValidationResult {
+  /** `ok` when all checks pass; `needs_changes` when a target is missing or violates a rule. */
+  readonly status: RefreshValidationStatus
+  /** Complete caller-facing result text: pass notice or per-violation fixes. */
+  readonly message: string
+}
+
+/** One registered validation item owned by a subplugin. */
 export interface RefreshItemRegistration {
   /** Registered item name used to select the item. */
   readonly name: string
@@ -50,19 +61,15 @@ export interface RefreshItemRegistration {
   readonly parameters?: readonly RefreshItemParameter[]
   /** Content and organization writing rules shown by help. */
   readonly writingRules?: readonly string[]
-  /** Workspace-relative paths or patterns exclusively owned by this item. */
-  readonly ownedPaths?: readonly string[]
-  /** Validate the item's own parameters and perform the item operation. */
-  execute(invocation: RefreshItemInvocation): Promise<JsonValue>
-  /** Optional pure text renderer for the item result. */
-  render?(result: JsonValue): string
+  /** Validate the item and return its overall status and message; read failures and internal errors are thrown. */
+  execute(invocation: RefreshItemInvocation): Promise<RefreshValidationResult>
 }
 
 /** Registration surface provided as `ctx.refresh`. */
 export interface RefreshService {
   /**
-   * Register one sub-maintenance item while the owner is mounted.
-   * @param item - item definition, parameters, writing rules, and operation.
+   * Register one validation item while the owner is mounted.
+   * @param item - item definition, parameters, writing rules, and validation operation.
    * @returns disposer that removes the registration.
    */
   register(item: RefreshItemRegistration): () => void
@@ -70,7 +77,7 @@ export interface RefreshService {
 
 declare module '@deepseek-ai/cordis' {
   interface Context {
-    /** Refresh sub-maintenance item registration surface. */
+    /** Refresh validation item registration surface. */
     refresh: RefreshService
   }
 }

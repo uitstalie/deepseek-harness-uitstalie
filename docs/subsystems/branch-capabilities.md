@@ -585,8 +585,8 @@ Registration surface provided as `ctx.refresh`.
 
 ```ts cordis-catalog
 /**
- * Register one sub-maintenance item while the owner is mounted.
- * @param item - item definition, parameters, writing rules, and operation.
+ * Register one validation item while the owner is mounted.
+ * @param item - item definition, parameters, writing rules, and validation operation.
  * @returns disposer that removes the registration.
  */
 register(item: RefreshItemRegistration): () => void
@@ -691,7 +691,7 @@ Source: [`packages/uitstalie/workspace-tools/src/service.ts`](../../packages/uit
 
 ### `ctx.workspaceTerms` — `WorkspaceTermsService`
 
-Service provided by workspace-tools for optional FWK refresh consumption.
+Service provided by workspace-tools for workspace terminology listing and conditional per-entry retirement.
 
 ```ts cordis-catalog
 /**

@@ -1,5 +1,5 @@
 ---
-description: "FWK refresh agent 工具：提供 list/help 与子项路由的总命令外壳，以及带 P1-P9 lint 与 .dsh/state.json 条目的纯校验 project_overview 子项。"
+description: "FWK refresh agent 工具：对 AGENTS.md 与 .dsh/ 文档进行只读写作规范校验，提供 list/help 与 project_overview 校验项。"
 kind: "package-reference"
 ---
 
@@ -9,7 +9,7 @@ kind: "package-reference"
 
 ## 概述
 
-`dsh-refresh` 是 FWK 拥有的 `refresh` agent 工具。它通过通用 `dafeiyu` 贡献注册唯一一个 `refresh` 工具，作为总命令外壳。外壳只提供 `list`（子维护项、总数、所有者、说明）、`help`（子项参数与说明）以及到已注册子项的路由；子插件定义子项参数、写作规范、校验逻辑与操作。内置 `project_overview` 子项用确定性的 P1-P9 机械格式 lint 校验 `AGENTS.md` 与 `.dsh/workspace/index.md`。它绝不生成、写入、更新、归档、删除或修改文档；唯一的写入是在校验通过且覆盖范围变化时更新自己在 `.dsh/state.json` 的条目。它只在调用者已注册的工作区内工作，不提供文档工具、UI、斜杠命令、RPC 或确认卡片。`doctor` 保持不变且只读，从不调用 refresh。
+`dsh-refresh` 是 FWK 拥有的 `refresh` agent 工具。它通过通用 `dafeiyu` 贡献注册只读校验外壳：`list` 报告校验项名称、所有者与说明；`help` 补充参数与写作规范；校验项调用路由到已注册校验项。内置 `project_overview` 校验项用 P1-P9 规则校验 `AGENTS.md` 与 `.dsh/workspace/index.md`，并探测 `.dsh/workspace/docs/` 链接目标而不读取正文。它绝不生成、写入、更新、归档、删除或修改文档，不保存状态，也不碰 `.dsh/state.json`。它只在调用者已注册的工作区内工作，不提供 UI、斜杠命令、RPC 或确认卡片。`doctor` 保持不变。
 
 ## 目录
 
@@ -23,20 +23,20 @@ kind: "package-reference"
 
 ## 使用本包
 
-FWK core 在 `doctor` 与 `store-atom` 旁插入 `refresh` 行；停用或卸载该插件行会一起撤下工具、内置子项与 `ctx.refresh` 注册服务。配置重载只重建 `dafeiyu` 贡献，子项注册表与内置子项保持挂载；只有卸载插件行才释放注册表。插件需要 `ctx.dafeiyu` 与 `ctx.tools`；`ctx.fs` 按子项调用读取，缺失时显式失败。调用者会话必须能解析到已注册工作区；不会回退到其他工作区。
+FWK core 在 `doctor` 与 `store-atom` 旁插入 `refresh` 行；停用或卸载该插件行会一起撤下工具、内置校验项与 `ctx.refresh` 注册服务。配置重载只重建 `dafeiyu` 贡献，校验项注册表与内置校验项保持挂载；只有卸载插件行才释放注册表。插件需要 `ctx.dafeiyu` 与 `ctx.tools`；`ctx.fs` 按校验项调用读取，缺失时显式失败。调用者会话必须能解析到已注册工作区；不会回退到其他工作区。
 
-插件提供带 `register(item)` 的 `ctx.refresh` 供所有者子插件注册子项。注册要求唯一非空的子项名、所有者、说明与 execute 函数，并拒绝与已注册子项重叠的拥有路径。返回的 disposer 移除该子项及其拥有路径。子项定义的参数通过 `params` 字段原样传递；外壳不校验、不规范化、不增加子项参数。同一工作区内的子项调用按注册顺序串行。
+插件提供带 `register(item)` 的 `ctx.refresh` 供所有者子插件注册校验项。注册要求唯一非空的校验项名、所有者、说明与 execute 函数；返回的 disposer 移除该校验项。校验项不提供拥有路径、自定义渲染、文档写入或任意操作；其 execute 函数只返回 `{ status, message }`。校验项定义的参数通过 `params` 字段原样传递；外壳不校验、不规范化、不增加校验项参数。校验项调用不做串行化。
 
 <a id="understand-the-implementation"></a>
 
 ## 理解实现
 
-- `src/index.ts` 提供子项注册服务、注册内置 `project_overview` 子项，并通过 `dafeiyu` 贡献注册外壳工具。
-- `src/registry.ts` 负责子项查找、拒绝重名，以及基于精确路径、目录前缀与简单 `*`/`**` 模式的单所有者拥有路径检查。
-- `src/tool.ts` 定义总命令提示词与 `list`/`help`/`item`/`params` schema，返回 list/help 摘要，把 `params` 原样传给所选子项，并按工作区路径串行化子项调用。
-- `src/project-overview.ts` 读取 `AGENTS.md` 与 `.dsh/workspace/index.md` 而不写入它们，文件缺失报告 `missing`，存在时用 `src/lint.ts` 报告 `valid` 或带诊断的 `rule-violation`，计算覆盖范围摘要，并只比较或更新 `.dsh/state.json` 中的 `project_overview` 条目。只有两份文档都有效才校验通过；只有校验通过且摘要为未记录或已变化时才写状态条目。
-- `src/lint.ts` 基于文件字节实现 P1-P9：拥有路径与无 NUL 的严格 UTF-8（P1）、仅 LF 与恰好一个结尾换行（P2）、每个正文段落一个物理行（P3）、唯一 H1 开头且不跳级与标题非空（P4）、围栏代码块成对（P5）、`AGENTS.md` 指向 `.dsh/workspace/index.md` 的链接（P6）、旧 `workspace-index` 标记不存在（P7）、索引链接解析到工作区内 `.dsh/workspace/docs/` 下实际存在的文件（P8），以及索引列表项带链接与非空说明文字（P9）。它绝不写文件。
-- `src/state.ts` 校验 `{ version: 1, subcommands: { <name>: { sha256, updatedAt } } }`，写入时保留其他条目与顶层字段，并基于 `AGENTS.md` 与 `.dsh/workspace/` 的排序 `dir:<path>` 与 `file:<path>:<原始字节 sha256>` 记录（换行连接后按 UTF-8 取 `sha256`）计算摘要。格式错误的状态文件或状态写入失败都是显式失败。
+- `src/index.ts` 提供校验项注册服务、注册内置 `project_overview` 校验项，并通过 `dafeiyu` 贡献注册外壳工具。
+- `src/registry.ts` 负责校验项查找与拒绝重名。
+- `src/tool.ts` 定义外壳提示词与 `list`/`help`/`item`/`params` schema，返回 list/help 摘要，把 `params` 原样传给所选校验项，直接展示校验项的 `message`，并只返回其 `status` 与 `message`。
+- `src/project-overview.ts` 读取 `AGENTS.md` 与 `.dsh/workspace/index.md` 而不写入它们，报告 `needs_changes` 并点名缺失文档或带文件、行号、规则与修法的 lint 违规，探测索引中指向 `.dsh/workspace/docs/` 的本地链接目标是否存在且不读取正文，只有两份文档都存在且全部检查通过才返回 `ok`；它从不读写 `.dsh/state.json`。
+- `src/lint.ts` 基于文件字节实现 P1-P9：目标路径与无 NUL 的严格 UTF-8（P1）、仅 LF 与恰好一个结尾换行（P2）、每个正文段落一个物理行（P3）、唯一 H1 开头且不跳级与标题非空（P4）、围栏代码块成对（P5）、`AGENTS.md` 指向 `.dsh/workspace/index.md` 的链接（P6）、旧 `workspace-index` 标记不存在（P7）、索引链接解析到工作区内 `.dsh/workspace/docs/` 下实际存在的文件（P8），以及索引列表项带链接与非空说明文字（P9）。它绝不写文件。
+- `src/workspace.ts` 解析调用者已注册工作区、打开并约束工作区根、读取原始文件字节并探测工作区内路径；读取失败以带类型的文件系统错误抛出。
 
 <a id="model-experience"></a>
 
@@ -46,11 +46,11 @@ FWK core 在 `doctor` 与 `store-atom` 旁插入 `refresh` 行；停用或卸载
 
 #### 模型看到什么
 
-模型看到一个 `refresh` 工具，可选字段为 `list`、`help`、`item` 与 `params`。`list` 返回工作区的子维护项、总数、所有者与说明；`help` 返回所选子项的参数与说明；子项调用路由到所选子项并原样返回该子项的结果。内置 `project_overview` 子项按文档返回 `valid`、`rule-violation` 或 `missing`，带规则 ID、路径、可按行定位的行号、消息与修正指导的 lint 诊断，供 Agent 使用的写作规范，以及状态比较与更新报告。
+模型看到一个 `refresh` 工具，可选字段为 `list`、`help`、`item` 与 `params`，描述为：当需要增加、调整或修改 AGENTS.md 或 .dsh/ 中的内容时，使用该工具进行写作规范检查。`list` 返回可用校验项及其名称、所有者与说明；`help` 返回所选校验项的名称、所有者、说明、参数与写作规范；校验项调用只返回 `status`（`ok` 或 `needs_changes`）与 `message`，外壳直接展示 `message`。内置 `project_overview` 的 `message` 逐条列出缺失目标，或每条违规的文件、适用时的行号、P1-P9 规则与具体修法，随后给出写作指导。读取失败与内部错误作为工具错误返回，不伪装成 `needs_changes`。
 
 #### Token 影响
 
-工具声明为启用 FWK core bundle 的宿主工具面中每个 root agent 增加固定 schema。List 与 help 输出随已挂载子项数量与参数列表增长；校验输出随两份固定目标文档的诊断数量增长。
+工具声明为启用 FWK core bundle 的宿主工具面中每个 root agent 增加固定 schema。List 与 help 输出随已挂载校验项数量与参数列表增长；校验输出随两份固定目标文档的诊断数量增长。
 
 #### KV Cache 影响
 
@@ -60,11 +60,10 @@ FWK core 在 `doctor` 与 `store-atom` 旁插入 `refresh` 行；停用或卸载
 
 <a id="known-limitations-and-deferred-work"></a>
 
-- 内容与组织规则是 help 与校验返回给 Agent 的写作指导；lint 只硬性检查机械规则 P1-P9，不增加语义检查。
+- 内容与组织规则是 help 与校验 message 返回给 Agent 的写作指导；lint 只硬性检查机械规则 P1-P9，不增加语义检查。
 - lint 按行解析 Markdown，只识别 ATX 标题与行内链接；setext 标题与引用式链接不在 P1-P9 范围内。
-- 拥有路径重叠检查精确路径、目录前缀与保守的模式比较；更复杂的模式交集等有具体所有者后再定。
-- `project_overview` 绝不写文档、生成文件、更新索引、归档或删除内容；把规则迁入工作区文档、其他所有者子项、旧工具退场与真实工作区试用属于后续设计步骤。
-- 按工作区的串行是进程内的；外部进程仍可能在读写之间修改文件或 `.dsh/state.json`，并在下次调用时被检测到。
+- `project_overview` 只探测链接目标是否存在，不读取被链接文档正文，不生成文件、不更新索引、不归档或删除内容；把规则迁入工作区文档、其他所有者校验项、旧工具退场与真实工作区试用属于后续设计步骤。
+- 已有的 `.dsh/state.json` 文件会被忽略并保持原样；工具既不读取也不删除它。
 
 <a id="dev-note"></a>
 

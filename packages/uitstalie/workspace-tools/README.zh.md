@@ -111,7 +111,7 @@ kind: "package-reference"
 
 **文档层。** 工作区的 `.dsh/projects/` 目录保存模型读取的四份 Markdown 项目记录文档：`terms.md` 是术语的唯一真源，`decisions.md`、`state.md` 与 `outputs.md` 是生成投影。机器真源仍留在 `unified` 模式的 `$DSH_HOME/workspace/<workspace-id>/` 下与其它模式的 `$DSH_HOME/workspaces/<workspace-id>/` 下：包括决策账、状态卡、任务与回执、产物记录、消息、授权、请求、投递关系与名册。投影只由显式的 `workspace_records sync` 从该真源重建，`<workspace>/.dsh/.gitignore` 含 `projects/`，使这些文档不进入版本控制。
 
-插件提供 `ctx.workspaceTerms`（`src/terms-service.ts`）供 FWK refresh 可选调用：`list`/`read` 报告当前 `terms.md` 快照的文档版本、文档 文档摘要、精确词条行、行摘要、由确认日期得到的生效时间与概要；`retire` 在期望文档版本、文档摘要与行摘要下只删除一个词条行，校验剩余文档，保持文件头与其他行不变，并执行一次无重试的条件替换。当前投影集不从术语派生，因此无需写投影。由 `workspace_message` 或完成通知投递的消息带受信任的进程内来源标记，记录为 `user/message` 且 `source.kind: 'workspace-message'` 并附带消息/发送方细节，绝不作为真实人工 `source.kind: 'user'` 输入；普通用户提示保持原有来源。
+插件提供 `ctx.workspaceTerms`（`src/terms-service.ts`）用于工作区术语列举与按词条条件退场；当前没有模型工具消费它：`list`/`read` 报告当前 `terms.md` 快照的文档版本、文档 文档摘要、精确词条行、行摘要、由确认日期得到的生效时间与概要；`retire` 在期望文档版本、文档摘要与行摘要下只删除一个词条行，校验剩余文档，保持文件头与其他行不变，并执行一次无重试的条件替换。当前投影集不从术语派生，因此无需写投影。由 `workspace_message` 或完成通知投递的消息带受信任的进程内来源标记，记录为 `user/message` 且 `source.kind: 'workspace-message'` 并附带消息/发送方细节，绝不作为真实人工 `source.kind: 'user'` 输入；普通用户提示保持原有来源。
 
 <a id="workspace-registry-dual-write"></a>
 

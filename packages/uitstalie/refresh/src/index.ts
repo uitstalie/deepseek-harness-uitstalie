@@ -1,6 +1,6 @@
 /**
- * FWK refresh plugin: registers the single `refresh` model tool master shell
- * and the built-in validation-only `project_overview` sub-maintenance item.
+ * FWK refresh plugin: registers the single `refresh` model tool shell
+ * and the built-in read-only `project_overview` validation item.
  * @module @deepseek-ai/dsh-refresh
  */
 
@@ -22,25 +22,19 @@ export {
   PROJECT_OVERVIEW_DESCRIPTION,
   PROJECT_OVERVIEW_ITEM,
   PROJECT_OVERVIEW_OWNER,
+  PROJECT_OVERVIEW_PASSED_MESSAGE,
   PROJECT_OVERVIEW_PATHS,
   PROJECT_OVERVIEW_WRITING_RULES,
-  renderProjectOverviewResult,
-} from './project-overview.ts'
-export type {
-  ProjectOverviewDiagnostic,
-  ProjectOverviewResult,
-  ProjectOverviewStateResult,
-  ProjectOverviewTargetResult,
 } from './project-overview.ts'
 export { lintDocument } from './lint.ts'
 export type { LintDiagnostic, LintInput, LintRuleId, ProjectOverviewPath } from './lint.ts'
-export { STATE_PATH } from './state.ts'
-export type { StateComparison, StateEntry } from './state.ts'
 export type {
   RefreshItemInvocation,
   RefreshItemParameter,
   RefreshItemRegistration,
   RefreshService,
+  RefreshValidationResult,
+  RefreshValidationStatus,
   RefreshWorkspace,
 } from './types.ts'
 export { RefreshToolError } from './errors.ts'

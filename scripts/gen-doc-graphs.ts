@@ -143,8 +143,15 @@ const SERVICE_ROLES: ServiceRole[] = [
     pkg: 'workspace-tools',
     title: 'Workspace terms',
     mode: 'service',
-    consumers: ['refresh'],
-    note: "Lists and reads the current workspace's terms.md entries and conditionally retires one entry for FWK refresh.",
+    consumers: [],
+    note: "Lists and reads the current workspace's terms.md entries and conditionally retires one entry; no current model tool consumes the service.",
+  },
+  {
+    key: 'refresh',
+    pkg: 'refresh',
+    title: 'FWK refresh validation items',
+    mode: 'service',
+    note: 'Collects read-only validation items for the FWK refresh shell and resolves the item selected by a refresh tool call.',
   },
   {
     key: 'pluginRecommendations',

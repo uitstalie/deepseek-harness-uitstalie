@@ -1067,21 +1067,21 @@
     },
     {
       "name": "refresh",
-      "description": "Use `refresh` to validate this workspace's FWK documents and rules. Call `refresh` with `list` to see the workspace's sub-maintenance items, their total count, owners, and descriptions; call `refresh` with `help` for an item's parameters and description. Write workspace documents with ordinary file tools, then call the owning item to validate them under its owner's rules: valid documents pass, invalid content returns the violated rules and correction guidance without writing any document. `project_overview` only validates `AGENTS.md` and `.dsh/workspace/index.md` and never generates or modifies documents. Do not copy detailed rules into `AGENTS.md` or the index.",
+      "description": "When you need to add, adjust, or modify content in AGENTS.md or .dsh/, use this tool to check writing rules.",
       "parameters": {
         "type": "object",
         "properties": {
           "list": {
             "type": "boolean",
-            "description": "Return the workspace's sub-maintenance items, total count, owners, and descriptions."
+            "description": "Return the available validation items with their names, owners, and descriptions."
           },
           "help": {
             "type": "boolean",
-            "description": "Return the selected item's parameters and description; requires item."
+            "description": "Return the selected validation item's name, owner, description, parameters, and writing rules; requires item."
           },
           "item": {
             "type": "string",
-            "description": "Registered sub-maintenance item name to call, or to describe with help."
+            "description": "Registered validation item name to run, or to describe with help."
           },
           "params": {
             "description": "Item-defined parameters passed unchanged to the selected item; the item validates its own parameters."

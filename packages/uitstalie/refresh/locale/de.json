@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "Refresh",
-    "description": "Prüft AGENTS.md und den Arbeitsbereichsindex; Master-Befehlshülle für FWK-Wartungsunterpunkte mit Zustandseinträgen je Unterbefehl."
+    "description": "Nur-Lese-Prüfung der Schreibregeln für AGENTS.md und .dsh/-Dokumente."
   }
 }

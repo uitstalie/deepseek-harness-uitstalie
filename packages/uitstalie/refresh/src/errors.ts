@@ -12,8 +12,6 @@ export type RefreshToolErrorCode =
   | 'REFRESH_ITEM_UNKNOWN'
   | 'REFRESH_FS_UNAVAILABLE'
   | 'REFRESH_TARGET_INVALID'
-  | 'REFRESH_STATE_INVALID'
-  | 'REFRESH_STATE_WRITE_FAILED'
   | 'REFRESH_REGISTRATION_INVALID'
 
 /** Refresh failure carrying an actionable message and stable code. */

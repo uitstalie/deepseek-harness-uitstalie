@@ -58,7 +58,7 @@ This table connects model-visible tool names to the plugin package and service s
 | `@deepseek-ai/dsh-token-calculator` | `count_tokens` | `ctx.tools`, `ctx.dafeiyu` | `tool/call`, `tool/result` | `count_tokens`: read | - | Counting is offline and pure: the tokenizer asset ships with the package and nothing is written. The `/tokens` command is a human surface registered on the same plugin row. |
 | `@deepseek-ai/dsh-doctor` | `doctor` | `ctx.tools`, `ctx.dafeiyu` | `tool/call`, `tool/result` | `doctor`: read | - | Read-only diagnostic: it reports self-developed bundle and generic contribution health, dependency blocks, and stale legacy configuration without writing configuration, repairing anything, or rebuilding contributions. |
 | `@deepseek-ai/dsh-memory` | `memory_forget`, `memory_search`, `memory_write`, `refresh_global` | `ctx.tools`, `ctx.dafeiyu`, `ctx.dshStore` | `tool/call`, ``$DSH_HOME/memory/GLOBAL.md``, `tool/result` | `memory_forget`: exempt<br>`memory_search`: read<br>`memory_write`: exempt<br>`refresh_global`: exempt | - | Four global-only memory tools: write, search, forget, and refresh_global. The organizer wires them onto root agents while the memory plugin row is enabled; the store lives at `$DSH_HOME/memory/GLOBAL.md` and is independent of the caller Workspace; refresh_global shares the neutral refresh kernel and archives with reason refresh before conditional active removal. |
-| `@deepseek-ai/dsh-refresh` | `refresh` | `ctx.tools`, `ctx.dafeiyu`, `ctx.fs` | ``.dsh/state.json` project_overview entry`, `tool/call`, `tool/result` | `refresh`: exempt | - | FWK refresh: one agent tool acting as a master-command shell with list (sub-maintenance items, total count, owner, description), help (item parameters and description), and item routing. The built-in project_overview item validates AGENTS.md and .dsh/workspace/index.md with P1-P9 mechanical format lint, never generates or modifies documents, and updates its own .dsh/state.json entry only when validation passes and coverage changes. |
+| `@deepseek-ai/dsh-refresh` | `refresh` | `ctx.tools`, `ctx.dafeiyu`, `ctx.fs` | `tool/call`, `tool/result` | `refresh`: exempt | - | FWK refresh: one read-only agent tool with list (validation items: names, owners, descriptions), help (name, owner, description, parameters, writing rules), and item routing. The built-in project_overview item validates AGENTS.md and .dsh/workspace/index.md with P1-P9 mechanical format lint and link-target existence probes, never generates or modifies documents, and returns only status and message. |
 | `@deepseek-ai/dsh-models-dev` | `models_route` | `ctx.tools`, `ctx.modelsDev`, `ctx.settings and ctx.credentials for save` | `tool/call`, `llm-pi-ai settings namespace on save`, `one-time credential references on save`, `tool/result` | `models_route`: exempt | - | The `models_route` tool exposes the host route service: list catalog providers/models, request a host-owned default draft, validate/preview a draft batch read-only, or save new routes and missing one-time credentials with conditional settings/credential writes and rollback. It never accepts a one-time apiKey through tool arguments and never returns credential values. |
 | `@deepseek-ai/dsh-tool-writing-lint` | `writing_lint` | `ctx.tools` | `tool/call`, `tool/result` | `writing_lint`: read | - | - |
 | `@deepseek-ai/dsh-agent-loop` | `intent_check`, `intent_heuristic` | `ctx.tools`, `ctx.systemPrompt`, `a calling Agent session for intent_check without text` | `tool/call`, ``$DSH_HOME/data/agent-loop/intent-heuristics.json``, `tool/result` | `intent_check`: read<br>`intent_heuristic`: exempt | - | The preset-mounted `@deepseek-ai/dsh-agent-loop/intent-contract` row registers the read-only classifier and the user-level heuristic store editor together with its static `harness:intent-contract` prompt section; a preset that mounts the row must keep both tools visible in its tool face. |
@@ -5395,7 +5395,7 @@ Four global-only memory tools: write, search, forget, and refresh_global. The or
 
 ### `refresh`
 
-Use `refresh` to validate this workspace's FWK documents and rules. Call `refresh` with `list` to see the workspace's sub-maintenance items, their total count, owners, and descriptions; call `refresh` with `help` for an item's parameters and description. Write workspace documents with ordinary file tools, then call the owning item to validate them under its owner's rules: valid documents pass, invalid content returns the violated rules and correction guidance without writing any document. `project_overview` only validates `AGENTS.md` and `.dsh/workspace/index.md` and never generates or modifies documents. Do not copy detailed rules into `AGENTS.md` or the index.
+When you need to add, adjust, or modify content in AGENTS.md or .dsh/, use this tool to check writing rules.
 
 ```json
 {
@@ -5403,15 +5403,15 @@ Use `refresh` to validate this workspace's FWK documents and rules. Call `refres
   "properties": {
     "list": {
       "type": "boolean",
-      "description": "Return the workspace's sub-maintenance items, total count, owners, and descriptions."
+      "description": "Return the available validation items with their names, owners, and descriptions."
     },
     "help": {
       "type": "boolean",
-      "description": "Return the selected item's parameters and description; requires item."
+      "description": "Return the selected validation item's name, owner, description, parameters, and writing rules; requires item."
     },
     "item": {
       "type": "string",
-      "description": "Registered sub-maintenance item name to call, or to describe with help."
+      "description": "Registered validation item name to run, or to describe with help."
     },
     "params": {
       "description": "Item-defined parameters passed unchanged to the selected item; the item validates its own parameters."
@@ -5422,7 +5422,7 @@ Use `refresh` to validate this workspace's FWK documents and rules. Call `refres
 
 Source: [`packages/uitstalie/refresh/src/index.ts`](../packages/uitstalie/refresh/src/index.ts)
 
-FWK refresh: one agent tool acting as a master-command shell with list (sub-maintenance items, total count, owner, description), help (item parameters and description), and item routing. The built-in project_overview item validates AGENTS.md and .dsh/workspace/index.md with P1-P9 mechanical format lint, never generates or modifies documents, and updates its own .dsh/state.json entry only when validation passes and coverage changes.
+FWK refresh: one read-only agent tool with list (validation items: names, owners, descriptions), help (name, owner, description, parameters, writing rules), and item routing. The built-in project_overview item validates AGENTS.md and .dsh/workspace/index.md with P1-P9 mechanical format lint and link-target existence probes, never generates or modifies documents, and returns only status and message.
 
 <a id="deepseek-aidsh-models-dev"></a>
 

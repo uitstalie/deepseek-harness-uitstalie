@@ -4,7 +4,7 @@
 
 状态：已实现（用户于 2026-12-24 批准“先按照这个标准实现”）｜2026-12-24；状态同步于 2026-12-26｜来源：用户决定为 V4.5 FWK 新增 refresh 与 refresh_global。实现已进入源码与 `origin/cli-desktop`，并包含在当前安装的 Windows 构建中；没有待决事项。
 
-> 目标设计状态（2026-12-31）：本页记录较早实现的 FWK refresh 设计，在替换代码落地前仍是当前实现的历史记录。FWK 的当前目标设计见 [FWK refresh 工具设计](fwk-refresh-design.zh.md)；该文档取代本页关于 `refresh` 工具面、共享 refresh 内核、候选生命周期、归属和退场契约的描述。新 `refresh` 只校验工作区文档，不执行本页描述的退场，也不消费 `ctx.workspaceTerms`；`refresh_global` 仍按本页保持全局记忆的独立范围。当前源码仍包含下文所述版本。
+> 目标设计状态（2026-12-31）：本页记录较早实现的 FWK refresh 设计，在替换代码落地前仍是当前实现的历史记录。FWK 的当前目标设计见 [FWK refresh 工具设计](fwk-refresh-design.zh.md)；该文档取代本页关于 `refresh` 工具面、共享 refresh 内核、候选生命周期、归属和退场契约的描述。新 `refresh` 只校验工作区文档，不执行本页描述的退场，也不再消费 `ctx.workspaceTerms`，此前所说的消费关系已不适用；`refresh_global` 仍按本页保持全局记忆的独立范围。新 `refresh` 校验工具已在源码中实现。
 
 ## 用户决定
 

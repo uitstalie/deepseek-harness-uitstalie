@@ -1,10 +1,12 @@
 /**
- * Filesystem access helpers for refresh: workspace containment, byte reads, and raw SHA-256.
+ * Filesystem and caller-workspace helpers for refresh: workspace containment, byte reads, and caller resolution.
  * @module @deepseek-ai/dsh-refresh/workspace
  */
 
-import { createHash } from 'node:crypto'
+import type { Context } from '@deepseek-ai/cordis'
 import type { FileSystem, FsTarget } from '@deepseek-ai/dsh-fs'
+import type { Session } from '@deepseek-ai/dsh-session'
+import type {} from '@deepseek-ai/dsh-workspace'
 import { RefreshToolError } from './errors.ts'
 
 /** Read the complete bytes of one regular file without a content cap. */
@@ -12,12 +14,70 @@ const UNBOUNDED_FILE_BYTES = Number.MAX_SAFE_INTEGER
 
 /** One opened workspace root and its provider. */
 export interface WorkspaceFs {
-  /** Filesystem provider used for every read and state write. */
+  /** Filesystem provider used for every read and existence probe. */
   readonly fs: FileSystem
   /** Canonical workspace root target. */
   readonly root: FsTarget
   /** Workspace root path used as the relative base. */
   readonly workspacePath: string
+}
+
+/** One resolved caller workspace identity. */
+export interface ResolvedCallerWorkspace {
+  /** Registered workspace id. */
+  readonly id: string
+  /** Registered workspace root path. */
+  readonly path: string
+}
+
+/**
+ * Resolve the calling Session's own registered workspace. There is no requested
+ * workspace parameter: a caller never addresses another workspace through refresh.
+ * @param ctx - context that may carry `workspaceRegistry` and `fs`.
+ * @param session - calling session.
+ * @param signal - cancellation for canonical path resolution.
+ * @returns the caller's workspace, or undefined when no registry accounts for it.
+ */
+export async function resolveCallerWorkspace(
+  ctx: Context,
+  session: Session,
+  signal?: AbortSignal,
+): Promise<ResolvedCallerWorkspace | undefined> {
+  const registry = ctx.get('workspaceRegistry')
+  if (registry === undefined) return undefined
+  const all = registry.list()
+  const accounted = all.find(workspace => workspace.sessionIds.some(id => String(id) === String(session.id)))
+  if (accounted !== undefined) {
+    return {
+      id: String(accounted.id),
+      path: registry.environments.mainDirectory(accounted.defaultEnvironmentId),
+    }
+  }
+  const cwd = session.header.cwd
+  if (cwd === undefined) return undefined
+  const fs = ctx.get('fs')
+  if (fs === undefined) {
+    const match = all.find(workspace => registry.environments.mainDirectory(workspace.defaultEnvironmentId) === cwd)
+    return match === undefined ? undefined : { id: String(match.id), path: registry.environments.mainDirectory(match.defaultEnvironmentId) }
+  }
+  try {
+    const cwdTarget = await fs.resolve(cwd, signal === undefined ? {} : { signal })
+    for (const workspace of all) {
+      const workspaceTarget = await fs.resolve(
+        registry.environments.mainDirectory(workspace.defaultEnvironmentId),
+        signal === undefined ? {} : { signal },
+      )
+      if (workspaceTarget.targetKey === cwdTarget.targetKey) {
+        return { id: String(workspace.id), path: registry.environments.mainDirectory(workspace.defaultEnvironmentId) }
+      }
+    }
+  } catch (error: unknown) {
+    // An unresolvable session directory leaves the session without a registered workspace;
+    // the caller reports that explicitly instead of guessing another workspace.
+    if (error instanceof Error) return undefined
+    throw error
+  }
+  return undefined
 }
 
 /**
@@ -67,31 +127,4 @@ export async function resolveWorkspaceTarget(
  */
 export async function readFileBytes(fs: FileSystem, target: FsTarget, signal: AbortSignal): Promise<Uint8Array> {
   return await fs.readBytes(target, signal, UNBOUNDED_FILE_BYTES)
-}
-
-/**
- * Compute a lowercase SHA-256 hex digest of raw bytes.
- * @param bytes - exact bytes to hash.
- * @returns 64-character lowercase hex digest.
- */
-export function sha256HexBytes(bytes: Uint8Array): string {
-  return createHash('sha256').update(bytes).digest('hex')
-}
-
-/**
- * Compute a lowercase SHA-256 hex digest of UTF-8 text.
- * @param text - text to encode and hash as UTF-8.
- * @returns 64-character lowercase hex digest.
- */
-export function sha256HexText(text: string): string {
-  return createHash('sha256').update(text, 'utf8').digest('hex')
-}
-
-/**
- * Render one thrown value as a readable diagnostic.
- * @param error - thrown value.
- * @returns the error message or its string form.
- */
-export function errorMessage(error: unknown): string {
-  return error instanceof Error ? error.message : String(error)
 }

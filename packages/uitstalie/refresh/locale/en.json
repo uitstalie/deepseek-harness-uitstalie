@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "Refresh",
-    "description": "Validates AGENTS.md and the workspace index; master-command shell for FWK sub-maintenance items with per-subcommand state entries."
+    "description": "Read-only writing-rule validation for AGENTS.md and .dsh/ documents."
   }
 }

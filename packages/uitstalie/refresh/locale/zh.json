@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "Refresh",
-    "description": "校验 AGENTS.md 与工作区索引；FWK 子维护项的总命令外壳，并按子命令记录状态条目。"
+    "description": "对 AGENTS.md 与 .dsh/ 文档进行只读写作规范校验。"
   }
 }

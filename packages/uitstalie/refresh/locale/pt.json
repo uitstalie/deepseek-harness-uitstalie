@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "Refresh",
-    "description": "Valida AGENTS.md e o índice do espaço de trabalho; shell de comando mestre para subitens de manutenção FWK com entradas de estado por subcomando."
+    "description": "Validação somente leitura das regras de redação para AGENTS.md e documentos em .dsh/."
   }
 }

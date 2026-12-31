@@ -4,6 +4,9 @@
 import { describe, expect, test } from 'vitest'
 import { lintDocument } from '../src/lint.ts'
 
+const DOCS_DIR = '.dsh/workspace/docs'
+const DOCS_LINK = 'docs'
+
 const AGENTS_VALID = [
   '# AGENTS',
   '',
@@ -20,7 +23,7 @@ const INDEX_VALID = [
   '',
   '## Documentation',
   '### Writing standards',
-  '- [Documentation style](docs/writing-style.md): read before editing a published document.',
+  `- [Documentation style](${DOCS_LINK}/writing-style.md): read before editing a published document.`,
   '',
 ].join('\n')
 
@@ -49,7 +52,7 @@ function ruleIds(diagnostics: Awaited<ReturnType<typeof lintDocument>>): string[
 describe('project_overview P1-P9 lint', () => {
   test('valid documents pass all rules', async () => {
     expect(await lint('AGENTS.md', AGENTS_VALID, { '.dsh/workspace/index.md': INDEX_VALID })).toEqual([])
-    expect(await lint('.dsh/workspace/index.md', INDEX_VALID, { '.dsh/workspace/docs/writing-style.md': 'doc' })).toEqual([])
+    expect(await lint('.dsh/workspace/index.md', INDEX_VALID, { [`${DOCS_DIR}/writing-style.md`]: 'doc' })).toEqual([])
   })
 
   test('P1 rejects non-owned path, invalid UTF-8, and NUL bytes', async () => {
@@ -130,23 +133,30 @@ describe('project_overview P1-P9 lint', () => {
   })
 
   test('P8 requires index local links to resolve to existing files under .dsh/workspace/docs/', async () => {
-    const index = '# Workspace index\n\n## Docs\n- [Missing](docs/missing.md): read it.\n'
-    expect(ruleIds(await lint('.dsh/workspace/index.md', index, {}))).toContain('P8')
+    const index = `# Workspace index\n\n## Docs\n- [Missing](${DOCS_LINK}/missing.md): read it.\n`
+    const missing = await lint('.dsh/workspace/index.md', index, {})
+    expect(ruleIds(missing)).toContain('P8')
+    const diagnostic = missing.find(entry => entry.ruleId === 'P8')
+    expect(diagnostic?.line).toBe(4)
+    expect(diagnostic?.message).toContain(`${DOCS_DIR}/missing.md`)
+    expect(diagnostic?.guidance).toContain('Create the linked document')
     const outside = '# Workspace index\n\n## Docs\n- [AGENTS](../../AGENTS.md): read it.\n'
-    expect(ruleIds(await lint('.dsh/workspace/index.md', outside, { 'AGENTS.md': 'x' }))).toContain('P8')
+    const outsideDiagnostics = await lint('.dsh/workspace/index.md', outside, { 'AGENTS.md': 'x' })
+    expect(outsideDiagnostics.some(entry => entry.ruleId === 'P8' && entry.message.includes('does not resolve under .dsh/workspace/docs/'))).toBe(true)
     const escaping = '# Workspace index\n\n## Docs\n- [Escape](../../../../etc/passwd): read it.\n'
-    expect(ruleIds(await lint('.dsh/workspace/index.md', escaping, {}))).toContain('P8')
-    const existing = '# Workspace index\n\n## Docs\n- [Style](docs/style.md): read it.\n'
-    expect(ruleIds(await lint('.dsh/workspace/index.md', existing, { '.dsh/workspace/docs/style.md': 'doc' }))).not.toContain('P8')
+    const escapingDiagnostics = await lint('.dsh/workspace/index.md', escaping, {})
+    expect(escapingDiagnostics.some(entry => entry.ruleId === 'P8' && entry.message.includes('escapes the workspace'))).toBe(true)
+    const existing = `# Workspace index\n\n## Docs\n- [Style](${DOCS_LINK}/style.md): read it.\n`
+    expect(ruleIds(await lint('.dsh/workspace/index.md', existing, { [`${DOCS_DIR}/style.md`]: 'doc' }))).not.toContain('P8')
   })
 
   test('P9 requires each index list item to contain a link and non-empty descriptive text', async () => {
-    const files = { '.dsh/workspace/docs/style.md': 'doc' }
+    const files = { [`${DOCS_DIR}/style.md`]: 'doc' }
     const noLink = '# Workspace index\n\n## Docs\n- plain item without link\n'
     expect(ruleIds(await lint('.dsh/workspace/index.md', noLink, files))).toContain('P9')
-    const noDescription = '# Workspace index\n\n## Docs\n- [Style](docs/style.md):\n'
+    const noDescription = `# Workspace index\n\n## Docs\n- [Style](${DOCS_LINK}/style.md):\n`
     expect(ruleIds(await lint('.dsh/workspace/index.md', noDescription, files))).toContain('P9')
-    const valid = '# Workspace index\n\n## Docs\n- [Style](docs/style.md): read before editing.\n'
+    const valid = `# Workspace index\n\n## Docs\n- [Style](${DOCS_LINK}/style.md): read before editing.\n`
     expect(ruleIds(await lint('.dsh/workspace/index.md', valid, files))).not.toContain('P9')
   })
 

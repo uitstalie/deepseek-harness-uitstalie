@@ -2,7 +2,7 @@
 
 [English](fwk-refresh-design.md) | 中文
 
-状态：v4.5 交付设计，待批准实施；仅设计文档，未改产品代码｜2026-12-31｜来源：用户要求重写 FWK 的 `refresh` 工具设计并提交为 v4.5 交付设计文档。本文取代 [以工具为中心的 FWK 重设计](fwk-tool-first.zh.md) 与 [refresh project_overview 子命令](refresh-project-overview.zh.md)，并整体作废 [refresh state.json](refresh-state-json.zh.md)：`refresh` 只做只读校验，不读写 `.dsh/state.json`。
+状态：v4.5 交付设计，已批准实施，已在 `packages/uitstalie/refresh` 实现｜2026-12-31｜来源：用户要求重写 FWK 的 `refresh` 工具设计并提交为 v4.5 交付设计文档。本文取代 [以工具为中心的 FWK 重设计](fwk-tool-first.zh.md) 与 [refresh project_overview 子命令](refresh-project-overview.zh.md)，并整体作废 [refresh state.json](refresh-state-json.zh.md)：`refresh` 只做只读校验，不读写 `.dsh/state.json`。
 
 ## 职责
 
@@ -95,7 +95,7 @@
 - `refresh-core` 退场，新 `refresh` 不依赖它；全局记忆的 `refresh_global` 保持自己的工具范围，若仍使用旧内核则在后续实现中解耦。
 - `doctor` 仍可作为宿主只读诊断，不是 FWK 模型工具；`refresh` 是 FWK 唯一的模型工具。
 
-## 实现与文档影响（待批准）
+## 实现与文档影响（已批准）
 
 实现时只改 `refresh` 契约和实现：`project_overview` 只返回 `status`/`message` 并去掉状态读写；外壳去掉串行队列、任意结果与自定义渲染；注册接口去掉 `ownedPaths` 与 `render`；`lint.ts` 的机械检查保持不变，只补上链接存在性探测。删除状态文件及仅用于状态的导出和错误，更新相关测试。
 

@@ -1,5 +1,5 @@
 ---
-description: "FWK refresh 与 memory refresh_global 共享的中立刷新内核：扫描投影、内存绑定候选、会话证据校验、不可变归档与审计。"
+description: "保留给 memory refresh_global 的中立刷新内核：扫描投影、内存绑定候选、会话证据校验、不可变归档与审计。"
 kind: "package-reference"
 ---
 
@@ -9,7 +9,7 @@ kind: "package-reference"
 
 ## 概述
 
-`dsh-refresh-core` 持有工作区 `refresh` 工具与全局记忆 `refresh_global` 工具共用的机械逻辑。它是普通库，不注册能力：FWK 与记忆提供方各自在其上注册自己的工具。内核负责只读扫描投影、通过可选 `sessionQuery` 服务解析宿主记录的会话证据、在进程内存中保存绑定本地用户/会话/工作区/目标的一次性候选、条件创建归档与审计、在 apply 前逐项重读复核，并逐项报告 `retired`、`stale`、`failed` 与 `not_attempted`。它不依赖 memory 包。
+`dsh-refresh-core` 持有全局记忆 `refresh_global` 工具使用的退场机械逻辑；只读的 FWK `refresh` 校验工具不依赖它。它是普通库，不注册能力：记忆提供方在其上注册自己的工具。内核负责只读扫描投影、通过可选 `sessionQuery` 解析会话证据、在进程内存中保存绑定本地用户/会话/工作区/目标的一次性候选、条件创建归档与审计、在 apply 前逐项重读复核，并逐项报告 `retired`、`stale`、`failed` 与 `not_attempted`。它不依赖 memory。
 
 ## 目录
 
@@ -23,7 +23,7 @@ kind: "package-reference"
 
 ## 使用本包
 
-所属插件按插件实例构造一个 `RefreshEngine`，传入适配器工厂 `(session, workspace) => RefreshDomainAdapter`；或调用 `createRefreshTool` 得到工具定义与候选存储清理器。适配器负责四个领域动作：`scan`、`read`、`archive`、`retire`，以及 `isWritable`。规则、技能与术语来自 FWK refresh 适配器；活动全局条目来自记忆提供方适配器。内核从不导入任一领域实现。
+所属插件按插件实例构造一个 `RefreshEngine`，传入适配器工厂 `(session, workspace) => RefreshDomainAdapter`；或调用 `createRefreshTool` 得到工具定义与候选存储清理器。适配器负责四个领域动作：`scan`、`read`、`archive`、`retire`，以及 `isWritable`。活动全局条目来自记忆提供方适配器；FWK `refresh` 工具不再提供工作区适配器。内核从不导入任一领域实现。
 
 `RefreshEngine` 暴露 `scan(session, workspace, signal)`、`propose(session, workspace, input, signal)` 与 `apply(session, workspace, candidateIds, signal)`。候选 id 是只存在于本实例内存中的不透明 `rc-` 前缀随机值；TTL 由所属插件配置（`candidateTtlMs`，默认十分钟）。插件卸载或进程重启会丢弃所有存活候选。
 
@@ -69,4 +69,4 @@ kind: "package-reference"
 
 ### 开发备注
 
-测试覆盖只读 scan/propose、证据拒绝、候选绑定、重放/过期、stale 变更、归档失败与部分失败审计可读。运行 `pnpm exec vitest run packages/uitstalie/refresh/tests packages/uitstalie/memory/tests/refresh-global.spec.ts`。
+测试覆盖只读 scan/propose、证据拒绝、候选绑定、重放/过期、stale 变更、归档失败与部分失败审计可读。运行 `pnpm exec vitest run packages/uitstalie/memory/tests/refresh-global.spec.ts`。

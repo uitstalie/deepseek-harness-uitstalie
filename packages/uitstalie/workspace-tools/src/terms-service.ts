@@ -86,7 +86,7 @@ export interface WorkspaceTermRetireResult {
   readonly code?: string
 }
 
-/** Service provided by workspace-tools for optional FWK refresh consumption. */
+/** Service provided by workspace-tools for workspace terminology listing and conditional per-entry retirement. */
 export interface WorkspaceTermsService {
   /**
    * List active terms with versions and digests without writing.
