@@ -61,9 +61,10 @@ export function apply(ctx: Context): void {
     id: 'refresh',
     create: (): Contribution => ({
       tools: () => [{ ...tool, minRole: 'agent' }],
-      dispose: () => { registry.dispose() },
     }),
   })
+  // The registry spans this plugin instance: dafeiyu rebuilds the contribution on a
+  // config reload, while the host tool and item registrations stay owned by this effect.
   ctx.effect(() => () => {
     disposeBuiltin()
     registration()

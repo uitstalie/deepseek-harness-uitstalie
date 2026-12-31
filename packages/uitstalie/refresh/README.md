@@ -23,7 +23,7 @@ English | [中文](README.zh.md)
 
 ## Use this package
 
-FWK core inserts the `refresh` row beside `doctor` and `store-atom`; disabling or unloading that plugin row withdraws the tool, the built-in item, and the `ctx.refresh` registration service. The plugin needs `ctx.dafeiyu` and `ctx.tools`; `ctx.fs` is read per item call and its absence is an explicit failure. The caller session must resolve to a registered workspace; there is no fallback to another workspace.
+FWK core inserts the `refresh` row beside `doctor` and `store-atom`; disabling or unloading that plugin row withdraws the tool, the built-in item, and the `ctx.refresh` registration service. A profile config reload rebuilds the `dafeiyu` contribution while the item registry and its built-in item stay mounted; only unloading the plugin row disposes the registry. The plugin needs `ctx.dafeiyu` and `ctx.tools`; `ctx.fs` is read per item call and its absence is an explicit failure. The caller session must resolve to a registered workspace; there is no fallback to another workspace.
 
 The plugin provides `ctx.refresh` with `register(item)` for owner subplugins. Registration requires a unique non-empty item name, owner, description, and execute function, and refuses owned-path overlap with an already registered item. The returned disposer removes the item and its owned paths. Item-defined parameters travel in the `params` field unchanged; the shell does not validate, normalize, or add item parameters. Item calls in the same workspace are serialized in registration order.
 

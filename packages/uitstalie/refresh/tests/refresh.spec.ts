@@ -8,6 +8,7 @@ import { mkdir, mkdtemp, readFile, readdir, rm, stat, writeFile } from 'node:fs/
 import { dirname, join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { Context } from '@deepseek-ai/cordis'
+import type { Fiber } from '@deepseek-ai/cordis'
 import { LocalFileSystem } from '@deepseek-ai/dsh-fs-local'
 import { ToolCallId } from '@deepseek-ai/dsh-llm'
 import { SessionId } from '@deepseek-ai/dsh-session'
@@ -75,6 +76,7 @@ let ctx: Context | undefined
 let harness: AgentLoopTestHarness
 let registry: TestRegistry
 let root: Agent
+let refreshFiber: Fiber
 
 beforeEach(async () => {
   project = await mkdtemp(join(tmpdir(), 'dsh-refresh-'))
@@ -138,11 +140,42 @@ async function mount(): Promise<void> {
   // oxlint-disable-next-line typescript/no-deprecated -- test composition mounts plugins directly.
   await ctx.plugin(Dafeiyu)
   // oxlint-disable-next-line typescript/no-deprecated -- test composition mounts plugins directly.
-  await ctx.plugin(Refresh)
+  refreshFiber = await ctx.plugin(Refresh)
   harness = await mountAgentLoopTestHarness(ctx)
   root = await harness.create(SessionId('refresh-root'), {}, { cwd: project })
   workspace.sessionIds.push(String(root.id))
-  await new Promise(resolve => setTimeout(resolve, 0))
+  await settle()
+}
+
+async function settle(): Promise<void> {
+  await new Promise<void>((resolve) => { setTimeout(resolve, 0) })
+}
+
+async function until(condition: () => boolean): Promise<void> {
+  for (let attempt = 0; attempt < 200; attempt += 1) {
+    if (condition()) return
+    await new Promise<void>((resolve) => { setTimeout(resolve, 1) })
+  }
+  throw new Error('condition was not met')
+}
+
+async function installReloadProbe(): Promise<() => Promise<void>> {
+  let creates = 0
+  ctx!.dafeiyu.register({
+    id: 'reload-probe',
+    create: () => {
+      creates += 1
+      return {}
+    },
+  })
+  await settle()
+  return async () => {
+    const next = creates + 1
+    ctx!.emit('app-boot/config-reload')
+    await until(() => creates >= next)
+    await until(() => ctx!.dafeiyu.status().find(entry => entry.id === 'refresh')?.state === 'active')
+    await settle()
+  }
 }
 
 async function write(relative: string, content: string | Uint8Array): Promise<void> {
@@ -515,5 +548,96 @@ describe('refresh item registration and routing', () => {
     expect(valueOf<Record<string, unknown>>(second)['id']).toBe(2)
     expect(peak).toBe(1)
     expect(order).toEqual([1, 2])
+  })
+})
+
+describe('refresh reload and unload lifecycle', () => {
+  test('config reload keeps the built-in item registered and callable across repeated reloads', async () => {
+    await writeValidDocs()
+    await mount()
+    const reload = await installReloadProbe()
+    expect(valueOf<Record<string, unknown>>(await call({ list: true }))['total']).toBe(1)
+
+    for (let cycle = 1; cycle <= 3; cycle += 1) {
+      await reload()
+      const list = valueOf<Record<string, unknown>>(await call({ list: true }))
+      expect(list['total']).toBe(1)
+      const names = asArray(list['items']).map(entry => asRecord(entry)['name'])
+      expect(names).toEqual(['project_overview'])
+
+      const help = valueOf<Record<string, unknown>>(await call({ help: true, item: 'project_overview' }))
+      const item = asRecord(help['item'])
+      expect(item['name']).toBe('project_overview')
+      expect(item['owner']).toBe('FWK')
+      expect(asArray(item['parameters'])).toEqual([])
+
+      const result = valueOf<Record<string, unknown>>(await call({ item: 'project_overview' }))
+      expect(result['valid']).toBe(true)
+      const state = asRecord(result['state'])
+      expect(state['comparison']).toBe(cycle === 1 ? 'unrecorded' : 'matched')
+      expect(state['updated']).toBe(cycle === 1)
+    }
+    expect(ctx!.dafeiyu.status().filter(entry => entry.id === 'refresh')).toEqual([
+      expect.objectContaining({ state: 'active' }),
+    ])
+  })
+
+  test('external item registrations survive reload without duplicating built-ins', async () => {
+    await mount()
+    const reload = await installReloadProbe()
+    const service = ctx!.get('refresh')
+    const dispose = service!.register({
+      name: 'sample_item',
+      owner: 'TEST',
+      description: 'Reload probe item.',
+      ownedPaths: ['sample.md'],
+      async execute() { return { ok: true } },
+    })
+    await reload()
+    const list = valueOf<Record<string, unknown>>(await call({ list: true }))
+    expect(list['total']).toBe(2)
+    expect(asArray(list['items']).map(entry => asRecord(entry)['name'])).toEqual(['project_overview', 'sample_item'])
+    expect((await call({ item: 'sample_item' })).isError).toBe(false)
+    expect(() => service!.register({
+      name: 'project_overview',
+      owner: 'TEST',
+      description: 'Duplicate built-in item.',
+      async execute() { return {} },
+    })).toThrow(/already registered/)
+
+    dispose()
+    await reload()
+    const after = valueOf<Record<string, unknown>>(await call({ list: true }))
+    expect(after['total']).toBe(1)
+    expect(asArray(after['items']).map(entry => asRecord(entry)['name'])).toEqual(['project_overview'])
+    expect((await call({ item: 'sample_item' })).isError).toBe(true)
+  })
+
+  test('unloading the plugin withdraws the tool and disposes the registry', async () => {
+    await mount()
+    const service = ctx!.get('refresh')!
+    expect(ctx!.tools.get('refresh', root)).toBeDefined()
+    await refreshFiber.dispose()
+    await until(() => ctx!.tools.get('refresh', root) === undefined)
+    expect(ctx!.dafeiyu.status().some(entry => entry.id === 'refresh')).toBe(false)
+    expect(() => service.register({
+      name: 'after_unload',
+      owner: 'TEST',
+      description: 'Registration after unload must fail.',
+      async execute() { return {} },
+    })).toThrow(/disposed/)
+    await refreshFiber.dispose()
+
+    // oxlint-disable-next-line typescript/no-deprecated -- test composition mounts plugins directly.
+    await ctx!.plugin(Refresh)
+    await until(() => ctx!.tools.get('refresh', root) !== undefined)
+    const list = valueOf<Record<string, unknown>>(await call({ list: true }))
+    expect(list['total']).toBe(1)
+    expect(() => service.register({
+      name: 'stale_service',
+      owner: 'TEST',
+      description: 'The previous plugin instance registry stays disposed.',
+      async execute() { return {} },
+    })).toThrow(/disposed/)
   })
 })

@@ -23,7 +23,7 @@ kind: "package-reference"
 
 ## 使用本包
 
-FWK core 在 `doctor` 与 `store-atom` 旁插入 `refresh` 行；停用或卸载该插件行会一起撤下工具、内置子项与 `ctx.refresh` 注册服务。插件需要 `ctx.dafeiyu` 与 `ctx.tools`；`ctx.fs` 按子项调用读取，缺失时显式失败。调用者会话必须能解析到已注册工作区；不会回退到其他工作区。
+FWK core 在 `doctor` 与 `store-atom` 旁插入 `refresh` 行；停用或卸载该插件行会一起撤下工具、内置子项与 `ctx.refresh` 注册服务。配置重载只重建 `dafeiyu` 贡献，子项注册表与内置子项保持挂载；只有卸载插件行才释放注册表。插件需要 `ctx.dafeiyu` 与 `ctx.tools`；`ctx.fs` 按子项调用读取，缺失时显式失败。调用者会话必须能解析到已注册工作区；不会回退到其他工作区。
 
 插件提供带 `register(item)` 的 `ctx.refresh` 供所有者子插件注册子项。注册要求唯一非空的子项名、所有者、说明与 execute 函数，并拒绝与已注册子项重叠的拥有路径。返回的 disposer 移除该子项及其拥有路径。子项定义的参数通过 `params` 字段原样传递；外壳不校验、不规范化、不增加子项参数。同一工作区内的子项调用按注册顺序串行。
 
