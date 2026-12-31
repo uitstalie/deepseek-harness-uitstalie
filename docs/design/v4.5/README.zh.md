@@ -81,12 +81,12 @@
 - 范围：每个工作区根一个派发级写预留、跨注册工作区的只读总览，以及监督纪律。草案记录与逐调用写租约、完成通知、记忆范围、2026-12-24 审计现状以及与 `.dsh` 工作区索引和工作区记录边界的关系；开放点 a–f 已由用户确认，g 保留审计现状。
 - 文档：[派发控制与全局总览](dispatch-control-and-overview.zh.md)。文档记录问题与证据、写预留、全局总览、监督纪律、已落定的开放点、验证现状与剩余验证。
 
-### 协调运行时解耦
+### workspace-file 与 workspace-taskmanager 拆分
 
-- 状态：仅设计，未实现｜2026-12-31｜只有设计文档；任务、消息与租约代码仍在 `workspace-tools`，安装版不变。打包、投递语义与 TTL 取值待用户审阅。
-- 方向：2026-12-31 用户指示指出消息要么一口气涌入、要么沉默很久，且写锁频繁 stale，要求任务机制、消息与写锁从 workspace 插件解耦。
-- 范围：目标所有权把任务生命周期、回执、产物记录、带持久收件箱的会话间消息与通用资源租约迁到两个常驻运行时；workspace 插件成为可选消费者与适配器，负责注册、成员、路由、会话控制、总览投影与兼容别名。设计覆盖资源键、租约 ID 与代次围栏、TTL/心跳/回收、任务状态独立、发送先落盘的持久收件箱、最终与进度投递，以及单写源分阶段迁移。
-- 文档：[任务、消息与写锁协调从 workspace 插件解耦](coordination-runtime-decoupling.zh.md)。文档记录当前源码证据与故障链、所有权、资源租约、任务与消息运行时、故障矩阵、分阶段迁移、测试与待用户决定项。
+- 状态：仅设计，未实现｜2026-12-31｜已记录用户决定的两插件方案：`workspace-file` 拥有 `.dsh/project(s)` 文件域，`workspace-taskmanager` 负责任务管理、会话间传输与通用资源写租约。代码仍在 `workspace-tools`，安装版不变；包 ID、默认启用、投递语义与 TTL 取值待用户审阅。
+- 方向：2026-12-31 用户指示指出消息要么一口气涌入、要么沉默很久，且写锁频繁 stale，并决定把 `workspace` 拆为两个具名插件：管理 `.dsh/project(s)` 文件的 `workspace-file`，以及负责任务管理、会话间传输与通用资源写租约的 `workspace-taskmanager`。
+- 范围：`workspace-file` 拥有 `.dsh/projects/index.md`、项目结构文件、AGENTS 指针、terms/decisions/state/outputs 记录或投影、索引刷新、文档布局、`workspace_records` 与 `workspace_index`；`workspace-taskmanager` 拥有任务、回执、幂等、产物引用、持久收件箱、最终与进度通道、完成通知、通用资源租约、`workspace_tasks*`、`workspace_message*`、`workspace_overview` 与会话控制/派发适配器。两个插件没有依赖边，可独立启停；同时存在时只读拼合任务/租约/投递/产物投影，旧的 `uitstalie-workspace` bundle 只作为过渡元 bundle 或门面。
+- 文档：[workspace-file 与 workspace-taskmanager：任务、消息与写租约设计](coordination-runtime-decoupling.zh.md)。文档记录当前源码证据与故障链、所有权、资源租约、任务与消息设计、故障矩阵、分阶段迁移、测试与待用户决定项。
 
 ### code_lint 规则与工具
 

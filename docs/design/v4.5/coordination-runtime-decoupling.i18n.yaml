@@ -2,144 +2,147 @@
 # section, a hash of its English and Chinese blocks outside code blocks and generated regions.
 # After editing either side, bring the other along and re-record with:
 #   pnpm run verify-translation-pairing --write docs/design/v4.5/coordination-runtime-decoupling.md
-/decoupling-task-messaging-and-write-coordination-from-the-workspace-plugin:
-  en: 385a459a539c4710
-  zh: 25797e29ea859063
-/decoupling-task-messaging-and-write-coordination-from-the-workspace-plugin/1-current-implementation-and-failure-chains:
+/workspace-file-and-workspace-taskmanager-task-messaging-and-write-lease-design:
+  en: f9811a9e827b315a
+  zh: c6cb004f171f9e38
+/workspace-file-and-workspace-taskmanager-task-messaging-and-write-lease-design/1-current-implementation-and-failure-chains:
   en: ebaa1cf7f12301d3
   zh: 84f9b0c3e8063096
-/decoupling-task-messaging-and-write-coordination-from-the-workspace-plugin/1-current-implementation-and-failure-chains/1-1-where-the-capabilities-live-and-what-disabling-the-workspace-plugin-removes:
+/workspace-file-and-workspace-taskmanager-task-messaging-and-write-lease-design/1-current-implementation-and-failure-chains/1-1-where-the-capabilities-live-and-what-disabling-the-workspace-plugin-removes:
   en: ef4a69876325e626
   zh: ec7f1f11eb7021bb
-/decoupling-task-messaging-and-write-coordination-from-the-workspace-plugin/1-current-implementation-and-failure-chains/1-2-task-records-and-state-machine:
+/workspace-file-and-workspace-taskmanager-task-messaging-and-write-lease-design/1-current-implementation-and-failure-chains/1-2-task-records-and-state-machine:
   en: 25b57f2f89eb0b91
   zh: 09cce5de3445e4d2
-/decoupling-task-messaging-and-write-coordination-from-the-workspace-plugin/1-current-implementation-and-failure-chains/1-3-write-coordination-per-call-lease-and-dispatch-write-reservation:
+/workspace-file-and-workspace-taskmanager-task-messaging-and-write-lease-design/1-current-implementation-and-failure-chains/1-3-write-coordination-per-call-lease-and-dispatch-write-reservation:
   en: 5af5ad884ca6a6ab
   zh: b00ede4d3fb5a8de
-/decoupling-task-messaging-and-write-coordination-from-the-workspace-plugin/1-current-implementation-and-failure-chains/1-4-message-delivery-and-queue-behavior:
+/workspace-file-and-workspace-taskmanager-task-messaging-and-write-lease-design/1-current-implementation-and-failure-chains/1-4-message-delivery-and-queue-behavior:
   en: 160a2d8c84f4a656
   zh: 75665e373897a35b
-/decoupling-task-messaging-and-write-coordination-from-the-workspace-plugin/1-current-implementation-and-failure-chains/1-5-real-failure-chains-script-defects-excluded:
+/workspace-file-and-workspace-taskmanager-task-messaging-and-write-lease-design/1-current-implementation-and-failure-chains/1-5-real-failure-chains-script-defects-excluded:
   en: 636de5bd0fbf7ec4
   zh: cad104804e554986
-/decoupling-task-messaging-and-write-coordination-from-the-workspace-plugin/2-goals-non-goals-and-ownership:
+/workspace-file-and-workspace-taskmanager-task-messaging-and-write-lease-design/2-goals-non-goals-and-ownership:
   en: 528a3e13b98f8167
   zh: 58009b4c7758ffe2
-/decoupling-task-messaging-and-write-coordination-from-the-workspace-plugin/2-goals-non-goals-and-ownership/2-1-goals:
-  en: b23919ff9fafff5c
-  zh: 5b409b2d32c12ed9
-/decoupling-task-messaging-and-write-coordination-from-the-workspace-plugin/2-goals-non-goals-and-ownership/2-2-non-goals:
-  en: ebd04538614b921f
-  zh: cbc8e6dc29119981
-/decoupling-task-messaging-and-write-coordination-from-the-workspace-plugin/2-goals-non-goals-and-ownership/2-3-target-ownership:
-  en: a703c357ebd5a5eb
-  zh: dc2bc24bf591ddcd
-/decoupling-task-messaging-and-write-coordination-from-the-workspace-plugin/2-goals-non-goals-and-ownership/2-4-compatibility-principles:
-  en: b0eb41059ba60ed0
-  zh: b2326bfcb1ca224e
-/decoupling-task-messaging-and-write-coordination-from-the-workspace-plugin/3-generic-resource-lease:
-  en: 03e99584e695fed4
-  zh: edecc3dc21e36bb1
-/decoupling-task-messaging-and-write-coordination-from-the-workspace-plugin/3-generic-resource-lease/3-1-resource-keys-normalization-and-scope:
-  en: bf1c897e8885e8ba
-  zh: ab27531a86bc3469
-/decoupling-task-messaging-and-write-coordination-from-the-workspace-plugin/3-generic-resource-lease/3-2-lease-identity-generation-and-fencing:
+/workspace-file-and-workspace-taskmanager-task-messaging-and-write-lease-design/2-goals-non-goals-and-ownership/2-1-goals:
+  en: 1749e2da6d9d67c8
+  zh: 7ea0ef0957694d9e
+/workspace-file-and-workspace-taskmanager-task-messaging-and-write-lease-design/2-goals-non-goals-and-ownership/2-2-non-goals:
+  en: 7aed8e92f1b43fac
+  zh: f415a8133741419e
+/workspace-file-and-workspace-taskmanager-task-messaging-and-write-lease-design/2-goals-non-goals-and-ownership/2-3-target-ownership:
+  en: c861e5037d729c65
+  zh: 0b097074204ba6a6
+/workspace-file-and-workspace-taskmanager-task-messaging-and-write-lease-design/2-goals-non-goals-and-ownership/2-4-compatibility-principles:
+  en: da702e478ae31a85
+  zh: e7aff21049495a17
+/workspace-file-and-workspace-taskmanager-task-messaging-and-write-lease-design/3-generic-resource-lease-in-workspace-taskmanager:
+  en: ad6376d98e21c6ae
+  zh: 5a3e3c6354093067
+/workspace-file-and-workspace-taskmanager-task-messaging-and-write-lease-design/3-generic-resource-lease-in-workspace-taskmanager/3-1-resource-keys-normalization-and-scope:
+  en: 89eab55108e18261
+  zh: cefa4ef74f5e16e4
+/workspace-file-and-workspace-taskmanager-task-messaging-and-write-lease-design/3-generic-resource-lease-in-workspace-taskmanager/3-2-lease-identity-generation-and-fencing:
   en: ef1339dd194ec63e
   zh: 16d4e129412ebb9f
-/decoupling-task-messaging-and-write-coordination-from-the-workspace-plugin/3-generic-resource-lease/3-3-acquisition-renewal-release-and-idempotency:
-  en: a70427a12b090d41
-  zh: 7aced88a3a4b45fe
-/decoupling-task-messaging-and-write-coordination-from-the-workspace-plugin/3-generic-resource-lease/3-4-automatic-release-crash-recovery-and-safe-preemption:
-  en: 19ec8fe9d074d594
-  zh: c9c280cca1dbb5c0
-/decoupling-task-messaging-and-write-coordination-from-the-workspace-plugin/3-generic-resource-lease/3-5-relation-to-the-existing-per-call-lease-and-dispatch-reservation:
-  en: 5c7068c5f3b2f8d5
-  zh: d86f74eb230f4e21
-/decoupling-task-messaging-and-write-coordination-from-the-workspace-plugin/4-task-runtime:
-  en: d1c8abb42c1e914b
-  zh: 5c4d389fbbd16e1a
-/decoupling-task-messaging-and-write-coordination-from-the-workspace-plugin/4-task-runtime/4-1-persistence-and-record-model:
-  en: 4cfef7adbe883b65
-  zh: d05c5d02310d1c74
-/decoupling-task-messaging-and-write-coordination-from-the-workspace-plugin/4-task-runtime/4-2-state-machine-actors-and-transition-rules:
-  en: f1f04f873a30b158
+/workspace-file-and-workspace-taskmanager-task-messaging-and-write-lease-design/3-generic-resource-lease-in-workspace-taskmanager/3-3-acquisition-renewal-release-and-idempotency:
+  en: 36e648ad7ca97971
+  zh: 4f648c0f532be76d
+/workspace-file-and-workspace-taskmanager-task-messaging-and-write-lease-design/3-generic-resource-lease-in-workspace-taskmanager/3-4-automatic-release-crash-recovery-and-safe-preemption:
+  en: 0729e65402389bc8
+  zh: 68c3ffa1106bd0ad
+/workspace-file-and-workspace-taskmanager-task-messaging-and-write-lease-design/3-generic-resource-lease-in-workspace-taskmanager/3-5-relation-to-the-existing-per-call-lease-and-dispatch-reservation:
+  en: 895b45cbab450c0d
+  zh: 296bbb186c1f616b
+/workspace-file-and-workspace-taskmanager-task-messaging-and-write-lease-design/4-task-management-in-workspace-taskmanager:
+  en: 077d795b284803c0
+  zh: 0a272c9c99b7fe08
+/workspace-file-and-workspace-taskmanager-task-messaging-and-write-lease-design/4-task-management-in-workspace-taskmanager/4-1-persistence-and-record-model:
+  en: cd246d2ec1b6c667
+  zh: e76a6108a8dc28ab
+/workspace-file-and-workspace-taskmanager-task-messaging-and-write-lease-design/4-task-management-in-workspace-taskmanager/4-2-state-machine-actors-and-transition-rules:
+  en: d8ad8691bffd24de
   zh: fcee36224283285e
-/decoupling-task-messaging-and-write-coordination-from-the-workspace-plugin/4-task-runtime/4-3-receipts-artifacts-idempotency-and-conflicts:
-  en: 1e5115165c17bcc7
-  zh: 4b5731f49add4a68
-/decoupling-task-messaging-and-write-coordination-from-the-workspace-plugin/4-task-runtime/4-4-task-session-relation-cancel-complete-and-rebind:
-  en: b4bc838eacf17543
+/workspace-file-and-workspace-taskmanager-task-messaging-and-write-lease-design/4-task-management-in-workspace-taskmanager/4-3-receipts-artifacts-idempotency-and-conflicts:
+  en: feddb2cd695dfd24
+  zh: f514583bb089bf62
+/workspace-file-and-workspace-taskmanager-task-messaging-and-write-lease-design/4-task-management-in-workspace-taskmanager/4-4-task-session-relation-cancel-complete-and-rebind:
+  en: abf602f856b300fc
   zh: 5c8f60e7450eb08a
-/decoupling-task-messaging-and-write-coordination-from-the-workspace-plugin/4-task-runtime/4-5-legacy-compatibility-and-migration:
-  en: baa95f69f85ef3a3
-  zh: edfdcfd5b42907bc
-/decoupling-task-messaging-and-write-coordination-from-the-workspace-plugin/5-messaging-and-delivery-runtime:
-  en: 4931c438ea9d15d1
-  zh: 97133db4d0fa2342
-/decoupling-task-messaging-and-write-coordination-from-the-workspace-plugin/5-messaging-and-delivery-runtime/5-1-durable-inbox-and-send-flow:
-  en: 166124f141ba66c4
-  zh: d1aeeb7c29bee9a0
-/decoupling-task-messaging-and-write-coordination-from-the-workspace-plugin/5-messaging-and-delivery-runtime/5-2-delivery-states-receipts-ack-and-consumption-boundary:
-  en: 204dcd64bc676ff7
-  zh: 36d02170a7e78770
-/decoupling-task-messaging-and-write-coordination-from-the-workspace-plugin/5-messaging-and-delivery-runtime/5-3-retry-deduplication-expiry-and-retraction:
-  en: f001197c8cb50c5a
-  zh: c85068a4a731fdcb
-/decoupling-task-messaging-and-write-coordination-from-the-workspace-plugin/5-messaging-and-delivery-runtime/5-4-final-reports-and-progress-updates:
-  en: a8bcb0221a548f15
-  zh: 3294df0ca50ba9d5
-/decoupling-task-messaging-and-write-coordination-from-the-workspace-plugin/5-messaging-and-delivery-runtime/5-5-turn-boundaries-queues-and-visible-waiting-state:
-  en: 3a078c8366678510
-  zh: b8e33f00ba3feca7
-/decoupling-task-messaging-and-write-coordination-from-the-workspace-plugin/5-messaging-and-delivery-runtime/5-6-failure-observability-and-recovery:
-  en: 10b475490e3f9d05
-  zh: 12b7a1926cfc88cb
-/decoupling-task-messaging-and-write-coordination-from-the-workspace-plugin/6-lifecycle-data-permissions-concurrency-and-fault-matrix:
-  en: b7e1d800c69c423e
-  zh: a6b2500f85cd6319
-/decoupling-task-messaging-and-write-coordination-from-the-workspace-plugin/7-compatibility-migration-and-staged-plan:
+/workspace-file-and-workspace-taskmanager-task-messaging-and-write-lease-design/4-task-management-in-workspace-taskmanager/4-5-legacy-compatibility-and-migration:
+  en: ae8900f7100a0a65
+  zh: feffececee09bfa9
+/workspace-file-and-workspace-taskmanager-task-messaging-and-write-lease-design/5-messaging-and-delivery-in-workspace-taskmanager:
+  en: 9e81b92babbaffa7
+  zh: 67bf0e6ba7b616d0
+/workspace-file-and-workspace-taskmanager-task-messaging-and-write-lease-design/5-messaging-and-delivery-in-workspace-taskmanager/5-1-durable-inbox-and-send-flow:
+  en: d0faf6c2f462042f
+  zh: 9300c9c30b60ea88
+/workspace-file-and-workspace-taskmanager-task-messaging-and-write-lease-design/5-messaging-and-delivery-in-workspace-taskmanager/5-2-delivery-states-receipts-ack-and-consumption-boundary:
+  en: f46ad77033985cd2
+  zh: 66475de7cb3eb64b
+/workspace-file-and-workspace-taskmanager-task-messaging-and-write-lease-design/5-messaging-and-delivery-in-workspace-taskmanager/5-3-retry-deduplication-expiry-and-retraction:
+  en: be47ae068e2c3882
+  zh: 85434543a38637cc
+/workspace-file-and-workspace-taskmanager-task-messaging-and-write-lease-design/5-messaging-and-delivery-in-workspace-taskmanager/5-4-final-reports-and-progress-updates:
+  en: 9dcef1d4ae6ee8d0
+  zh: 270008e048776b8d
+/workspace-file-and-workspace-taskmanager-task-messaging-and-write-lease-design/5-messaging-and-delivery-in-workspace-taskmanager/5-5-turn-boundaries-queues-and-visible-waiting-state:
+  en: bd8fb3bea6a8fb68
+  zh: 8ff910f7ca5a3123
+/workspace-file-and-workspace-taskmanager-task-messaging-and-write-lease-design/5-messaging-and-delivery-in-workspace-taskmanager/5-6-failure-observability-and-recovery:
+  en: 6680b124547ef2ca
+  zh: 0129fb273ba83854
+/workspace-file-and-workspace-taskmanager-task-messaging-and-write-lease-design/6-lifecycle-data-permissions-concurrency-and-fault-matrix:
+  en: e4010ea41a74fc4c
+  zh: 9e97839363d8f0e6
+/workspace-file-and-workspace-taskmanager-task-messaging-and-write-lease-design/7-compatibility-migration-and-staged-plan:
   en: 5071ed1bc572b840
   zh: 1a08f271a8bcec5f
-/decoupling-task-messaging-and-write-coordination-from-the-workspace-plugin/7-compatibility-migration-and-staged-plan/7-1-phase-0-freeze-behavior-and-add-characterization-tests:
+/workspace-file-and-workspace-taskmanager-task-messaging-and-write-lease-design/7-compatibility-migration-and-staged-plan/7-1-phase-0-freeze-behavior-and-add-characterization-tests:
   en: 6670609a126eab51
   zh: ae596d2e245cb5c2
-/decoupling-task-messaging-and-write-coordination-from-the-workspace-plugin/7-compatibility-migration-and-staged-plan/7-2-phase-1-extract-the-generic-resource-lease-then-move-the-existing-locks-onto-it:
-  en: 0cfb976a466df17b
-  zh: 0a5861cc2894e5f1
-/decoupling-task-messaging-and-write-coordination-from-the-workspace-plugin/7-compatibility-migration-and-staged-plan/7-3-phase-2-extract-task-and-messaging-runtimes-with-durable-inbox:
-  en: e119faed5a48f227
-  zh: e9fe87265281d535
-/decoupling-task-messaging-and-write-coordination-from-the-workspace-plugin/7-compatibility-migration-and-staged-plan/7-4-phase-3-workspace-becomes-an-adapter-and-old-ownership-is-retired:
-  en: d37bb3d08f724814
-  zh: 612572cd1ed4acad
-/decoupling-task-messaging-and-write-coordination-from-the-workspace-plugin/7-compatibility-migration-and-staged-plan/7-5-tool-names-data-directories-schemas-dependencies-and-packaging:
-  en: 78308a317caf8842
-  zh: 5e2e1f2f45b752db
-/decoupling-task-messaging-and-write-coordination-from-the-workspace-plugin/8-test-and-acceptance-matrix:
+/workspace-file-and-workspace-taskmanager-task-messaging-and-write-lease-design/7-compatibility-migration-and-staged-plan/7-2-phase-1-create-workspace-taskmanager-and-move-the-resource-lease-into-it:
+  en: 77ecb4805b94e754
+  zh: 82e250894776ab42
+/workspace-file-and-workspace-taskmanager-task-messaging-and-write-lease-design/7-compatibility-migration-and-staged-plan/7-3-phase-2-move-task-and-messaging-into-workspace-taskmanager:
+  en: 523d716768839b63
+  zh: 9b3735dc19ae1c22
+/workspace-file-and-workspace-taskmanager-task-messaging-and-write-lease-design/7-compatibility-migration-and-staged-plan/7-4-phase-3-split-the-dsh-file-domain-into-workspace-file:
+  en: 02d11ee6dd654651
+  zh: cdd63cfb108e1e51
+/workspace-file-and-workspace-taskmanager-task-messaging-and-write-lease-design/7-compatibility-migration-and-staged-plan/7-5-phase-4-retire-the-old-uitstalie-workspace-and-workspace-tools-facade:
+  en: af8259c42ca912be
+  zh: c9dcb5e5c9216745
+/workspace-file-and-workspace-taskmanager-task-messaging-and-write-lease-design/7-compatibility-migration-and-staged-plan/7-6-tool-names-data-directories-schemas-dependencies-and-packaging:
+  en: 996e4f6cc0faae82
+  zh: 774c8d4100b13e2c
+/workspace-file-and-workspace-taskmanager-task-messaging-and-write-lease-design/8-test-and-acceptance-matrix:
   en: 0e5c212c5f7427c7
   zh: 0411b755fc5a35e6
-/decoupling-task-messaging-and-write-coordination-from-the-workspace-plugin/8-test-and-acceptance-matrix/8-1-unit-and-integration-coverage:
-  en: c1a53dfc610b1ea3
-  zh: ba061fa5c7f59976
-/decoupling-task-messaging-and-write-coordination-from-the-workspace-plugin/8-test-and-acceptance-matrix/8-2-fault-injection-and-recovery:
-  en: 06bc157edc14a477
-  zh: d97dd1724b27df8e
-/decoupling-task-messaging-and-write-coordination-from-the-workspace-plugin/8-test-and-acceptance-matrix/8-3-real-scenario-regression-and-performance:
-  en: ebf689a2f501b5ac
-  zh: 062793d1bab177e5
-/decoupling-task-messaging-and-write-coordination-from-the-workspace-plugin/8-test-and-acceptance-matrix/8-4-current-verification-status:
-  en: 6982015d264d7058
-  zh: d8c8f25a52df30cf
-/decoupling-task-messaging-and-write-coordination-from-the-workspace-plugin/9-confirmed-direction-design-proposals-and-pending-decisions:
-  en: c5863aeaa72d5874
-  zh: d6577489addbb1d5
-/decoupling-task-messaging-and-write-coordination-from-the-workspace-plugin/9-confirmed-direction-design-proposals-and-pending-decisions/9-1-user-confirmed-direction:
-  en: be255988e3388517
-  zh: 5a41a73a23d24e79
-/decoupling-task-messaging-and-write-coordination-from-the-workspace-plugin/9-confirmed-direction-design-proposals-and-pending-decisions/9-2-design-proposals-not-yet-user-confirmed:
-  en: 0a80f297b3677bab
-  zh: 19cad6ddfd427dda
-/decoupling-task-messaging-and-write-coordination-from-the-workspace-plugin/9-confirmed-direction-design-proposals-and-pending-decisions/9-3-pending-user-decisions:
-  en: 4f466ecfcca6ea8b
-  zh: 2f59f98fa2506103
+/workspace-file-and-workspace-taskmanager-task-messaging-and-write-lease-design/8-test-and-acceptance-matrix/8-1-unit-and-integration-coverage:
+  en: 80f9aa6fa4eef9f8
+  zh: 69c7c997b4dd1da3
+/workspace-file-and-workspace-taskmanager-task-messaging-and-write-lease-design/8-test-and-acceptance-matrix/8-2-fault-injection-and-recovery:
+  en: 7b78df19ba1befee
+  zh: 9f8ff9d1e091911c
+/workspace-file-and-workspace-taskmanager-task-messaging-and-write-lease-design/8-test-and-acceptance-matrix/8-3-real-scenario-regression-and-performance:
+  en: d08769cb1e0c32fb
+  zh: 341c46488444a07d
+/workspace-file-and-workspace-taskmanager-task-messaging-and-write-lease-design/8-test-and-acceptance-matrix/8-4-current-verification-status:
+  en: ae6a34a9c4e60f3a
+  zh: 728c9774598bc438
+/workspace-file-and-workspace-taskmanager-task-messaging-and-write-lease-design/9-confirmed-decisions-design-proposals-and-pending-decisions:
+  en: 6d2c219233b10480
+  zh: 15ddf45e2c8a65c8
+/workspace-file-and-workspace-taskmanager-task-messaging-and-write-lease-design/9-confirmed-decisions-design-proposals-and-pending-decisions/9-1-user-confirmed-decisions:
+  en: 5f7d8f736dabf31c
+  zh: bb427ecf1250beec
+/workspace-file-and-workspace-taskmanager-task-messaging-and-write-lease-design/9-confirmed-decisions-design-proposals-and-pending-decisions/9-2-design-proposals-not-yet-user-confirmed:
+  en: ba9b1ee23b26bdd5
+  zh: 463bcd1c2c157774
+/workspace-file-and-workspace-taskmanager-task-messaging-and-write-lease-design/9-confirmed-decisions-design-proposals-and-pending-decisions/9-3-pending-user-decisions:
+  en: 4518fad976e701bf
+  zh: f7dae49c89588218
