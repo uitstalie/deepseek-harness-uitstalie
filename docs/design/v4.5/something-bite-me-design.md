@@ -196,6 +196,7 @@ This change updates only design documents and implements none of the following c
 
 ## Remaining open items
 
+- Future UI direction: add a something bite me entry above "More" in the sidebar to display feedback records (confirmed by the user on 2026-12-31, to be considered later). Currently there is still no query or export interface and only the AI-callable export tool `bite_export` is provided; the entry is a possible future direction.
 - Exact wording of reminder copy in locales other than Chinese and English and the concrete bundle icon artwork: determined during implementation per locale and self-developed bundle icon rules, without changing the trigger, frequency, or ownership fixed here.
 - Concrete migration SQL for a future `SCHEMA_VERSION` above 1, and whether read-only export reads an old database before migration: decided by that future version; this document fixes only the v1 schema, version detection, export performing no migration, and migration direction.
 

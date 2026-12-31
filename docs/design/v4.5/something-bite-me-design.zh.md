@@ -196,6 +196,7 @@ CREATE INDEX bite_reports_session ON bite_reports (session);
 
 ## 未定项
 
+- 后续 UI 方向：在侧栏「更多」上方增加 something bite me 入口来展示反馈记录（用户 2026-12-31 确认，后续再考虑）。当前仍不做查询或导出界面，只提供 AI 可调用的导出工具 `bite_export`；该入口是未来可能的方向。
 - 提醒文案在中文、英文之外各 locale 的措辞与 bundle 图标的具体美术：实现时按 locale 与自研 bundle 图标规范确定，不改变本稿的触发、频率与归属。
 - 未来 `SCHEMA_VERSION` 大于 1 时的具体迁移 SQL，以及只读导出在旧库迁移前是否读取：由实现时的新版本决定；本稿只固定 v1 schema、版本检测、导出不迁移与迁移方向。
 
