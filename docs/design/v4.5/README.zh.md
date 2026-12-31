@@ -20,7 +20,7 @@
 
 > 2026-12-28（设计登记）：已登记 code_lint 规则与工具设计，统一承载代码规范，范围为编译器、类型检查、格式化、现有 linter 与测试覆盖不到的架构及演化纪律；当前仅为设计，未实现工具、插件或规则代码，规则与分期待评审。文档见 [code_lint 规则与工具](code-lint-rules-and-tool.zh.md)。
 
-> 2026-12-31（设计已决定，待实现）：something bite me 插件设计已定：`bite_report` 工具由模型自愿记录冲突、模糊点、过度思考、意外发现与阻塞，登记调用会话、工作区或 `no_workspace`、五类机器枚举（已更正 `overthinking`，意外发现为 `accident_finding`）、trim 后说明、可选纯文本证据与 schema 版本，写入唯一权威 SQLite 数据库 `$DSH_HOME/data/tool-bite-report/bite-reports.sqlite`，默认全部保留。自研 bundle `@deepseek-ai/dsh-uitstalie-bite-report` 随预置 tarball 集合分发并在 Web/Desktop 默认安装；Web/Desktop 客户端在 `turn/end` 用 toast 提醒用户。本次未实施、未改产品代码或安装构建。文档见 [something bite me 插件设计](something-bite-me-design.zh.md)。
+> 2026-12-31（设计已决定，待实现）：something bite me 插件设计已定：`bite_report` 工具由模型自愿记录冲突、模糊点、过度思考、意外发现与阻塞，登记调用会话、工作区或 `no_workspace`、五类机器枚举（已更正 `overthinking`，意外发现为 `accident_finding`）、trim 后说明、可选纯文本证据与 schema 版本，写入唯一权威 SQLite 数据库 `$DSH_HOME/data/tool-bite-report/bite-reports.sqlite`，默认全部保留。用户最新决定：不做查询或导出界面，只新增 AI 可调用的只读导出工具 `bite_export`（同一功能包、同一 SQLite 库、不写文件不改库、返回包含全部字段的规范 JSON 与模型可见文本），turn 收尾提醒改为引导用户直接让 AI 导出查看，不再引导用户使用 SQLite 查看器。自研 bundle `@deepseek-ai/dsh-uitstalie-bite-report` 随预置 tarball 集合分发并在 Web/Desktop 默认安装；Web/Desktop 客户端在 `turn/end` 用 toast 提醒用户。本次未实施、未改产品代码或安装构建。文档见 [something bite me 插件设计](something-bite-me-design.zh.md)。
 
 ## 优化项
 
@@ -120,8 +120,8 @@
 
 - 状态：设计已决定，待实现；未实施｜2026-12-31｜尚无插件、工具、存储、配置或安装构建；本次只改设计文档，实现另行派发。
 - 方向：用户要求给 agent 一个专门的记录工具，记录执行中的冲突、模糊点、过度思考、意外发现与阻塞，写明当时在做什么、问题是什么与当前决定，让问题与假设暴露出来，不被当成确定结论。
-- 范围：一个 `bite_report` 工具，输入为结构化 `kind`、trim 后非空的 `detail` 与可选纯文本 `evidence`；五类机器枚举（`conflict`、`unknown`、`overthinking`、`accident_finding`、`block`）；记录只追加写入唯一权威 SQLite 数据库，路径由 `dshPath('data', 'tool-bite-report', 'bite-reports.sqlite')` 解析，使用 Node `node:sqlite`，带 `SCHEMA_VERSION` 1、`PRAGMA user_version`、WAL、忙等超时、默认全部保留、可选且默认保留的卸载清理，以及会话与工作区（取不到写 `no_workspace`）字段。模型自愿记录、不做强制；工具声明 `lease: 'exempt'`；不提供查询或导出界面；Web/Desktop 客户端在 `turn/end` 用 toast 提醒本轮有成功记录。bundle `@deepseek-ai/dsh-uitstalie-bite-report` 依赖 FWK core，加入预置 tarball 集合与 `bundled-plugins.json`，在 Web/Desktop 默认安装；无设置页。
-- 文档：[something bite me 插件设计](something-bite-me-design.zh.md)。文档记录目的、插件形态与命名、工具 schema 与失败码、五类记录、存储、数据库结构、工作区与会话归属、并发迁移与保留、提醒、预置安装、落地文件范围、未定项与当前决定。
+- 范围：`bite_report` 输入为结构化 `kind`、trim 后非空的 `detail` 与可选纯文本 `evidence`；五类机器枚举（`conflict`、`unknown`、`overthinking`、`accident_finding`、`block`）；记录只追加写入唯一权威 SQLite 数据库，路径由 `dshPath('data', 'tool-bite-report', 'bite-reports.sqlite')` 解析，使用 Node `node:sqlite`，带 `SCHEMA_VERSION` 1、`PRAGMA user_version`、WAL、忙等超时、默认全部保留、可选且默认保留的卸载清理，以及会话与工作区（取不到写 `no_workspace`）字段。模型自愿记录、不做强制；两个工具都声明 `lease: 'exempt'`；不提供查询或导出界面。新增 AI 可调用的只读导出工具 `bite_export`，与 `bite_report` 同属同一功能包与 bundle，只读打开同一 SQLite 数据库，不写文件、不改库，按 `kind`、`session`、`since`、`until` 筛选并按 `after_id`、`limit` 分页，返回含 `id`、`created_at`、`session`、`workspace`、`kind`、`detail`、`evidence`、`schema_version` 的规范 JSON 与模型可见文本；空库或没有记录返回成功空结果，读取失败使用稳定错误码。Web/Desktop 客户端在 `turn/end` 用 toast 提醒本轮有成功记录，文案由 locale 提供，引导用户直接让 AI 导出查看，不再引导使用 SQLite 查看器。bundle `@deepseek-ai/dsh-uitstalie-bite-report` 依赖 FWK core，加入预置 tarball 集合与 `bundled-plugins.json`，在 Web/Desktop 默认安装；无设置页。
+- 文档：[something bite me 插件设计](something-bite-me-design.zh.md)。文档记录目的、插件形态与命名、工具 schema 与失败码、导出工具、五类记录、存储、数据库结构、工作区与会话归属、并发迁移与保留、提醒、预置安装、落地文件范围、未定项与当前决定。
 
 ## 审查项
 

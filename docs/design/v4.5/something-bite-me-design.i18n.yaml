@@ -3,29 +3,32 @@
 # After editing either side, bring the other along and re-record with:
 #   pnpm run verify-translation-pairing --write docs/design/v4.5/something-bite-me-design.md
 /something-bite-me-plugin-design:
-  en: a182fdd5a02a5a54
-  zh: 53f0543a394d6dc1
+  en: 5f7f58db681c38aa
+  zh: a4ac6a627014be5b
 /something-bite-me-plugin-design/purpose:
   en: 8d3762e8025e280c
   zh: fef695006067b2e3
 /something-bite-me-plugin-design/plugin-form-and-naming:
-  en: 41b36fd2e39ebe18
-  zh: 6c2ef3d81cd307ed
-/something-bite-me-plugin-design/tool:
-  en: 9d0fcf9fb35de572
-  zh: 4881f28d94a4309b
+  en: 31cec64e7520b3e4
+  zh: 987b1203c0caa93b
+/something-bite-me-plugin-design/tools:
+  en: 423f4a3525bf0c8b
+  zh: b385c8130e55c89c
 /something-bite-me-plugin-design/five-record-categories-and-identifiers:
   en: 899ae31f738f3295
   zh: 49f0e1e3eb1b42d6
 /something-bite-me-plugin-design/calling-convention-and-tool-schema:
   en: 10e2e51e164031e4
   zh: 61bfc95205ca25e0
+/something-bite-me-plugin-design/export-tool:
+  en: 24e511c77c8e104b
+  zh: 0c34544d21525072
 /something-bite-me-plugin-design/record-content:
   en: 980569b090bbd74b
   zh: a69acf087cf33cf0
 /something-bite-me-plugin-design/storage:
-  en: fac43b719f08de17
-  zh: ce15efda1ef0b414
+  en: e9bf24b510466fc9
+  zh: 5bb7da2ec7527ce1
 /something-bite-me-plugin-design/database-structure-and-fields:
   en: 5b264481ed393acd
   zh: f509d68b4158a6d5
@@ -36,17 +39,17 @@
   en: 9b2aba025ece54bd
   zh: 88d973837d3501c2
 /something-bite-me-plugin-design/reminders:
-  en: 1ebebde2f7c86b58
-  zh: d96065b35db3c724
+  en: 8bd3abca55411ab7
+  zh: 848a87e43b38d1e7
 /something-bite-me-plugin-design/preinstallation-and-default-installation:
   en: 0fb70925d4aa6a3a
   zh: e42dc13004900f95
 /something-bite-me-plugin-design/implementation-file-scope:
-  en: ba459c3bf5ee3ae3
-  zh: 78b3393ad8c3296a
+  en: 3c7be8adc51e1346
+  zh: bb5e2ffcde188a32
 /something-bite-me-plugin-design/remaining-open-items:
-  en: 77742667f477c07c
-  zh: 27e00cb41911ef80
+  en: f13eb43f8b634fa2
+  zh: dea6ea5e18c7d101
 /something-bite-me-plugin-design/current-decision:
-  en: 37516472964aa1eb
-  zh: 85be9bf46b3ac25d
+  en: 1f97b49e908b4580
+  zh: f5ff6a8ccb4d8e91

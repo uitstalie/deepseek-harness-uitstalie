@@ -2,7 +2,7 @@
 
 English | [中文](something-bite-me-design.zh.md)
 
-Status: design decided, awaiting implementation; the plugin is not implemented and no product code changes apply. | 2026-12-31 | Source: the user asked for a record of conflicts, ambiguities, overthinking, accidental findings, and blockers encountered by the agent during execution. The review receipt is `.dsh/scratch/2026-12-31-something-bite-me-design-review.md`; the user has decided items C1–C9 in that receipt, and implementation follows this document.
+Status: design decided, awaiting implementation; the plugin is not implemented and no product code changes apply. | 2026-12-31 | Source: the user asked for a record of conflicts, ambiguities, overthinking, accidental findings, and blockers encountered by the agent during execution. The review receipt is `.dsh/scratch/2026-12-31-something-bite-me-design-review.md`; the user has decided items C1–C9 in that receipt, and implementation follows this document. The user later decided that no query or export interface is built and that an AI-callable read-only export tool `bite_export` is added.
 
 ## Purpose
 
@@ -12,18 +12,19 @@ Give the agent a dedicated recording tool to write down explicitly the conflicts
 
 The design uses the plugin display name `something bite me` and takes the form of a self-developed, removable bundle that is preinstalled in the product and installed by default on Web and Desktop.
 
-- Feature package: `@deepseek-ai/dsh-tool-bite-report`, directory `packages/uitstalie/tool-bite-report/`, plugin row id `tool-bite-report`; it registers one contribution through `ctx.dafeiyu.register` with `minRole: 'subagent'` so root agents and subagents both receive `bite_report`; the tool definition declares `lease: 'exempt'` because records are written outside the checkout.
+- Feature package: `@deepseek-ai/dsh-tool-bite-report`, directory `packages/uitstalie/tool-bite-report/`, plugin row id `tool-bite-report`; it registers one contribution through `ctx.dafeiyu.register` with `minRole: 'subagent'` so root agents and subagents both receive `bite_report` and `bite_export`; both tool definitions declare `lease: 'exempt'` because reads and writes are outside the checkout.
 - Client reminder package: `@deepseek-ai/dsh-client-ui-bite-report`, directory `packages/uitstalie/ui-bite-report/`, plugin row id `ui-bite-report`; it runs only in the Web/Desktop client and owns the user-visible reminder shown at turn end.
 - Bundle package: `@deepseek-ai/dsh-uitstalie-bite-report`, directory `packages/uitstalie/bite-report-bundle/`; `dsh.bundle.patch` inserts the `tool-bite-report` and `ui-bite-report` rows, `dsh.bundle.requires` declares only a dependency on `@deepseek-ai/dsh-uitstalie-fwk-core`, and `dependencies` and `bundledDependencies` carry the two feature packages above.
 - Data directory name: `tool-bite-report`, the feature package name without the `@deepseek-ai/dsh-` prefix, matching the package name.
-- No plugin settings page and no query or export interface; the bundle provides only the tool, the turn-end reminder, and plugin display metadata.
+- No plugin settings page and no query or export interface; the bundle provides only the two model tools `bite_report` and `bite_export`, the turn-end reminder, and plugin display metadata. To view or export feedback records, the user asks the AI to call `bite_export`.
 - Chinese and English interface text and the other shipped locales follow the repository standard: the bundle's `locale/` provides metadata for `en`, `zh`, `ja`, `es`, `fr`, `de`, `ru`, and `pt`; reminder copy lives in the client package's localization dictionaries; the model-facing tool description is English, and the plugin display title is sentence-case `Something bite me`.
 
-## Tool
+## Tools
 
-- Tool name: `bite_report`.
-- One call records one problem; records are written to the global SQLite database, with location, fields, and table structure in "Storage".
-- Only the model calls it voluntarily: there is no mandatory recording, no interception of other tools, and no missed-record check; not recording is not a failure.
+- Tool names: `bite_report` (recording) and `bite_export` (read-only export), both registered in the same `ctx.dafeiyu.register` contribution of `@deepseek-ai/dsh-tool-bite-report` with `minRole: 'subagent'`; both declare `lease: 'exempt'`.
+- One `bite_report` call records one problem; records are written to the global SQLite database, with location, fields, and table structure in "Storage".
+- Only the model calls `bite_report` voluntarily: there is no mandatory recording, no interception of other tools, and no missed-record check; not recording is not a failure.
+- `bite_export` is defined in "Export tool".
 
 ## Five record categories and identifiers
 
@@ -59,6 +60,67 @@ Every failure throws and is returned as a tool failure per repository tool rules
 
 A tool failure is returned to the model only as the failure of that call; it does not abort the main task or the current turn and does not roll back other successful records. A successful insert and a failure result correspond one to one.
 
+## Export tool
+
+`bite_export` lets the AI export feedback records directly in the conversation for display or handover to the user; it provides no interface, writes no export file, and returns only canonical JSON and model-visible text.
+
+- Ownership and permissions: it belongs to the same `@deepseek-ai/dsh-tool-bite-report` feature package and the same `ctx.dafeiyu.register` contribution as `bite_report`, with `minRole: 'subagent'`, so root agents and subagents can call it; the tool definition declares `lease: 'exempt'`. The bundle still inserts only the `tool-bite-report` and `ui-bite-report` rows and adds no package or plugin row.
+- Data source: it opens the same global SQLite database written by `bite_report` in read-only mode (same path resolution and `busyTimeoutMs`); it queries only the `bite_reports` table, does not read the Session log, does not assemble content from other sources, and adds no fact source.
+- Read-only constraint: it opens an existing database with a read-only connection (`DatabaseSync` read-only option); it creates no file or directory, writes no table, changes no `PRAGMA`, creates no schema, runs no migration, deletes no record, and writes no file; it also triggers no reminder. When the database file does not exist, it returns a successful empty result as "no records yet" and creates no database.
+- Concurrency: each call briefly opens a read-only connection, sets `busy_timeout`, executes one query with filters and `ORDER BY id ASC LIMIT limit + 1`, and then closes the connection; it holds no connection across calls and acquires no write lock. A database still busy after `busyTimeoutMs` is handled as a read failure.
+
+Parameters:
+
+| Parameter | Type | Required | Rule |
+|---|---|---|---|
+| `kind` | string, one of the five enums | no | Return only records of that `kind`; omit to return every category. |
+| `session` | string | no | Return only records whose `session` equals this value exactly; blank after trim is an argument error. |
+| `since` | string, ISO 8601 time with a time zone | no | Return only records whose `created_at` is not earlier than that instant (inclusive), compared after normalization to UTC. |
+| `until` | string, ISO 8601 time with a time zone | no | Return only records whose `created_at` is not later than that instant (inclusive), compared after normalization to UTC. |
+| `after_id` | integer | no | Return only records whose `id` is greater than this value; a non-negative safe integer, defaulting to starting after 0. |
+| `limit` | integer | no | Page size from 1 to 100; defaults to 50. |
+
+Records are ordered by `id` ascending, the append order. Multiple filters intersect; `since` later than `until` throws `INVALID_ARGS`. Missing arguments or type errors are rejected by tool schema validation; a `kind` outside the enum, a blank `session`, a `since` or `until` that is not a valid ISO 8601 time with a time zone, `since` later than `until`, an `after_id` that is not a non-negative safe integer, or a `limit` that is not an integer from 1 to 100 throws `ToolArgsError` with code `INVALID_ARGS` without opening the database.
+
+On success `execute` returns a canonical JSON value constrained by `output.schema`:
+
+```json
+{
+  "status": "exported",
+  "path": "<resolved absolute database file path>",
+  "count": 1,
+  "has_more": false,
+  "next_after_id": null,
+  "records": [
+    {
+      "id": 1,
+      "created_at": "2026-12-31T10:00:00.000Z",
+      "session": "<session id>",
+      "workspace": "<workspace id or no_workspace>",
+      "kind": "conflict",
+      "detail": "<original explanation text>",
+      "evidence": "<original evidence text or null>",
+      "schema_version": 1
+    }
+  ]
+}
+```
+
+- Every element of `records` always contains `id`, `created_at`, `session`, `workspace`, `kind`, `detail`, `evidence`, and `schema_version`, matching the database fields one to one without translation, rewriting, or truncation; `evidence` is `null` when none was recorded.
+- `count` is the number of records on this page; the query fetches one extra row to determine `has_more`. When `has_more` is `true`, `next_after_id` is the `id` of the last record on the page and the caller passes it as `after_id` for the next page; otherwise `has_more` is `false` and `next_after_id` is `null`. Newly written records have larger `id` values, so records inserted during pagination cause neither duplicates nor missed existing records.
+- Empty database, missing database file, or no records matching the filters: return a successful value with `status` `exported`, an empty `records` array, `count` 0, `has_more` `false`, and `next_after_id` `null`; create no database, file, or directory. `status` has only the success value `exported`; failures never return a success value.
+- `output.render` produces multi-line text the AI can show or hand to the user directly: a summary line (returned count, whether another page exists, and the next page's `after_id`) and the database path, then labeled original values for every field of each record, stating that no evidence exists when `evidence` is `null`; with no records it outputs one no-records line. Snapshots pin the literal model-visible text.
+
+Every failure throws and is never wrapped as success:
+
+- Argument validation failure: throw `ToolArgsError` with code `INVALID_ARGS` without reading the database.
+- The read waits for a lock longer than `busyTimeoutMs`: throw `BiteExportError` with code `BITE_EXPORT_STORAGE_BUSY`.
+- The database file exists but opening fails, it is not this plugin's database (`application_id` mismatch or missing `bite_reports` table), `user_version` is not supported by the current build, or corruption, permission, or read failure occurs: throw `BiteExportError` with code `BITE_EXPORT_STORAGE_FAILED` and keep the cause in the message; do not modify, migrate, delete, or recreate the database.
+- `exec.signal` is already aborted before or during the read: propagate `AbortError` per repository convention, return no partial result, and write nothing.
+- `bite_export` needs no calling-session attribution; a missing `exec.agent` is not an error.
+
+An export failure is returned to the model only as the failure of that call; it does not abort the main task or the current turn; an export changes no record and does not affect later `bite_report` writes or reminders.
+
 ## Record content
 
 - `conflict`: while doing what, which two documents, rules, or decisions conflict and where, and what is done for now.
@@ -71,7 +133,7 @@ A tool failure is returned to the model only as the failure of that call; it doe
 
 - Record location: `dshPath('data', 'tool-bite-report', 'bite-reports.sqlite')` resolves it; the default is `~/.dsh/data/tool-bite-report/bite-reports.sqlite`, and on the current account `C:\Users\TS\.dsh\data\tool-bite-report\bite-reports.sqlite`. The category is `data` because the records are feedback the user exports and views, and losing them loses user content; `temp` is no longer used and `.dsh/temp` is no longer written. Documents spell the symbolic path; the machine example is illustrative only, and implementation must not hardcode an account path and must honor the `$DSH_HOME` override.
 - Database engine: Node's built-in `node:sqlite` `DatabaseSync` with one dedicated SQLite database file; no external dependency. Opening the database enables `PRAGMA journal_mode=WAL`. The plugin Config provides `busyTimeoutMs` (positive integer milliseconds, default 5000) for `PRAGMA busy_timeout`, changeable from `cordis.yml`; there is no settings page.
-- Authoritative source: the global SQLite database is the sole authoritative feedback record. The Session log naturally contains tool call and result events, but the plugin does not treat the Session log as a second feedback fact source and does not read, export, or count feedback content from it; reminder triggering only checks whether the turn had a successful call and never writes feedback content into the Session log.
+- Authoritative source: the global SQLite database is the sole authoritative feedback record. The Session log naturally contains tool call and result events (including content `bite_export` returns to the model), but the plugin does not treat the Session log as a second feedback fact source and does not read, export, or count feedback content from it; export queries only the SQLite database, reminder triggering only checks whether the turn had a successful `bite_report` call and reads no feedback content, and the reminder itself is purely visual content that never enters the Session log.
 
 ## Database structure and fields
 
@@ -110,11 +172,11 @@ Each `bite_report` call appends one row; `id` and `created_at` come from the sam
 
 ## Reminders
 
-- Trigger condition: the client reminder package reads the session's raw event feed and checks at `turn/end` whether the turn contains at least one successful `bite_report` call (direct calls by `tool/call` with the matching successful `tool/result`; PTC nested calls by a `tool/ptc-dispatch` whose `name === 'bite_report'` and `isError === false`); it reminds when present and stays silent otherwise.
+- Trigger condition: the client reminder package reads the session's raw event feed and checks at `turn/end` whether the turn contains at least one successful `bite_report` call (direct calls by `tool/call` with the matching successful `tool/result`; PTC nested calls by a `tool/ptc-dispatch` whose `name === 'bite_report'` and `isError === false`); it reminds when present and stays silent otherwise. A successful `bite_export` call does not trigger a reminder.
 - Frequency: at most one reminder per turn containing successful records; multiple records in one turn merge into one reminder that shows the successful count; turns without a successful record get no reminder; historical replay neither backfills nor resends; reminder state is not persisted, not written to the database, and not written to the Session log (purely visual content does not enter the session log).
 - User-visible surface: the Web/Desktop client shows an in-window toast in `shell.overlay` using the shared `Toast` primitive; it adds no system desktop notification category and does not reuse the existing four desktop notification categories. Headless or SDK hosts without the client UI show no toast.
-- Copy and locale: toast copy is owned by the client package's localization dictionaries, with `{count}` and `{path}` placeholders, where `{path}` comes from the database path returned in the successful tool result; English uses sentence case and the other shipped locales are provided as well.
-- The reminder only tells the user to view or export the database; there is no query, export button, or interface; users view the database with SQLite tools or a database viewer.
+- Copy and locale: toast copy is owned by the client package's localization dictionaries and uses the `{count}` placeholder; English uses sentence case and the other shipped locales are provided as well. The copy tells the user they can ask the AI to export the feedback records for viewing; it no longer includes the database path or directs the user to SQLite tools or a database viewer.
+- The reminder only tells the user they can ask the AI to export the records for viewing; there is no query or export button or interface, and the reminder itself does not display exported content.
 
 ## Preinstallation and default installation
 
@@ -126,18 +188,17 @@ Each `bite_report` call appends one row; `id` and `created_at` come from the sam
 
 This change updates only design documents and implements none of the following code; the scope below is for a later implementation dispatch:
 
-- New feature package `packages/uitstalie/tool-bite-report/`: `package.json`, `tsconfig.json`, `src/index.ts`, `src/types.ts`, `src/store.ts`, tool and error definitions, `README.md` and `README.zh.md`, and `tests/` (including tool schema and failure codes, database schema, migration and concurrency, a real-composition test, and model-visible text snapshots).
-- New client package `packages/uitstalie/ui-bite-report/`: `package.json` (with `dsh.client`), `tsconfig.json`, `tsdown.config.ts`, `src/index.ts`, `src/client/`, localization dictionaries, `README.md` and `README.zh.md`, and `tests/`.
+- New feature package `packages/uitstalie/tool-bite-report/`: `package.json`, `tsconfig.json`, `src/index.ts`, `src/types.ts`, `src/store.ts`, `bite_report` and `bite_export` tool and error definitions, the `bite_export` read-only query implementation, `README.md` and `README.zh.md`, and `tests/` (including tool schema and failure codes, export argument validation, empty database and missing file, read-only behavior that creates no database and changes no database, filters and pagination, database schema, migration and concurrency, a real-composition test, and model-visible text snapshots).
+- New client package `packages/uitstalie/ui-bite-report/`: `package.json` (with `dsh.client`), `tsconfig.json`, `tsdown.config.ts`, `src/index.ts`, `src/client/`, localization dictionaries (reminder copy directs the user to ask the AI to export), `README.md` and `README.zh.md`, and `tests/`.
 - New bundle package `packages/uitstalie/bite-report-bundle/`: `package.json`, `cordis.patch.yml`, `icon.svg`, `locale/{en,zh,ja,es,fr,de,ru,pt}.json`, `src/index.ts`, `tests/`, and README pair and sidecar.
 - Wiring and preinstallation: `scripts/build-plugin-packages.ts`, `packages/util/bundled-plugins/src/index.ts` and their test snapshots; register the new packages in `packages/uitstalie/README.md`, `README.zh.md`, and the sidecar; update generated catalogs and snapshots through the repository build scripts.
-- Check that the default Web/Desktop preset tool faces do not hide `bite_report`; if they do, keep it explicitly in the affected presets and documents.
+- Check that the default Web/Desktop preset tool faces do not hide `bite_report` and `bite_export`; if they do, keep them explicitly in the affected presets and documents.
 
 ## Remaining open items
 
-- Whether a later version adds a query or export tool or interface: v1 explicitly does not; if needed, it gets a separate design.
 - Exact wording of reminder copy in locales other than Chinese and English and the concrete bundle icon artwork: determined during implementation per locale and self-developed bundle icon rules, without changing the trigger, frequency, or ownership fixed here.
-- Concrete migration SQL for a future `SCHEMA_VERSION` above 1: decided by that future version; this document fixes only the v1 schema, version detection, and migration direction.
+- Concrete migration SQL for a future `SCHEMA_VERSION` above 1, and whether read-only export reads an old database before migration: decided by that future version; this document fixes only the v1 schema, version detection, export performing no migration, and migration direction.
 
 ## Current decision
 
-This design locks the decisions above as a v4.5 design document and awaits an implementation dispatch; this change commits only design documents and index updates, implements no plugin, changes no product code, installs nothing, and pushes nothing.
+The user's latest decision: no interface is needed for now; only an AI-callable export tool is provided. This design locks the decisions above as a v4.5 design document and awaits an implementation dispatch; this document explicitly builds no query or export interface, lets `bite_export` have the AI export feedback records to the user, and updates the reminder to direct the user to ask the AI to export. This change commits only design documents and index updates, implements no plugin, changes no product code, installs nothing, and pushes nothing.
