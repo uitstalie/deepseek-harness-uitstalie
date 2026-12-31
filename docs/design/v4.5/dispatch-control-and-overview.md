@@ -6,6 +6,8 @@ Status: implemented; code and offline test coverage are in source and `origin/cl
 
 > Target-design note (2026-12-30): the `workspace_index` behavior described here, including its `AGENTS.md` pointer block, records the current implementation. Under [Tool-first FWK redesign](fwk-tool-first.md), the single model-facing `refresh` tool generates and refreshes FWK-managed guidance, including the guide region in `AGENTS.md` and the workspace index `.dsh/workspace/index.md`; `workspace_index` stops writing `AGENTS.md` and its generated-map role is replaced. Update this record together with the implementation.
 
+> Target-design note (2026-12-31): [Decoupling task, messaging, and write coordination from the workspace plugin](coordination-runtime-decoupling.md) extends and supersedes the ownership, lifecycle, and execution-relation parts of the write reservation in sections 3 and 6 of this document, and replaces the rule that a task terminal state releases a reservation. The implementation described here remains the current behavior until migration code lands; the read-only overview stays a consumer of the owners named in the new design.
+
 ## 1. Problem and evidence
 
 The current workspace write lease in `packages/uitstalie/workspace-tools/src/lease.ts` serializes one write-class tool call at a time per canonical workspace root. A call releases the lease when its own tool body settles; `turn/end` and session disposal also release any hold a call left behind. The lease does not own a workspace for the lifetime of a task, and no conflict check exists before a dispatch or a message delivery. In a recent session the super agent started a second write task while a task in this repository was still finishing; the user had to stop one manually.

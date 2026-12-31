@@ -81,6 +81,13 @@ Items carried into v4.5 for evaluation. Recording an item here neither changes t
 - Scope: one dispatch-level write reservation per workspace root, a read-only overview across registered workspaces, and supervision discipline. The draft records the relationship to the per-call write lease, completion notices, memory scoping, the 2026-12-24 audit status, and the boundary from `.dsh` workspace indexes and workspace records; open points a–f are user-confirmed and g keeps the audit status.
 - Document: [Dispatch control and operating overview](dispatch-control-and-overview.md). The document records the problem and evidence, write reservation, operating overview, supervision discipline, resolved open points, and verification status with remaining validation.
 
+### Coordination runtime decoupling
+
+- Status: design only; not implemented | 2026-12-31 | Design document only; task, messaging, and lease code remains in `workspace-tools` and the installed build is unchanged. Packaging, delivery semantics, and TTL values await user review.
+- Direction: the 2026-12-31 user instruction reports messages arriving as a flood of noise or not at all and frequent stale write locks, and directs that task mechanisms, messaging, and write locks decouple from the workspace plugin.
+- Scope: target ownership moves task lifecycle, receipts, artifact records, inter-session messaging with a durable inbox, and generic resource leases to two always-available runtimes; the workspace plugin becomes an optional consumer and adapter owning registration, membership, routing, session control, overview projection, and compatibility aliases. The design covers resource keys, lease ID and generation fencing, TTL/heartbeat/reclamation, task-state independence, send-before-attempt durable inbox, final versus progress delivery, and a single-source phased migration.
+- Document: [Decoupling task, messaging, and write coordination from the workspace plugin](coordination-runtime-decoupling.md). The document records current source evidence and failure chains, ownership, resource leases, task and messaging runtimes, the fault matrix, staged migration, tests, and pending user decisions.
+
 ### code_lint rules and tool
 
 - Status: design only; not implemented | 2026-12-28 | No `code_lint` tool, plugin, rule, adapter, CLI, or CI integration exists; the design records the rules, tool and CLI/CI architecture, workflow, and phases awaiting review.
