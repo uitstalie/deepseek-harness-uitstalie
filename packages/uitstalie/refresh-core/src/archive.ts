@@ -30,7 +30,7 @@ export function workspaceArchiveDir(runId: string, candidateId: string): string 
 
 /**
  * Create and verify the immutable workspace archive for one target.
- * @param ctx - context carrying `dshStore`.
+ * @param ctx - context carrying `fs` and `systemEnvironment`.
  * @param session - calling session whose policy gates writes.
  * @param runId - apply run id.
  * @param candidateId - candidate id.
@@ -76,8 +76,8 @@ export async function archiveWorkspaceTarget(
     const digest = await write('content.md', document, target.sha256, `${target.kind} original`)
     contents.push({ file: 'content.md', sha256: digest })
     restoreFile = `${displayDir}/content.md`
-    restoreTool = target.kind === 'rule' ? 'manage_rules' : 'manage_skills'
-    restoreInstruction = `Use ${restoreTool} to write back the archived ${target.kind} bytes from ${restoreFile}.`
+    restoreTool = 'write'
+    restoreInstruction = `Read ${restoreFile} and restore the ${target.kind} at its original path with write.`
   } else if (target.kind === 'term') {
     const document = target.archiveDocument
     if (document === undefined || target.documentSha256 === undefined) {

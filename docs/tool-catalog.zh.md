@@ -57,10 +57,9 @@
 | `@deepseek-ai/dsh-experimental-tool-worktree` | `enter_worktree`, `exit_worktree` | `ctx.tools`, `ctx.worktrees`, `a calling Agent` | `tool/call`, `Git branch and checkout`, `workspace-root/change`, `tool/result` | - | 在 Web 和 Desktop 上通过变更请求与工作树组合包启用；其他 profile 可以选择独立组合包。`enter_worktree` 把 Session 移入名称在它所在检出的池中选中的工作树，没有同名工作树时在现有写权限下从固定的本地提交创建新分支与检出目录。`exit_worktree` 把 Session 送回它来自的检出目录；分支与检出目录保留。 |
 | `@deepseek-ai/dsh-tool-workspace-dependencies` | `load_workspace_dependencies` | `ctx.tools` | `tool/call`, `tool/result` | - | - |
 | `@deepseek-ai/dsh-tool-web` | `web_fetch`、`web_search` | `ctx.tools`、`ctx.web`、`ctx.systemPrompt`、`ctx.agents` | `tool/call`、`tool/result` | - | web_search 和 web_fetch 将提供方选择置于 ctx.web 之后，使模型可见 schema 在更换后端时保持稳定。 |
-| `@deepseek-ai/dsh-tool-dsh-store` | `manage_rules`, `manage_skills`, `workspace_index` | `ctx.tools`, `ctx.fs`, `ctx.dafeiyu`, `an owning Agent session at execution time`, `ctx.sandboxPolicy in a confining composition` | `tool/call`, `fs/write-intent for writes and deletes`, `fs/observed after query presence/absence or successful mutation`, `tool/result` | - | - |
 | `@deepseek-ai/dsh-token-calculator` | `count_tokens` | `ctx.tools`, `ctx.dafeiyu` | `tool/call`, `tool/result` | - | 计数完全离线且无副作用：tokenizer 资源随包分发，不写任何内容。`/tokens` 命令是注册在同一插件行上的人用界面。 |
 | `@deepseek-ai/dsh-doctor` | `doctor` | `ctx.tools`, `ctx.dafeiyu` | `tool/call`, `tool/result` | - | 只读诊断：报告自研 bundle 与通用贡献健康、依赖阻止和陈旧旧配置，不写配置、不修复任何内容、不重建贡献。 |
-| `@deepseek-ai/dsh-memory` | `memory_forget`, `memory_search`, `memory_write`, `refresh_global` | `ctx.tools`, `ctx.dafeiyu`, `ctx.dshStore` | `tool/call`, ``$DSH_HOME/memory/GLOBAL.md``, `tool/result` | - | 四个仅作用于全局的 memory 工具：写入、搜索、遗忘与 refresh_global。memory 插件行启用期间，组织者把它们接到 root agent 上；存储位于 `$DSH_HOME/memory/GLOBAL.md`，与调用者所在工作区无关；refresh_global 共用中立 refresh 内核，先以原因 refresh 归档并校验，再条件移除活动条目。 |
+| `@deepseek-ai/dsh-memory` | `memory_forget`, `memory_search`, `memory_write`, `refresh_global` | `ctx.tools`, `ctx.dafeiyu`, `ctx.fs`, `ctx.systemEnvironment` | `tool/call`, ``$DSH_HOME/memory/GLOBAL.md``, `tool/result` | - | 四个仅作用于全局的 memory 工具：写入、搜索、遗忘与 refresh_global。memory 插件行启用期间，组织者把它们接到 root agent 上；存储位于 `$DSH_HOME/memory/GLOBAL.md`，与调用者所在工作区无关；refresh_global 共用中立 refresh 内核，先以原因 refresh 归档并校验，再条件移除活动条目。 |
 | `@deepseek-ai/dsh-refresh` | `refresh` | `ctx.tools`, `ctx.dafeiyu`, `ctx.fs` | `tool/call`, `tool/result` | - | FWK refresh：一个只读 agent 工具，提供 all（固定自查规则文本）、list（校验项名称、所有者与说明）、help（校验项参数与写作规则）及校验项路由。all 不读取或修改工作区文档；内置 project_overview 校验项用 P1-P9 机械格式 lint 与链接目标存在性探测校验 AGENTS.md 与 .dsh/workspace/index.md，绝不生成或修改文档，只返回 status 与 message。 |
 | `@deepseek-ai/dsh-models-dev` | `models_route` | `ctx.tools`、`ctx.modelsDev`、保存时的 `ctx.settings` 与 `ctx.credentials` | `tool/call`、保存时的 `llm-pi-ai` 设置命名空间、保存时新建的一次性凭据引用、`tool/result` | - | `models_route` 工具暴露宿主路由服务：列出目录提供商/模型、获取宿主拥有的默认草稿、只读校验/预览草稿批次，或以条件 settings/凭据写入与回滚保存新路由及缺失的一次性凭据。它从不通过工具参数接收一次性 apiKey，也从不返回凭据值。 |
 | `@deepseek-ai/dsh-tool-writing-lint` | `writing_lint` | `ctx.tools` | `tool/call`, `tool/result` | - | - |
@@ -1323,96 +1322,6 @@ One owner-isolated persistent bash tool; deployment composition supplies the PTY
 Source: [`packages/shell/tool-pwsh-persistent/src/index.ts`](../packages/shell/tool-pwsh-persistent/src/index.ts)
 
 One owner-isolated persistent pwsh tool, the Windows counterpart of the persistent bash tool; deployment composition supplies a pwsh-dialect PTY backend and may override the model-facing environment description.
-
-<a id="deepseek-aidsh-tool-dsh-store"></a>
-
-## `@deepseek-ai/dsh-tool-dsh-store`
-
-### `manage_rules`
-
-列出、读取、写入或删除 `.dsh/rules/` 下的工作区规则文件。写入要求 `expect` 为 `create` 或 `replace`：规则路径必须是 `rules/` 下的 Markdown，正文不得为空，且去空白后的正文不得与其它规则重复。处理 `.dsh/rules` 内容时用本工具而不是通用文件工具；技能用 `manage_skills`。
-
-```json
-{
-  "type": "object",
-  "properties": {
-    "action": {
-      "type": "string",
-      "description": "`list` rules, `read` one rule, `write` a rule, or `delete` a rule.",
-      "enum": [
-        "list",
-        "read",
-        "write",
-        "delete"
-      ]
-    },
-    "path": {
-      "type": "string",
-      "description": "Target rule path relative to `.dsh`, for example `rules/api.md`."
-    },
-    "text": {
-      "type": "string",
-      "description": "`write`: complete rule text."
-    },
-    "expect": {
-      "type": "string",
-      "description": "`write`: whether the rule must be new or already exist.",
-      "enum": [
-        "create",
-        "replace"
-      ]
-    }
-  },
-  "required": [
-    "action"
-  ]
-}
-```
-
-Source: [`packages/uitstalie/tool-dsh-store/src/rules.ts`](../packages/uitstalie/tool-dsh-store/src/rules.ts)
-
-### `manage_skills`
-
-列出、读取、写入或删除 `.dsh/skills/` 下的工作区技能文档（`skills/<name>.md` 或 `skills/<name>/SKILL.md`）。写入要求 `expect` 为 `create` 或 `replace`，并带含 `name` 与 `description` 的 YAML frontmatter；路径名必须与 frontmatter 的 `name` 一致。处理 `.dsh/skills` 内容时用本工具而不是通用文件工具；规则用 `manage_rules`。
-
-```json
-{
-  "type": "object",
-  "properties": {
-    "action": {
-      "type": "string",
-      "description": "`list` skills, `read` one skill, `write` a skill, or `delete` a skill.",
-      "enum": [
-        "list",
-        "read",
-        "write",
-        "delete"
-      ]
-    },
-    "path": {
-      "type": "string",
-      "description": "Target skill path relative to `.dsh`, for example `skills/review.md`."
-    },
-    "text": {
-      "type": "string",
-      "description": "`write`: complete skill document text."
-    },
-    "expect": {
-      "type": "string",
-      "description": "`write`: whether the document must be new or already exist.",
-      "enum": [
-        "create",
-        "replace"
-      ]
-    }
-  },
-  "required": [
-    "action"
-  ]
-}
-```
-
-Source: [`packages/uitstalie/tool-dsh-store/src/skills.ts`](../packages/uitstalie/tool-dsh-store/src/skills.ts)
 
 ## `@deepseek-ai/dsh-tool-str-replace-editor`
 

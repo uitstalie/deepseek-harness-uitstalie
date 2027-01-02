@@ -9,7 +9,7 @@
   ],
   "references": [
     {
-      "path": "../../core/feature"
+      "path": "../../fs/fs"
     },
     {
       "path": "../../../vendor/cosmokit"

@@ -89,7 +89,7 @@ export async function verifyProposalEvidence(
 
 /**
  * Approve a pending proposal from a user-controlled surface and attempt its guarded commit.
- * @param ctx - plugin context carrying the personality store and session query service.
+ * @param ctx - plugin context carrying the personality proposal store and session query service.
  * @param store - server-owned proposal store.
  * @param proposalId - pending proposal id.
  * @param actor - user channel, local user identity, and owning session.
@@ -112,7 +112,7 @@ export async function approveAndApplyPersonalityProposal(
  * Commit an already-approved proposal. Consumes the approval before the first await, so a replay
  * or concurrent second commit fails; a failed verification or stale write records `failed` with
  * nothing written.
- * @param ctx - plugin context carrying the personality store and session query service.
+ * @param ctx - plugin context carrying the personality proposal store and session query service.
  * @param store - server-owned proposal store.
  * @param proposalId - approved proposal id.
  * @param actor - user channel, local user identity, and owning session.
@@ -155,7 +155,7 @@ export async function commitPersonalityProposal(
   } catch (error: unknown) {
     return store.markFailed(proposalId, receiptOf(
       false,
-      globalPersonalityPath(),
+      globalPersonalityPath(ctx.systemEnvironment),
       0,
       [],
       proposal.digest,

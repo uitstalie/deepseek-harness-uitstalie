@@ -13,7 +13,6 @@
 /** Runtime feature names; one name covers one branch addition. */
 export const FEATURE_NAMES = [
   'softToolPolicy',
-  'agentInstructions',
   'toolPairRepair',
   'signalDiscipline',
   'workspaceRole',
@@ -61,12 +60,6 @@ export const FEATURES: Readonly<Record<FeatureName, FeatureDefinition>> = Object
     runtimeDefault: true,
     settingsKey: 'feature.softToolPolicy',
     summary: 'The soft tool policy check in file tools.',
-  }),
-  agentInstructions: Object.freeze({
-    built: true,
-    runtimeDefault: true,
-    settingsKey: 'feature.agentInstructions',
-    summary: 'The registered agent-context sources appended to the native baseline.',
   }),
   toolPairRepair: Object.freeze({
     built: true,

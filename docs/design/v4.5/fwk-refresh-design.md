@@ -105,14 +105,15 @@ This design explicitly removes the following and keeps none of it in the `refres
 
 The old `.dsh/state.json` file is no longer read or written by this tool and takes no part in validation; this design does not require automatically deleting an existing file in a workspace.
 
-## Disposition of related tools and the legacy kernel
+## Removed FWK layers
 
-This draft rewrites only `refresh`; `refresh` no longer carries the retirement operation for knowledge entries, and the old shared `refresh-core` kernel is no longer used. Following the direction already set by the FWK master design:
+The following branch layers are not part of the current composition:
 
-- `manage_rules` and `manage_skills` retire once ordinary workspace documents cover the rules they currently serve; native skills are outside this replacement.
-- `agent-instructions-plus` no longer injects `.dsh/rules` or other rule blocks into the instruction baseline; it remains a generic context-source seam, and other context sources are handled separately.
-- `refresh-core` retires and the new `refresh` does not depend on it; global memory's `refresh_global` keeps its own tool scope, and if it still uses the old kernel it is decoupled in a later implementation.
-- `doctor` can remain a host read-only diagnostic, not an FWK model tool; `refresh` is FWK's only model tool.
+- `workspace_index`, `manage_rules`, and `manage_skills` are removed. Agents write ordinary workspace documents with normal file tools and validate `AGENTS.md` and `.dsh/workspace/index.md` through `refresh project_overview`; native skills remain outside this change.
+- `agent-instructions-plus` is removed. Native `dsh-agent-instructions` remains the only automatic `AGENTS.md` instruction loader; FWK does not append `.dsh/rules` or another rules block to requests.
+- `store-atom` and the `ctx.dshStore` service are removed. Consumers that need platform, path, environment, home-directory, or local-username facts use the unified `ctx.systemEnvironment` service; `refresh_global` uses its local username when binding candidates. Document owners use their owning filesystem or domain package.
+- `refresh-core` is not used by FWK `refresh`; the memory provider may keep it for its separate `refresh_global` tool.
+- `doctor` remains a host read-only diagnostic, and `refresh` remains FWK's only model-facing tool.
 
 ## Implementation and documentation impact (approved)
 

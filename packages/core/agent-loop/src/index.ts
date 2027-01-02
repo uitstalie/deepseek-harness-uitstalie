@@ -21,7 +21,8 @@ import type {
   ModelSelection,
   ModelSelectionProjectionState,
 } from '@deepseek-ai/dsh-agent'
-import { currentPresetId, modelSelectionProjectionDefinition } from '@deepseek-ai/dsh-agent'
+import { modelSelectionProjectionDefinition } from '@deepseek-ai/dsh-agent'
+import { currentPresetId } from '@deepseek-ai/dsh-agent/preset'
 import { errorChain, type ReasoningEffortId } from '@deepseek-ai/dsh-llm'
 import type { Session, SessionHeader, SessionId } from '@deepseek-ai/dsh-session'
 import type { SessionData } from '@deepseek-ai/dsh-session-data'

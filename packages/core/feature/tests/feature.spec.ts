@@ -27,7 +27,6 @@ test('every defined feature defaults to enabled', async () => {
     expect(service.isDisabled(name)).toBe(false)
   }
   expect(service.softToolPolicy.isEnabled()).toBe(true)
-  expect(service.agentInstructions.isEnabled()).toBe(true)
   expect(service.toolPairRepair.isEnabled()).toBe(true)
   expect(service.signalDiscipline.isEnabled()).toBe(true)
   expect(service.workspaceRole.isEnabled()).toBe(true)
@@ -47,7 +46,7 @@ test('an explicit false turns a single feature off, and isDisabled is its invers
   expect(service.softToolPolicy.isDisabled()).toBe(true)
   expect(service.isEnabled('softToolPolicy')).toBe(false)
   expect(service.isDisabled('softToolPolicy')).toBe(true)
-  expect(service.agentInstructions.isEnabled()).toBe(true)
+  expect(service.toolPairRepair.isEnabled()).toBe(true)
 })
 
 test('turning every switch off leaves all of them disabled', async () => {

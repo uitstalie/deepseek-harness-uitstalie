@@ -242,19 +242,19 @@ describe.skipIf(!existsSync(join(root, 'apps/cli/lib/bin.js')))('Official option
   it('keeps the shipped default tool catalogs and the minimal face', async () => {
     const minimal = await agent('minimal')
     const standard = await agent()
-    // The deployment root carries the host face dsh-base and the web-app fork layer
-    // mount (memory, workspace, personality, session query, and the rest): 58 rows,
-    // including the local project tools.
+    // Only host registrations appear without an Agent. Preset tools belong to their scoped catalog.
     const hostFace = await names()
-    expect(hostFace).toHaveLength(59)
-    expect(hostFace).toEqual(expect.arrayContaining([
-      'team_task_create', 'team_task_get', 'team_task_list', 'team_task_update',
-      'session_search', 'memory_search', 'manage_rules', 'manage_skills', 'workspace_index',
-    ]))
+    expect(hostFace).toEqual([
+      'count_tokens', 'doctor', 'home_backup', 'memory_forget', 'memory_search', 'memory_write',
+      'models_route', 'persona_cards', 'personality_analyze', 'personality_apply', 'refresh', 'refresh_global',
+      'session_event_read', 'session_event_search', 'session_event_trace', 'session_search', 'session_trace',
+      'team_task_create', 'team_task_get', 'team_task_list', 'team_task_update', 'writing_lint',
+    ])
+    for (const name of ['manage_rules', 'manage_skills', 'workspace_index']) expect(hostFace).not.toContain(name)
     // The minimal face is its declared shell and image reader plus the always-visible baseline.
     expect(await names(minimal.agent)).toEqual([
       process.platform === 'win32' ? 'pwsh' : 'bash', 'read_image',
-      'writing_lint',
+      'refresh', 'writing_lint',
     ])
     // Session search ships selected by default; the other optional bundles stay off.
     expect(await names(standard.agent)).toContain('session_search')

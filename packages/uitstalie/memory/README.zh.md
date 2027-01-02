@@ -47,7 +47,7 @@ node_modules/.bin/tsx packages/uitstalie/memory/scripts/migrate-global-memory.ts
 node_modules/.bin/tsx packages/uitstalie/memory/scripts/migrate-global-memory.ts --rollback <run-id>
 ```
 
-`$DSH_HOME` 选择 harness home；`--home <dir>` 可为测试或构建机覆盖它。`--report <path>` 还会把 dry-run 报告写进文件。插件硬依赖两个服务：`ctx.dafeiyu`（组织器）和 `ctx.dshStore`（解析全局根路径的存储）。组合中缺一个，这一行就不会激活。
+`$DSH_HOME` 选择 harness home；`--home <dir>` 可为测试或构建机覆盖它。`--report <path>` 还会把 dry-run 报告写进文件。`memory` 行需要 `ctx.dafeiyu`、`ctx.fs` 和 `ctx.systemEnvironment` 才能激活。文件读写和工具、命令返回的路径都使用环境服务解析的 Harness 主目录。只读会话可以检索和查看记忆，但不能修改记忆。
 
 每个工作区的记忆文件都按同一套规则迁移；普通会话不是特例。命令在会话之外运行、没有注册表，所以工作区要显式给出：把每个已注册工作区的目录都传进来。重写后的旧文件保持版本 1 格式，旧解析器仍能原样读取，代码回滚后也仍能解析。
 
@@ -66,7 +66,7 @@ node_modules/.bin/tsx packages/uitstalie/memory/scripts/migrate-global-memory.ts
 - `memory-file.ts`、`archive.ts`、`cleanup.ts`、`window.ts`、`checkpoint.ts` 与 `notice.ts` 是旧的按工作区读取器及它交付过的会话事件词表。它们为旧文件解析、迁移，以及回放已记录的记忆通知与 checkpoint 而保留。没有活的工具或 turn 路径通过它们写入。
 - `src/config.ts` 保留旧设置 schema 与 `resolveConfig`；值在加载时校验并由设置页展示，但全局存储在旧外壳删除之前忽略它们。
 
-活动文件有版本守卫。`writeGlobalEntry` 与 `forgetGlobalEntries` 读取存储版本、组装下一份文档，并用 `expected: version` 写入；一次 `FS_STALE_VERSION` 冲突会在重读后重试，第二次冲突则抛出且旧文件不动。同主题的归档写入发生在活动文件重写之前，所以活动写入失败时旧条目仍可恢复。
+插件通过 `@deepseek-ai/dsh-refresh-core` 的 `readDocument` 和 `writeDocument` 读写全局及工作区记忆文件。省略 `expected` 时，只能在路径不存在时创建文件。替换文件时，版本必须与组装文档前读取的版本一致。`writeGlobalEntry` 和 `forgetGlobalEntries` 遇到冲突会重新读取并重试一次。同主题替换先归档旧条目，再重写活动文件，因此即使重写失败，旧条目仍可恢复。
 
 记忆提供方行启用时还通过中立 `@deepseek-ai/dsh-refresh-core` 内核注册 `refresh_global`；它只在记忆提供方存在时存在，调用者范围与其他记忆工具相同（根 agent，候选绑定提出它的用户、会话与工作区）。`src/refresh-global.ts` 通过 `listActiveGlobalEntries` 只扫描活动 `GLOBAL.md` 条目，通过 `appendGlobalArchiveForRefresh` 以原因 `refresh` 及 run/候选细节把选中条目追加到 `GLOBAL.archive.md`（单次条件写、读回校验、已有记录不动），再调用 `retireGlobalEntryConditional` 校验 id、topic、文本摘要 与期望文档版本后无重试移除活动条目。归档冲突或归档成功后失败都如实报告两处位置，不盲目重试。不可变审计计划、归档检查点与逐项结果位于 `$DSH_HOME/memory/refresh/audit/<runId>/`。`forgetGlobalEntries` 保留重试行为，仍是唯一能移除归档记录的原语；`refresh_global` 从不调用它。memory bundle 依赖 FWK core，因此共享 refresh 内核由那里提供。
 

@@ -191,7 +191,7 @@ describe('cordis agent preset', () => {
     expect(preset.config.plugins?.at(-1)?.id).toBe('tool-defer')
     expect([...deferred].sort()).toEqual([
       'cordis_inspect', 'count_tokens',
-      'load_workspace_dependencies', 'manage_rules', 'manage_skills', 'memory_forget', 'memory_search', 'memory_write',
+      'load_workspace_dependencies', 'memory_forget', 'memory_search', 'memory_write',
       'persona_state', 'personality_analyze', 'personality_apply', 'plugin_manager',
       'schedule_create', 'schedule_edit', 'schedule_list', 'schedule_view',
     ])

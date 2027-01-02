@@ -3,7 +3,7 @@
  * topic and id forget, and the grammar failures. The workspace-summary forms are
  * gone with the per-turn summary job and must be refused.
  */
-import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import { afterEach, beforeEach, expect, test } from 'vitest'
 import { mkdir, mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -19,7 +19,6 @@ let mounted: MemoryTestHarness
 beforeEach(async () => {
   project = await mkdtemp(join(tmpdir(), 'dsh-memory-command-'))
   await mkdir(join(project, '.git'), { recursive: true })
-  vi.stubEnv('DSH_HOME', join(project, 'home'))
   contexts = []
   const ctx = new Context()
   contexts.push(ctx)
@@ -27,7 +26,6 @@ beforeEach(async () => {
 })
 
 afterEach(async () => {
-  vi.unstubAllEnvs()
   for (const ctx of contexts.splice(0)) await ctx.fiber.dispose()
   await rm(project, { recursive: true, force: true })
 })
@@ -90,6 +88,28 @@ test('/memory forget --topic archives the entry and --id removes an archived one
   const missing = await run(root, '/memory forget --id gm-nope')
   expect(missing.kind).toBe('success')
   expect(missing.text).toContain('No global entry with that id')
+})
+
+test('a read-only session can inspect but cannot modify global memory through tools or commands', async () => {
+  const root = await createRoot(mounted)
+  const topic = 'global-server'
+  await seed(root, topic, 'Server alpha is the shared build host.')
+  const before = await run(root, '/memory list')
+  mounted.ctx.provide('sandboxPolicy', {
+    resolve: ({ session }: { session?: Agent['session'] }) => ({
+      mode: session === undefined ? 'danger-full-access' : 'read-only',
+      workspaceRoot: project,
+    }),
+  } as never)
+  const write = await callTool(mounted.ctx, root, 'memory_write', { topic, text: 'Server beta is the shared build host.' })
+  const forget = await callTool(mounted.ctx, root, 'memory_forget', { topic })
+  for (const result of [write, forget]) {
+    expect(result.isError).toBe(true)
+    expect(result.error?.info).toMatchObject({ name: 'FsError', code: 'FS_SANDBOX_DENIED' })
+  }
+  expect(await run(root, '/memory forget --topic global-server')).toMatchObject({ kind: 'error', text: expect.stringContaining('read-only') })
+  expect(await run(root, '/memory list')).toEqual(before)
+  expect((await run(root, '/memory stats')).text).toContain('Archived: 0 entries')
 })
 
 test('/memory refuses the removed summary forms and malformed input', async () => {

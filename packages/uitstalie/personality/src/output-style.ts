@@ -8,10 +8,11 @@
  * @module @deepseek-ai/dsh-personality/output-style
  */
 
-import { dirname, join } from 'node:path'
 import type { Context } from '@deepseek-ai/cordis'
 import { HarnessError } from '@deepseek-ai/dsh-error'
-import type {} from '@deepseek-ai/dsh-store-atom'
+import { readDocument, writeDocument } from '@deepseek-ai/dsh-refresh-core'
+import type { SystemEnvironment } from '@deepseek-ai/dsh-system-environment'
+import { createSystemEnvironment } from '@deepseek-ai/dsh-system-environment/environment'
 import { parse as parseYaml, stringify as stringifyYaml } from 'yaml'
 import { DEFAULT_OUTPUT_STYLE, OUTPUT_STYLE_FILE_NAME, OUTPUT_STYLE_STORE_PATH, SUPERAGENT_OUTPUT_STYLE_FILE_NAME, SUPERAGENT_OUTPUT_STYLE_STORE_PATH } from './defaults.ts'
 import { globalPersonalityPath } from './global-store.ts'
@@ -101,11 +102,15 @@ export class OutputStyleError extends HarnessError {
 /**
  * Absolute path of one output-style slot.
  * @param slot - `super` for the super-root file, ordinary when omitted.
+ * @param environment - environment that owns the Harness home path.
  * @returns the path in the personality directory under the harness home.
  */
-export function outputStylePath(slot: OutputStyleSlot = 'ordinary'): string {
-  return join(
-    dirname(globalPersonalityPath()),
+export function outputStylePath(
+  slot: OutputStyleSlot = 'ordinary',
+  environment: SystemEnvironment = createSystemEnvironment(),
+): string {
+  return environment.join(
+    environment.path.dirname(globalPersonalityPath(environment)),
     slot === 'super' ? SUPERAGENT_OUTPUT_STYLE_FILE_NAME : OUTPUT_STYLE_FILE_NAME,
   )
 }
@@ -153,8 +158,8 @@ export function validateOutputStyle(value: unknown): OutputStyleConfig {
 }
 
 /**
- * Write one output-style slot through the store's opaque version guard.
- * @param ctx - plugin context carrying the global store.
+ * Write one output-style slot through the document service's opaque version guard.
+ * @param ctx - plugin context carrying the global document service.
  * @param slot - slot to write.
  * @param config - validated configuration to serialize.
  * @param expectedVersion - store version the write must still match; omitted for a first create.
@@ -168,7 +173,7 @@ export async function writeOutputStyle(
   expectedVersion?: string,
   signal?: AbortSignal,
 ): Promise<{ readonly path: string; readonly version?: string }> {
-  const written = await ctx.dshStore.writeObserved(undefined, slot === 'super'
+  const written = await writeDocument(ctx, undefined, slot === 'super'
     ? SUPERAGENT_OUTPUT_STYLE_STORE_PATH
     : OUTPUT_STYLE_STORE_PATH, renderOutputStyle(config), {
     scope: 'global',
@@ -176,7 +181,7 @@ export async function writeOutputStyle(
     ...signal === undefined ? {} : { signal },
   })
   return {
-    path: outputStylePath(slot),
+    path: outputStylePath(slot, ctx.systemEnvironment),
     ...written.version === undefined ? {} : { version: written.version },
   }
 }
@@ -199,7 +204,7 @@ export function renderOutputStyle(config: OutputStyleConfig): string {
 
 /**
  * Read one output-style slot; absence returns the seed defaults.
- * @param ctx - plugin context carrying the global store.
+ * @param ctx - plugin context carrying the global document service.
  * @param signal - cancellation for the store read.
  * @param slot - `super` for the super-root file, ordinary when omitted.
  * @returns the slot path, the validated or default configuration, and the opaque store version when the file exists.
@@ -210,15 +215,15 @@ export async function readOutputStyle(
   signal?: AbortSignal,
   slot: OutputStyleSlot = 'ordinary',
 ): Promise<OutputStyleRead> {
-  const read = await ctx.dshStore.readFile(undefined, slot === 'super'
+  const read = await readDocument(ctx, undefined, slot === 'super'
     ? SUPERAGENT_OUTPUT_STYLE_STORE_PATH
     : OUTPUT_STYLE_STORE_PATH, {
     scope: 'global',
     ...signal === undefined ? {} : { signal },
   })
-  if (read.text === undefined) return { path: outputStylePath(slot), config: DEFAULT_OUTPUT_STYLE }
+  if (read.text === undefined) return { path: outputStylePath(slot, ctx.systemEnvironment), config: DEFAULT_OUTPUT_STYLE }
   return {
-    path: outputStylePath(slot),
+    path: outputStylePath(slot, ctx.systemEnvironment),
     config: parseOutputStyle(read.text),
     ...read.version === undefined ? {} : { version: read.version },
   }

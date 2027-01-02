@@ -8,7 +8,7 @@
  */
 
 import type { Context } from '@deepseek-ai/cordis'
-import type {} from '@deepseek-ai/dsh-store-atom'
+import { readDocument, writeDocument } from '@deepseek-ai/dsh-refresh-core'
 
 /** File name of the output-style configuration. */
 export const OUTPUT_STYLE_FILE_NAME = 'OUTPUT_STYLE.yaml'
@@ -66,7 +66,7 @@ export interface SeedResult {
  *
  * An existing file is never overwritten. `PERSONALITY.md` is not created here:
  * a missing profile reads as empty and the first `personality_apply` creates it.
- * @param ctx - plugin context carrying the global store.
+ * @param ctx - plugin context carrying the global document service.
  * @param signal - cancellation for each read and write; omitted means uncancellable.
  * @returns the store-relative paths created by this call in creation order; files already present are omitted.
  */
@@ -77,12 +77,12 @@ export async function seedGlobalPersonalityFiles(ctx: Context, signal?: AbortSig
     [SUPERAGENT_OUTPUT_STYLE_STORE_PATH, DEFAULT_SUPERAGENT_OUTPUT_STYLE_TEXT],
     [WRITING_RULES_STORE_PATH, EMPTY_WRITING_RULES_TEXT],
   ] as const) {
-    const current = await ctx.dshStore.readFile(undefined, path, {
+    const current = await readDocument(ctx, undefined, path, {
       scope: 'global',
       ...signal === undefined ? {} : { signal },
     })
     if (current.text !== undefined) continue
-    await ctx.dshStore.createFile(undefined, path, text, {
+    await writeDocument(ctx, undefined, path, text, {
       scope: 'global',
       ...signal === undefined ? {} : { signal },
     })

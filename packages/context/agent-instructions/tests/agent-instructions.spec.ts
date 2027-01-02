@@ -7,7 +7,6 @@ import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 import { tmpdir } from 'node:os'
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { Context } from '@deepseek-ai/cordis'
-import FeatureService from '@deepseek-ai/dsh-feature'
 import Loader from '@deepseek-ai/cordis-plugin-loader'
 import type { Config as AgentInstructionsConfig } from '@deepseek-ai/dsh-agent-instructions'
 import * as AgentInstructions from '@deepseek-ai/dsh-agent-instructions'
@@ -6731,24 +6730,6 @@ describe('workspace context inbox synchronization', () => {
     }
   })
 
-})
-
-describe('native loader API feature gate', () => {
-  it('publishes agentInstructionsApi only while feature.agentInstructions is enabled', async () => {
-    const disabled = new Context()
-    await disabled.plugin(FeatureService, { agentInstructions: false })
-    await mountAgentInstructions(disabled, { maxBytes: 65536 })
-    expect(disabled.get('agentInstructionsApi')).toBeUndefined()
-    await disabled.fiber.dispose()
-
-    const enabled = new Context()
-    await enabled.plugin(FeatureService, {})
-    await mountAgentInstructions(enabled, { maxBytes: 65536 })
-    const api = enabled.get('agentInstructionsApi')!
-    expect(api.resolved.maxBytes).toBe(65536)
-    expect('resolveConfig' in api).toBe(false)
-    await enabled.fiber.dispose()
-  })
 })
 
 describe('workspace context plugin export shape', () => {

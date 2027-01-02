@@ -1,9 +1,12 @@
 import { ToolExecutionPipeline } from '@deepseek-ai/dsh-tools/pipeline'
 import { executeToolFixture } from '@deepseek-ai/dsh-tool-testkit'
 import * as NativeToolRegistry from '@deepseek-ai/dsh-tool-registry-native'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { Context, type Fiber } from '@deepseek-ai/cordis'
-import FeatureService from '@deepseek-ai/dsh-feature'
+import LocalFileSystem from '@deepseek-ai/dsh-fs-local'
 import { brandString } from '@deepseek-ai/dsh-brand'
 import AgentRegistry, { type Agent } from '@deepseek-ai/dsh-agent'
 import { createUserMessage, type ToolCallId, HarnessError , createMessage } from '@deepseek-ai/dsh-llm'
@@ -236,11 +239,9 @@ async function mount(
   config: ToolSessionQueryConfig = {},
   callerCwd: string | null = '/work',
   enforceTimeout = false,
-  feature: Record<string, boolean> = {},
 ): Promise<Mounted> {
   const ctx = new Context()
   activeContexts.push(ctx)
-  await ctx.use(FeatureService, feature)
   await ctx.use(SessionStore)
   await ctx.use(PersistedSessionDataService)
   await ctx.use(SessionProjectionRegistry)
@@ -655,6 +656,22 @@ describe('workspace authority and lineage redaction', () => {
 
     expect(text(result)).toBe('No prior session matches found.')
     expect(FakeSearch.sessionRequests).toEqual([])
+  })
+
+  it('includes project matches from the caller workspace even when session history has no hit', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'dsh-session-project-'))
+    onTestFinished(async () => { await rm(root, { recursive: true, force: true }) })
+    const cwd = join(root, 'work')
+    const records = join(cwd, '.dsh', 'projects')
+    await mkdir(records, { recursive: true })
+    await mkdir(join(cwd, '.git'))
+    await writeFile(join(records, 'outputs.md'), 'needle in output')
+    const mounted = await mount({}, cwd)
+    await mounted.ctx.use(LocalFileSystem, { cwd: root })
+    FakeSearch.sessionSearch = () => Promise.resolve({ items: [], complete: true })
+    const result = await mounted.call('session_search', { query: 'needle' })
+    expect(text(result)).toContain('No prior session matches found.')
+    expect(text(result)).toContain('- .dsh/projects/outputs.md:1: needle in output')
   })
 
   it('tells the model that an empty result may be partial when stored history is missing', async () => {

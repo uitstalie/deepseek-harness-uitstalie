@@ -338,7 +338,6 @@ const SENTENCE_MODEL_EXPERIENCE: Readonly<Record<string, SentenceContract>> = {
   'packages/experimental/im-telegram-store': { kind: 'none', reason: 'The store keeps chat platform session state that no model request reads.' },
   'packages/uitstalie/llm-plus': { kind: 'indirect', reason: 'The extension contributes model entries to the pi-ai catalog seam; dsh-llm-pi-ai owns request assembly and every model-visible wire detail.' },
   'packages/uitstalie/models-dev': { kind: 'indirect', reason: 'The catalog resolves model routes, harness-shaped defaults, and extra request parameters for LLM consumers, which own the assembled request.' },
-  'packages/uitstalie/store-atom': { kind: 'indirect', reason: 'The store discovers and validates workspace rules that the always-on instruction source renders into the prompt context; the store itself builds no message.' },
   'packages/uitstalie/system-environment': { kind: 'none', reason: 'The service answers host platform, path, and environment questions for other plugins; it constructs no prompt, tool schema, or result text.' },
   'packages/uitstalie/ui-memory': { kind: 'none', reason: 'The settings page edits the memory row volatile fields; the memory provider owns every prompt section, tool schema, and memory write.' },
   'packages/uitstalie/ui-personality': { kind: 'none', reason: 'The settings pages edit output-style and writing-rules files through the personality Remote; the personality provider owns every prompt section and tool.' },

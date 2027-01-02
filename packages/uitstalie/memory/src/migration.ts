@@ -20,7 +20,7 @@
 import { createHash } from 'node:crypto'
 import { copyFile, mkdir, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import { basename, dirname, join, resolve } from 'node:path'
-import { resolveDshHome } from '@deepseek-ai/dsh-home-paths'
+import { createSystemEnvironment } from '@deepseek-ai/dsh-system-environment/environment'
 import { HarnessError } from '@deepseek-ai/dsh-error'
 import { parseMemoryArchiveText, renderMemoryArchiveText } from './archive.ts'
 import {
@@ -337,7 +337,7 @@ const RUN_ID_PATTERN = /^[0-9A-Za-z-]+$/u
 
 /** Absolute harness home for one options object. */
 function homeOf(options: { readonly home?: string }): string {
-  return resolve(options.home ?? resolveDshHome())
+  return resolve(options.home ?? createSystemEnvironment().dshHome())
 }
 
 /** Absolute global memory paths for one home. */

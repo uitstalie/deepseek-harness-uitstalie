@@ -12,13 +12,12 @@ import type { Agent } from '@deepseek-ai/dsh-agent'
 import { LocalFileSystem } from '@deepseek-ai/dsh-fs-local'
 import { SessionId } from '@deepseek-ai/dsh-session'
 import SessionQuery from '@deepseek-ai/dsh-session-query'
-import { createDshStore } from '@deepseek-ai/dsh-store-atom/src/api.ts'
+import * as SystemEnvironmentPlugin from '@deepseek-ai/dsh-system-environment'
 import { mountAgentLoopTestDependencies, mountAgentLoopTestHarness } from '@deepseek-ai/dsh-agent-loop-testkit'
 import Dafeiyu from '@deepseek-ai/dsh-dafeiyu'
 import * as Personality from '../src/api.ts'
 import {
   createPersonalityDocument,
-  globalPersonalityPath,
   renderPersonalityDocument,
 } from '../src/global-store.ts'
 import type { PersonalityEntry } from '../src/global-store.ts'
@@ -29,7 +28,6 @@ let ctx: Context | undefined
 
 afterEach(async () => {
   vi.restoreAllMocks()
-  vi.unstubAllEnvs()
   await ctx?.fiber.dispose()
   ctx = undefined
   if (project !== undefined) await rm(project, { recursive: true, force: true })
@@ -44,7 +42,7 @@ function entry(text: string): PersonalityEntry {
 /** Write one new-format profile. */
 async function writeProfile(entries: readonly PersonalityEntry[]): Promise<void> {
   await mkdir(join(project!, 'home', 'personality'), { recursive: true })
-  await writeFile(globalPersonalityPath(), renderPersonalityDocument(createPersonalityDocument(entries)), 'utf8')
+  await writeFile(join(project!, 'home', 'personality', 'PERSONALITY.md'), renderPersonalityDocument(createPersonalityDocument(entries)), 'utf8')
 }
 
 /** Read the rendered profile section for one agent. */
@@ -56,12 +54,11 @@ async function profileText(context: Context, root: Agent): Promise<string> {
 test('does not register a filesystem watcher', async () => {
   project = await mkdtemp(join(tmpdir(), 'dsh-personality-watch-'))
   await mkdir(join(project, '.git'), { recursive: true })
-  vi.stubEnv('DSH_HOME', join(project, 'home'))
   await writeProfile([entry('旧文本。')])
   ctx = new Context()
   await mountAgentLoopTestDependencies(ctx)
   await ctx.plugin(LocalFileSystem, { cwd: project })
-  ctx.provide('dshStore', createDshStore(ctx, false))
+  await ctx.plugin(SystemEnvironmentPlugin, { env: { DSH_HOME: join(project, 'home') } })
   await ctx.plugin(Dafeiyu)
   // @ts-expect-error -- the package default export is an abstract service class; Cordis instantiates it.
   await ctx.plugin(SessionQuery, {})
@@ -78,12 +75,11 @@ test('does not register a filesystem watcher', async () => {
 test('a live agent keeps its bundle and a later agent sees the edited file', async () => {
   project = await mkdtemp(join(tmpdir(), 'dsh-personality-watch-'))
   await mkdir(join(project, '.git'), { recursive: true })
-  vi.stubEnv('DSH_HOME', join(project, 'home'))
   await writeProfile([entry('旧文本。')])
   ctx = new Context()
   await mountAgentLoopTestDependencies(ctx)
   await ctx.plugin(LocalFileSystem, { cwd: project })
-  ctx.provide('dshStore', createDshStore(ctx, false))
+  await ctx.plugin(SystemEnvironmentPlugin, { env: { DSH_HOME: join(project, 'home') } })
   await ctx.plugin(Dafeiyu)
   // @ts-expect-error -- the package default export is an abstract service class; Cordis instantiates it.
   await ctx.plugin(SessionQuery, {})

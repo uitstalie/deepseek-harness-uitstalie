@@ -54,7 +54,6 @@ import * as SkillToolPlugin from '@deepseek-ai/dsh-tool-skill'
 import * as StorageDomainPlugin from '@deepseek-ai/dsh-storage-domain'
 import * as StorageJsonPlugin from '@deepseek-ai/dsh-storage-json'
 import * as StoragePlugin from '@deepseek-ai/dsh-storage'
-import * as StoreAtomPlugin from '@deepseek-ai/dsh-store-atom'
 import * as SubagentForkPlugin from '@deepseek-ai/dsh-subagent-fork-in-process'
 import * as SubagentRuntimePlugin from '@deepseek-ai/dsh-subagent'
 import * as SubagentSpawnPlugin from '@deepseek-ai/dsh-subagent-spawn-in-process'
@@ -86,12 +85,12 @@ import * as WebPlugin from '@deepseek-ai/dsh-web'
 import * as WorkingDirectory from '@deepseek-ai/dsh-working-directory'
 import * as WorkspaceRegistryPlugin from '@deepseek-ai/dsh-workspace'
 import * as AttachmentLocalPlugin from '@deepseek-ai/dsh-attachment-local'
-import { mkdtemp, writeFile } from 'node:fs/promises'
+import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { expect, test } from 'vitest'
+import { expect, onTestFinished, test } from 'vitest'
 
 const MODULES: Record<string, unknown> = {
   '@deepseek-ai/dsh-progress-updates': ProgressUpdatesPlugin,
@@ -146,7 +145,6 @@ const MODULES: Record<string, unknown> = {
   '@deepseek-ai/dsh-tool-cordis': ToolCordisPlugin,
   '@deepseek-ai/dsh-tool-present': PresentPlugin,
   '@deepseek-ai/dsh-tool-document': ToolDocumentPlugin,
-  '@deepseek-ai/dsh-store-atom': StoreAtomPlugin,
   '@deepseek-ai/dsh-tool-writing-lint': ToolWritingLintPlugin,
   '@deepseek-ai/dsh-token-meter': TokenMeterPlugin,
   '@deepseek-ai/dsh-user-questions': UserQuestionsPlugin,
@@ -168,8 +166,6 @@ const MODULES: Record<string, unknown> = {
   '@deepseek-ai/dsh-workspace': WorkspaceRegistryPlugin,
   '@deepseek-ai/dsh-jobs-local': JobsLocalPlugin,
 }
-
-const CONTEXTS: Context[] = []
 
 const MODULE_HOOKS = {
   version: 'v2' as const,
@@ -243,7 +239,6 @@ const SUPPORT = [
   '  config:',
   '    backend: json',
   "- name: '@deepseek-ai/dsh-workspace'",
-  "- name: '@deepseek-ai/dsh-store-atom'",
   "- name: '@deepseek-ai/dsh-tool-writing-lint'",
   "- name: '@deepseek-ai/dsh-agent'",
   "- name: '@deepseek-ai/dsh-agent-loop'",
@@ -299,13 +294,15 @@ interface WireReading {
  * Agent, and return its wire tool names beside the unrestricted registrations.
  */
 async function wireOf(presetId: string, baseFile: string, derivedFile: string): Promise<WireReading> {
-  const root = await mkdtemp(join(tmpdir(), 'dsh-wire-faces-'))
+  // The included preset evaluates its skill path with createRequire(baseUrl) beside the config.
+  const root = await mkdtemp(join(import.meta.dirname, '../packages/bundle/web-app/node_modules/.wire-faces-'))
+  onTestFinished(() => rm(root, { recursive: true, force: true }))
   const configPath = join(root, 'cordis.yml')
   const rows = [baseFile, derivedFile].flatMap(file => [...insertedRows(file)])
   await writeFile(configPath, [...SUPPORT, stringifyEntryYaml(rows)].join('\n'))
 
   const ctx = new Context()
-  CONTEXTS.push(ctx)
+  onTestFinished(() => ctx.fiber.dispose())
   ctx.baseUrl = pathToFileURL(root).href + '/'
   await ctx.plugin(Loader)
   ctx.loader.builtins.include = Include

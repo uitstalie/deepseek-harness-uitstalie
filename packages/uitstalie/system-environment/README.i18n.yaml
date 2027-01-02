@@ -3,14 +3,14 @@
 # After editing either side, bring the other along and re-record with:
 #   pnpm run verify-translation-pairing --write packages/uitstalie/system-environment/README.md
 /:
-  en: 06728ede5b8739ae
-  zh: 06728ede5b8739ae
+  en: 917f749cfe6b9ddc
+  zh: 13952677c188fb3d
 /deepseek-ai-dsh-system-environment:
   en: ca81ae8c3691e2da
   zh: c09de9f47a0d78b6
 /deepseek-ai-dsh-system-environment/summary:
-  en: a69c7275d263eedc
-  zh: e5aeb1284563f1b3
+  en: 87183b3f348b020e
+  zh: 74ce2ebfacfc1be6
 /deepseek-ai-dsh-system-environment/table-of-contents:
   en: 122f0d41696980b1
   zh: 528864635b577290
@@ -18,17 +18,17 @@
   en: fe3052c4d92424a9
   zh: 38a9b20f80c62bd8
 /deepseek-ai-dsh-system-environment/understand-the-implementation:
-  en: 5f5ea7279e34be39
-  zh: 8532646e5e7af223
+  en: 9249d895f21318de
+  zh: 9ab24a40665c6b71
 /deepseek-ai-dsh-system-environment/model-experience:
-  en: 299213931bbdecf6
-  zh: 4f3bcabb28944257
+  en: 20978a6aabe6e2c5
+  zh: 081f3658a5dbc942
 /deepseek-ai-dsh-system-environment/model-experience/kv-cache-effect:
   en: 6eb232d5c333a2d1
   zh: fba17b2759b7c1c9
 /deepseek-ai-dsh-system-environment/known-limitations-and-deferred-work:
-  en: dd1ffda9bc02408b
-  zh: 951745b001407f23
+  en: 5e87167630186c25
+  zh: 219795352ea067ab
 /deepseek-ai-dsh-system-environment/known-limitations-and-deferred-work/dev-note:
   en: 0a1253c6f7b5e8b9
   zh: 9f56528562c7c914

@@ -1,7 +1,7 @@
 /**
  * Real-composition harness shared by the memory provider specs: the real agent
  * loop, agent and session registries, tool runtime, session query service, local
- * filesystem, `.dsh` store, local job registry, and the dafeiyu organizer with
+ * filesystem, system environment, local job registry, and the dafeiyu organizer with
  * the memory capability mounted.
  *
  * Only the search backend is substituted: it has no index, so session search
@@ -25,7 +25,7 @@ import type {
   SessionSearchPage,
   SessionSearchRequest,
 } from '@deepseek-ai/dsh-session-query'
-import { createDshStore } from '@deepseek-ai/dsh-store-atom/src/api.ts'
+import * as SystemEnvironment from '@deepseek-ai/dsh-system-environment'
 import {
   mountAgentLoopTestDependencies,
   mountAgentLoopTestHarness,
@@ -106,7 +106,7 @@ export async function mountMemory(
     await ctx.plugin(LocalJobRegistry, {})
     if (options.controller !== false) ctx.jobs.attachController('memory-test')
   }
-  ctx.provide('dshStore', createDshStore(ctx, false))
+  await ctx.plugin(SystemEnvironment, { env: { DSH_HOME: join(project, 'home') } })
   await ctx.plugin(Dafeiyu)
   let captured: Config | undefined
   const memoryPlugin = {

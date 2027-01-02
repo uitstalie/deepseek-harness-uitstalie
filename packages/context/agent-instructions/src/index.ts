@@ -6,8 +6,6 @@
  */
 
 import type {} from '@deepseek-ai/dsh-working-directory'
-import type {} from '@deepseek-ai/dsh-feature'
-import { FEATURE_SERVICE, AGENT_INSTRUCTIONS_API_SERVICE } from '@deepseek-ai/dsh-feature/constant'
 import type { Context } from '@deepseek-ai/cordis'
 import * as nodePath from 'node:path'
 import { isDeepStrictEqual } from 'node:util'
@@ -18,7 +16,7 @@ import type { Session, UserMessage } from '@deepseek-ai/dsh-session'
 import type { ToolHostTarget, ToolExecution, ToolExecutionResult, ToolExecutionToken } from '@deepseek-ai/dsh-tools'
 import type {} from '@deepseek-ai/dsh-exec-host-policy'
 import { Config, resolveConfig, workspaceBaselineIdentity, type ResolvedConfig } from './config.ts'
-import { executionHostHomeFiles, findProjectRoot, loadBaselineInstructionSet, type ExecutionHostFiles } from './files.ts'
+import { executionHostHomeFiles, loadBaselineInstructionSet, type ExecutionHostFiles } from './files.ts'
 import { trimmedInstructionDigest } from './digest.ts'
 import {
   applyInstructionVersionUpdates,
@@ -51,7 +49,6 @@ import {
 } from './snapshot.ts'
 
 export { Config, name }
-export type { ResolvedConfig } from './config.ts'
 /** Services required by workspace instruction projection. */
 export const inject = ['agents', 'workingDirectory']
 export {
@@ -65,30 +62,6 @@ export type {
 } from './files.ts'
 export { renderAgentInstructions } from './render.ts'
 export type { RenderedAgentInstructions, TruncatedInstruction } from './render.ts'
-
-// BEGIN uitstalie-deepseek-flash, 2026/11/16, DH-311, expose baseline loader operations to the branch plus loader
-/**
- * Reusable loader operations for the branch's plus loader, which decorates the
- * baseline this service produced without importing its implementation module.
- */
-export interface AgentInstructionsApi {
-  /** Native baseline state and file-discovery helpers used during one pre-step. */
-  readonly baselineInstructionState: typeof baselineInstructionState
-  /** Locate the project root for the current working directory. */
-  readonly findProjectRoot: typeof findProjectRoot
-  /** The native loader's resolved configuration; the only source for a decorator's discovery and budget values. */
-  readonly resolved: ResolvedConfig
-  /** Identify the baseline this loader publishes for one workspace. */
-  readonly workspaceBaselineIdentity: typeof workspaceBaselineIdentity
-}
-// END uitstalie-deepseek-flash
-
-declare module '@deepseek-ai/cordis' {
-  interface Context {
-    /** Loader operations published by the native agent-instructions plugin. */
-    agentInstructionsApi: AgentInstructionsApi
-  }
-}
 
 function visibleBaselineSource(
   agent: Agent,
@@ -205,17 +178,6 @@ function filePathFromExecution(exec: ToolExecution): string | undefined {
 
 export function apply(ctx: Context, config: Config): void {
   const resolved: ResolvedConfig = resolveConfig(config)
-  // BEGIN uitstalie-deepseek-flash, 2026/12/27, feature gate: the plus-loader API is branch code
-  const featureEnabled = ctx.get(FEATURE_SERVICE)?.isEnabled('agentInstructions') === true
-  if (featureEnabled) {
-    ctx.provide(AGENT_INSTRUCTIONS_API_SERVICE, Object.freeze({
-      baselineInstructionState,
-      findProjectRoot,
-      resolved,
-      workspaceBaselineIdentity,
-    }))
-  }
-  // END uitstalie-deepseek-flash
   const instructionVersions: InstructionVersionCache = new WeakMap()
   const baselinePreparations = new WeakMap<Session, BaselinePreparation>()
   const projectionLifecycle = new AbortController()

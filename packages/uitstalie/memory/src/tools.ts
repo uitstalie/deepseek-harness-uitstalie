@@ -15,6 +15,7 @@
  */
 
 import type { Context } from '@deepseek-ai/cordis'
+import { resolveSessionStorePolicy } from '@deepseek-ai/dsh-refresh-core'
 import type { Session } from '@deepseek-ai/dsh-session'
 import { defineTool, ToolArgsError, ToolContextUnavailableError } from '@deepseek-ai/dsh-tools'
 import type { ToolDefinition } from '@deepseek-ai/dsh-tools'
@@ -35,7 +36,7 @@ const TOPIC_DESCRIPTION = `One of the closed global topics: ${GLOBAL_MEMORY_TOPI
 
 /**
  * Build the global memory tool definitions for one root agent.
- * @param ctx - context carrying `dshStore`.
+ * @param ctx - context with `fs` and `systemEnvironment`.
  * @param options - optional shared refresh_global tool instance and candidate TTL.
  * @returns the memory tools, in registration order.
  */
@@ -110,7 +111,7 @@ function defineMemoryWriteTool(ctx: Context): ToolDefinition {
     },
     async execute(args, exec) {
       const session = requireSession(exec.agent?.session, 'memory_write')
-      // The store classifies before it reads a file, so a refused entry never reaches the filesystem.
+      resolveSessionStorePolicy(ctx, session)
       const written = await writeGlobalEntry(ctx, {
         topic: assertGlobalTopic(args.topic),
         text: args.text,
@@ -172,10 +173,11 @@ function defineMemoryForgetTool(ctx: Context): ToolDefinition {
       },
     },
     async execute(args, exec) {
-      requireSession(exec.agent?.session, 'memory_forget')
+      const session = requireSession(exec.agent?.session, 'memory_forget')
       if (args.topic === undefined && args.entryId === undefined) {
         throw new ToolArgsError(['one of `topic` or `entryId` is required; global memory has no session filters'])
       }
+      resolveSessionStorePolicy(ctx, session)
       const result = await forgetGlobalEntries(ctx, {
         ...args.topic === undefined ? {} : { topic: args.topic },
         ...args.entryId === undefined ? {} : { entryId: args.entryId },

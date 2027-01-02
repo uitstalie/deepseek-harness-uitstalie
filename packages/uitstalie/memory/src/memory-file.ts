@@ -8,11 +8,10 @@
  * summary entries. Text outside the managed block is hand-written and preserved
  * byte-for-byte, while the managed block is provider-owned and rewritten.
  *
- * Reads and writes go through `ctx.dshStore`, which owns `.dsh` path resolution
- * and confinement; this module never assembles a `.dsh` path itself. Writes are
+ * The shared document functions resolve and confine `.dsh` paths. Writes are
  * version-guarded: the version read before composing the next text is required
- * by the write, and one conflicting write is retried after a re-read before the
- * failure surfaces. The same module applies the window planner's tier migrations
+ * by the write. A retry against changed content must compose a fresh document.
+ * The same module applies the window planner's tier migrations
  * in one batch write and records each surface checkpoint's seq.
  * @module @deepseek-ai/dsh-memory/memory-file
  */
@@ -22,7 +21,7 @@ import { HarnessError } from '@deepseek-ai/dsh-error'
 import type { Session } from '@deepseek-ai/dsh-session'
 import { FsError } from '@deepseek-ai/dsh-fs'
 import { parse as parseYaml } from 'yaml'
-import type { StoreObservedWriteOptions } from '@deepseek-ai/dsh-store-atom'
+import { readDocument, writeDocument, type DocumentWriteOptions } from '@deepseek-ai/dsh-refresh-core'
 import { appendMemoryArchive } from './archive.ts'
 import { replaceSurfaceRange } from './checkpoint.ts'
 import {
@@ -580,8 +579,8 @@ export function renderMemoryDocument(document: MemoryDocument): string {
 
 /**
  * Read the workspace MEMORY.md. A missing file is not an error: the caller
- * composes a new document and writes it without a version guard.
- * @param ctx - context carrying `dshStore`.
+ * can create a document only if the path is still absent.
+ * @param ctx - context with `fs` and `systemEnvironment`.
  * @param session - session whose project owns the file.
  * @param signal - cancellation for the store read.
  * @returns the path plus the parsed document and version when the file exists.
@@ -592,7 +591,7 @@ export async function readMemoryDocument(
   session: Session,
   signal?: AbortSignal,
 ): Promise<MemoryDocumentRead> {
-  const read = await ctx.dshStore.readFile(session, MEMORY_STORE_PATH, signalOptions(signal))
+  const read = await readDocument(ctx, session, MEMORY_STORE_PATH, { signal })
   if (read.text === undefined) return { path: read.path }
   return {
     path: read.path,
@@ -658,7 +657,7 @@ export function summaryPaused(document: MemoryDocument | undefined): boolean {
 
 /**
  * Read the summary edit history. A missing file is an empty history.
- * @param ctx - context carrying `dshStore`.
+ * @param ctx - context with `fs` and `systemEnvironment`.
  * @param session - session whose project owns the file.
  * @param signal - cancellation for the store read.
  * @returns the recorded edits, oldest first.
@@ -669,14 +668,14 @@ export async function readMemorySummaryHistory(
   session: Session,
   signal?: AbortSignal,
 ): Promise<readonly MemorySummaryHistoryRecord[]> {
-  const read = await ctx.dshStore.readFile(session, MEMORY_HISTORY_STORE_PATH, signalOptions(signal))
+  const read = await readDocument(ctx, session, MEMORY_HISTORY_STORE_PATH, { signal })
   if (read.text === undefined) return Object.freeze([])
   return parseSummaryHistory(read.text)
 }
 
 /**
  * Pause or resume the automatic summary job and persist the choice in MEMORY.md.
- * @param ctx - context carrying `dshStore`.
+ * @param ctx - context with `fs` and `systemEnvironment`.
  * @param session - session whose project owns the file.
  * @param paused - whether future completed turns skip summarization.
  * @param signal - cancellation for the reads and write.
@@ -702,12 +701,12 @@ export async function setMemorySummaryPaused(
       frame: document.frame,
     })
   const written = await writeNextMemoryDocument(ctx, session, next, current.version, signal, options)
-  return { path: written.path, ...written.version === undefined ? {} : { version: written.version }, paused }
+  return { path: written.path, version: written.version, paused }
 }
 
 /**
  * Replace one summary entry's text and record the change for rollback.
- * @param ctx - context carrying `dshStore`.
+ * @param ctx - context with `fs` and `systemEnvironment`.
  * @param session - session whose project owns the file.
  * @param target - the session and turn whose entry is edited.
  * @param text - the new single-line text.
@@ -729,7 +728,7 @@ export async function editMemorySummary(
 
 /**
  * Restore the text recorded by the latest edit of one summary entry.
- * @param ctx - context carrying `dshStore`.
+ * @param ctx - context with `fs` and `systemEnvironment`.
  * @param session - session whose project owns the file.
  * @param target - the session and turn whose entry is restored.
  * @param signal - cancellation for the reads and writes.
@@ -809,7 +808,7 @@ async function applySummaryChange(
   }
   return {
     path: written.path,
-    ...written.version === undefined ? {} : { version: written.version },
+    version: written.version,
     sessionId,
     turn: target.turn,
     tier: located.section.tier,
@@ -824,7 +823,7 @@ async function applySummaryChange(
  *
  * This is the `/memory prune` path: unlike the implicit retention on every append, it runs only
  * when a human asks for it and reports the counts.
- * @param ctx - context carrying `dshStore`.
+ * @param ctx - context with `fs` and `systemEnvironment`.
  * @param session - session whose project owns the file.
  * @param target - the session to prune and the entry cap; defaults to the calling session and the
  *   append options' cap.
@@ -868,7 +867,7 @@ export async function pruneMemorySession(
   const written = await writeNextMemoryDocument(ctx, session, pruned.document, current.version, signal, options)
   return {
     path: written.path,
-    ...written.version === undefined ? {} : { version: written.version },
+    version: written.version,
     sessionId,
     duplicates: pruned.duplicates,
     overCap: pruned.overCap,
@@ -914,16 +913,16 @@ export interface MemoryForgetResult {
  *
  * The filter is conjunctive: an entry must match every supplied condition. A filter without any
  * condition is refused, because an accidental empty filter would otherwise erase the workspace's
- * memory. The write keeps the version guard and one stale retry, and entries are dropped from the
- * managed block and the frontmatter turn index together.
- * @param ctx - context carrying `dshStore`.
+ * memory. A guarded write removes entries from the managed block and frontmatter turn index
+ * together. A concurrent edit invalidates the prepared document.
+ * @param ctx - context with `fs` and `systemEnvironment`.
  * @param session - session whose project owns the file; its id is the default target.
  * @param filter - session scope and matching conditions.
  * @param signal - cancellation for the reads and write.
  * @param options - window thresholds for a missing document and the body budget.
  * @returns what was removed and what remains.
  * @throws MemoryDocumentError when the filter is empty, invalid, or MEMORY.md is missing.
- * @throws FsError when the guarded write fails twice or the store refuses the write.
+ * @throws FsError when the source version changes or the filesystem refuses the write.
  */
 export async function forgetMemoryEntries(
   ctx: Context,
@@ -1006,7 +1005,7 @@ export async function forgetMemoryEntries(
   const written = await writeNextMemoryDocument(ctx, session, next, current.version, signal, options)
   return {
     path: written.path,
-    ...written.version === undefined ? {} : { version: written.version },
+    version: written.version,
     removed: removed.length,
     remaining: countSessionEntries(next, targetIds),
     sessions: [...targetIds],
@@ -1085,14 +1084,14 @@ export interface MemoryResolveStoreResult {
 /**
  * Resolve entries explicitly: archive them, remove them from the active block,
  * and write MEMORY.md under the version guard.
- * @param ctx - context carrying `dshStore`.
+ * @param ctx - context with `fs` and `systemEnvironment`.
  * @param session - session whose project owns the files; the default target.
  * @param filter - session, kind, and the turn/tag/all narrowing condition.
  * @param signal - cancellation for the reads and write.
  * @param options - window thresholds and the body budget.
  * @returns what was archived and what remains.
  * @throws MemoryDocumentError when the filter is under-specified or MEMORY.md is missing.
- * @throws FsError when the guarded write fails twice or the store refuses the write.
+ * @throws FsError when the source version changes or the filesystem refuses the write.
  */
 export async function resolveMemoryEntriesInStore(
   ctx: Context,
@@ -1133,7 +1132,7 @@ export async function resolveMemoryEntriesInStore(
   const written = await writeNextMemoryDocument(ctx, session, next, current.version, signal, options)
   return {
     path: written.path,
-    ...written.version === undefined ? {} : { version: written.version },
+    version: written.version,
     removed: resolved.removed,
     remaining,
     records: resolved.records,
@@ -1162,7 +1161,7 @@ function locateSummaryEntry(
   )
 }
 
-/** Re-render and write one document, retrying once after a stale-version refusal. */
+/** Retry a prepared edit only if its original version still matches. */
 async function writeNextMemoryDocument(
   ctx: Context,
   session: Session,
@@ -1170,24 +1169,18 @@ async function writeNextMemoryDocument(
   expected: string | undefined,
   signal: AbortSignal | undefined,
   options: MemoryAppendOptions,
-): Promise<{ readonly path: string; readonly version?: string }> {
+): Promise<{ readonly path: string; readonly version: string }> {
   const maxBytes = options.maxBytes ?? DEFAULT_MEMORY_MAX_BYTES
   assertBodyBudget(document, maxBytes)
-  const write = async (version: string | undefined): Promise<{ readonly path: string; readonly version?: string }> => {
-    const written = await ctx.dshStore.writeObserved(
-      session,
-      MEMORY_STORE_PATH,
-      renderMemoryDocument(document),
-      writeOptions(signal, version),
-    )
-    return { path: written.path, ...written.version === undefined ? {} : { version: written.version } }
-  }
+  const text = renderMemoryDocument(document)
+  const write = () => writeDocument(ctx, session, MEMORY_STORE_PATH, text, writeOptions(signal, expected))
   try {
-    return await write(expected)
+    return await write()
   } catch (error: unknown) {
     if (!isStaleVersion(error)) throw error
     const reread = await readMemoryDocument(ctx, session, signal)
-    return await write(reread.version)
+    if (reread.version !== expected) throw error
+    return await write()
   }
 }
 
@@ -1198,10 +1191,11 @@ async function appendSummaryHistory(
   record: MemorySummaryHistoryRecord,
   signal?: AbortSignal,
 ): Promise<void> {
-  const read = await ctx.dshStore.readFile(session, MEMORY_HISTORY_STORE_PATH, signalOptions(signal))
+  const read = await readDocument(ctx, session, MEMORY_HISTORY_STORE_PATH, { signal })
   const records = read.text === undefined ? [] : parseSummaryHistory(read.text)
   const next = [...records, record].slice(-MEMORY_HISTORY_LIMIT)
-  await ctx.dshStore.writeObserved(
+  await writeDocument(
+    ctx,
     session,
     MEMORY_HISTORY_STORE_PATH,
     `${JSON.stringify(next, null, 2)}\n`,
@@ -1294,7 +1288,7 @@ async function archiveContained(
  * Cleanup and retention removals are archived in order. If cleanup entries cannot be archived,
  * the composed document is written unchanged. If retention entries cannot be archived, the
  * untrimmed document is written; the caller's body-budget check decides whether that is possible.
- * @param ctx - context carrying the store.
+ * @param ctx - context with `fs` and `systemEnvironment`.
  * @param session - session whose project owns the files.
  * @param composed - document before cleanup.
  * @param cleaned - cleanup result and its removals.
@@ -1390,7 +1384,7 @@ async function cleanupForAppend(
 
 /**
  * Retain, archive, and write one composed memory document, retrying once after a stale-version conflict.
- * @param ctx - context carrying `dshStore`.
+ * @param ctx - context with `fs` and `systemEnvironment`.
  * @param session - session the document belongs to.
  * @param options - window thresholds, body budget, and cleanup settings.
  * @param signal - cancellation for the store reads and write.
@@ -1425,7 +1419,8 @@ async function appendComposedDocument(
     const retained = retainDocument(cleaned.document, session.id, window, maxBytes, maxEntries, protect)
     const archived = await archiveWrite(ctx, session, composed, cleaned, retained, signal)
     assertBodyBudget(archived.document, maxBytes)
-    const written = await ctx.dshStore.writeObserved(
+    const written = await writeDocument(
+      ctx,
       session,
       MEMORY_STORE_PATH,
       renderMemoryDocument(archived.document),
@@ -1434,7 +1429,7 @@ async function appendComposedDocument(
     return {
       path: written.path,
       evictions: archived.evictions,
-      ...written.version === undefined ? {} : { version: written.version },
+      version: written.version,
       ...cleaned.failure === undefined ? {} : { cleanup: cleaned.failure },
     }
   }
@@ -1455,7 +1450,7 @@ async function appendComposedDocument(
  * and same-turn deduplication archive entries without failing the write. The
  * write is version-guarded against the text that was read, and one
  * `FS_STALE_VERSION` conflict is retried after a re-read.
- * @param ctx - context carrying `dshStore`.
+ * @param ctx - context with `fs` and `systemEnvironment`.
  * @param session - session the entry belongs to; its project owns the file.
  * @param entry - the entry and the turn it summarizes.
  * @param signal - cancellation for the store read and write.
@@ -1502,7 +1497,7 @@ export async function appendMemoryEntry(
  * turns may share one detail section. Cleanup, retention, archive, and the
  * write happen once, so a failure before the write leaves every turn pending
  * and no partial batch in the file.
- * @param ctx - context carrying `dshStore`.
+ * @param ctx - context with `fs` and `systemEnvironment`.
  * @param session - session the summaries belong to.
  * @param summaries - validated entry groups for the batch turns.
  * @param signal - cancellation for the reads and write.
@@ -1568,7 +1563,7 @@ export async function appendTurnSummaries(
  * and tier, and the write is version-guarded exactly like
  * {@link appendMemoryEntry}: one stale-version conflict is retried after a
  * re-read.
- * @param ctx - context carrying `dshStore`.
+ * @param ctx - context with `fs` and `systemEnvironment`.
  * @param session - session the summary belongs to; its project owns the file.
  * @param summary - the turn, its seq range, and its validated entries.
  * @param signal - cancellation for the store read and write.
@@ -1622,7 +1617,7 @@ export async function appendTurnSummary(
  * block the other ranges. One stale-version conflict re-reads and applies the
  * plan once more; surface replacements already made are reused by their window,
  * so they are not appended twice.
- * @param ctx - context carrying the store, session query, and logger.
+ * @param ctx - context with `fs`, `systemEnvironment`, session query, and logger.
  * @param session - session whose turns are migrated.
  * @param currentTurn - latest completed turn of that session.
  * @param compress - model callback that turns one detail section into a brief.
@@ -1681,7 +1676,8 @@ export async function migrateMemoryTiers(
     const archived = await archiveContained(ctx, session, retained.archive, undefined)
     const document = archived ? next : retained.untrimmed
     assertBodyBudget(document, maxBytes)
-    const written = await ctx.dshStore.writeObserved(
+    const written = await writeDocument(
+      ctx,
       session,
       MEMORY_STORE_PATH,
       renderMemoryDocument(document),
@@ -1694,7 +1690,7 @@ export async function migrateMemoryTiers(
       forgotten: plan.toForget.length,
       retried,
       evictions: archived ? retained.evictions : [],
-      ...written.version === undefined ? {} : { version: written.version },
+      version: written.version,
     }
   }
   try {
@@ -3157,15 +3153,10 @@ function requireTier(value: unknown, subject: string): MemoryTier {
   throw new MemoryDocumentError(`${subject}.tier must be "detail" or "brief"`, 'INVALID_DOCUMENT')
 }
 
-/** Build store call options without an undefined signal. */
-function signalOptions(signal: AbortSignal | undefined): { signal?: AbortSignal } {
-  return signal === undefined ? {} : { signal }
-}
-
-/** Build write options without undefined fields. */
-function writeOptions(signal: AbortSignal | undefined, expected: string | undefined): StoreObservedWriteOptions {
+/** Omit the expected version for create-only writes. */
+function writeOptions(signal: AbortSignal | undefined, expected: string | undefined): DocumentWriteOptions {
   return {
-    ...signal === undefined ? {} : { signal },
+    signal,
     ...expected === undefined ? {} : { expected },
   }
 }

@@ -19,7 +19,7 @@ import Dafeiyu from '@deepseek-ai/dsh-dafeiyu'
 import type { ToolExecutionResult } from '@deepseek-ai/dsh-tools'
 import { WorkspaceId, type EnvironmentId } from '@deepseek-ai/dsh-workspace'
 import * as Refresh from '../src/index.ts'
-import { PROJECT_OVERVIEW_PASSED_MESSAGE } from '../src/index.ts'
+import { PROJECT_OVERVIEW_PASSED_MESSAGE } from '../src/project-overview.ts'
 import type { RefreshItemRegistration } from '../src/index.ts'
 
 const AGENTS_VALID = [

@@ -30,7 +30,6 @@
     "paths": {
       "@deepseek-ai/dsh-desktop-publisher/*": ["./apps/desktop-publisher/src/*"],
       "@deepseek-ai/dsh-feature/constant": ["./packages/core/feature/src/constant.ts"],
-      "@deepseek-ai/dsh-store-atom/namespaces": ["./packages/uitstalie/store-atom/src/namespaces.ts"],
       "@deepseek-ai/dsh-workspace-storage/api": ["./packages/workspace/workspace-storage/src/api.ts"],
       "@deepseek-ai/dsh-home-backup/operations": ["./packages/uitstalie/home-backup/src/operations.ts"],
       "@deepseek-ai/dsh-client-script-realm": ["./packages/client/script-realm/src/index.ts"],
@@ -317,6 +316,7 @@
       "@deepseek-ai/dsh-llm-pi-ai/provider": ["./packages/llm/llm-pi-ai/src/provider-row.ts"],
       "@deepseek-ai/dsh-user-approval/types": ["./packages/interaction/user-approval/src/types.ts"],
       "@deepseek-ai/dsh-user-questions/types": ["./packages/interaction/user-questions/src/types.ts"],
+      "@deepseek-ai/dsh-agent/preset": ["./packages/core/agent/src/preset.ts"],
       "@deepseek-ai/dsh-agent/types": ["./packages/core/agent/src/types.ts"],
       "@deepseek-ai/dsh-agent/brand": ["./packages/core/agent/src/brand.ts"],
       "@deepseek-ai/dsh-headless/startup": ["./packages/bundle/headless/src/startup.ts"],
@@ -579,6 +579,7 @@
       // BEGIN uitstalie-k3, 2026/12/24, persona-card 管理 wire 类型子路径别名（typert 远程边界）
       "@deepseek-ai/dsh-persona-card/types": ["./packages/uitstalie/persona-card/src/admin-types.ts"],
       // END uitstalie-k3
+      "@deepseek-ai/dsh-system-environment/environment": ["./packages/uitstalie/system-environment/src/api.ts"],
       "@deepseek-ai/dsh-system-environment/src/*": ["./packages/uitstalie/system-environment/src/*"],
       // END uitstalie-k3
       // BEGIN uitstalie-deepseek-flash, 2026/12/06, P35, 子路径入口（agent-preset/tool-defer）由组合配置引用，生成器不推断子路径，手写别名让 tsx 源码启动不依赖 lib/
@@ -632,7 +633,6 @@
       "@deepseek-ai/dsh-agent": ["./packages/core/agent/src"],
       "@deepseek-ai/dsh-agent-default-model": ["./packages/core/agent-default-model/src"],
       "@deepseek-ai/dsh-agent-instructions": ["./packages/context/agent-instructions/src"],
-      "@deepseek-ai/dsh-agent-instructions-plus": ["./packages/uitstalie/agent-instructions-plus/src"],
       "@deepseek-ai/dsh-agent-loop": ["./packages/core/agent-loop/src"],
       "@deepseek-ai/dsh-agent-loop-testkit": ["./packages/test-support/agent-loop-testkit/src"],
       "@deepseek-ai/dsh-agent-preset": ["./packages/preset/agent-preset/src"],
@@ -822,7 +822,6 @@
       "@deepseek-ai/dsh-storage-domain": ["./packages/storage/storage-domain/src"],
       "@deepseek-ai/dsh-storage-json": ["./packages/storage/storage-json/src"],
       "@deepseek-ai/dsh-storage-sqlite": ["./packages/storage/storage-sqlite/src"],
-      "@deepseek-ai/dsh-store-atom": ["./packages/uitstalie/store-atom/src"],
       "@deepseek-ai/dsh-subagent": ["./packages/subagent/subagent/src"],
       "@deepseek-ai/dsh-subagent-acp": ["./packages/subagent/subagent-acp/src"],
       "@deepseek-ai/dsh-subagent-claude-code": ["./packages/subagent/subagent-claude-code/src"],
@@ -853,7 +852,6 @@
       "@deepseek-ai/dsh-tool-cordis": ["./packages/extensions/tool-cordis/src"],
       "@deepseek-ai/dsh-tool-cua": ["./packages/computer-use/tool-cua/src"],
       "@deepseek-ai/dsh-tool-document": ["./packages/document/tool-document/src"],
-      "@deepseek-ai/dsh-tool-dsh-store": ["./packages/uitstalie/tool-dsh-store/src"],
       "@deepseek-ai/dsh-tool-fs": ["./packages/fs/tool-fs/src"],
       "@deepseek-ai/dsh-tool-fs-search": ["./packages/fs/tool-fs-search/src"],
       "@deepseek-ai/dsh-tool-goal": ["./packages/goal/tool-goal/src"],

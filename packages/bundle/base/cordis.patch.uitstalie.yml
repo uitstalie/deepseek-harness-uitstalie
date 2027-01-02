@@ -36,7 +36,6 @@
       name: '@deepseek-ai/dsh-feature'
       config:
         softToolPolicy: true
-        agentInstructions: true
         toolPairRepair: true
         signalDiscipline: true
         workspaceRole: true

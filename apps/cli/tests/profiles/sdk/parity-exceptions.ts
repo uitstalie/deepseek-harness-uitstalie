@@ -104,12 +104,6 @@ export const parityExceptions: readonly ParityException[] = [
   { kind: 'tool', key: 'count_tokens', side: 'desktop',
     reason: 'Desktop counts DeepSeek V4 tokens for a budget the SDK exposes no surface for.' },
   { kind: 'tool', key: 'writing_lint', side: 'desktop', reason: writingLint },
-  { kind: 'tool', key: 'manage_rules', side: 'desktop',
-    reason: 'Desktop exposes the workspace .dsh rules; the SDK has no workspace root to carry them.' },
-  { kind: 'tool', key: 'manage_skills', side: 'desktop',
-    reason: 'Desktop exposes the workspace .dsh skills; the SDK has no workspace root to carry them.' },
-  { kind: 'tool', key: 'workspace_index', side: 'desktop',
-    reason: 'Desktop exposes the workspace index and structure snapshot; the SDK has no workspace root to carry them.' },
   { kind: 'section', key: 'harness:working-discipline', side: 'desktop',
     reason: 'Desktop states the deployment working discipline for its own sessions; an SDK embedder supplies its own instructions.' },
 ]
@@ -127,12 +121,6 @@ const localPresetTools: readonly ParityException[] = [
   { kind: 'tool', key: 'writing_lint', side: 'desktop', reason: writingLint },
   { kind: 'tool', key: 'count_tokens', side: 'desktop',
     reason: 'Desktop counts DeepSeek V4 tokens for a budget the SDK exposes no surface for.' },
-  { kind: 'tool', key: 'manage_rules', side: 'desktop',
-    reason: 'Desktop exposes the workspace .dsh rules; the SDK has no workspace root to carry them.' },
-  { kind: 'tool', key: 'manage_skills', side: 'desktop',
-    reason: 'Desktop exposes the workspace .dsh skills; the SDK has no workspace root to carry them.' },
-  { kind: 'tool', key: 'workspace_index', side: 'desktop',
-    reason: 'Desktop exposes the workspace index and structure snapshot; the SDK has no workspace root to carry them.' },
 ]
 
 function presetTools(keys: readonly string[]): ParityException[] {
@@ -177,7 +165,7 @@ export const presetParityExceptions: Readonly<Record<string, readonly ParityExce
   reviewer: [...graphicalContext, ...localPresetSections, ...presetTools(['session_event_read', 'writing_lint'])],
   commander: [
     ...graphicalContext, ...localPresetSections,
-    ...presetTools(['session_event_read', 'workspace_index', 'writing_lint']),
+    ...presetTools(['session_event_read', 'writing_lint']),
   ],
   allround: [...graphicalContext, ...computerUseTool, ...computerUseGuidance, ...localPresetSections, ...localPresetTools],
   actor: [...graphicalContext, ...localPresetSections, ...presetTools(['session_event_read', 'writing_lint'])],
@@ -218,17 +206,14 @@ export const presetConfigParityExceptions: readonly ParityException[] = [
   { kind: 'config', key: 'web-runtime', side: 'desktop', reason: webSurface },
   { kind: 'config', key: 'action-cards:/config',
     reason: 'The Desktop 全能档 switches the recommendation cards off (packages/bundle/web-app/cordis.patch.uitstalie.yml); the SDK keeps the upstream defaults.' },
-  { kind: 'config', key: 'agent-instructions:/disabled',
-    reason: 'The SDK disables the native agent-instructions row; Desktop runs it and decorates it with agent-instructions-plus.' },
   ...desktopOnlyRows(
     'The Desktop 全能档 composes branch-local Host rows that the SDK preset bundle keeps out of its upstream composition.',
     [
-      'agent-instructions-plus', 'dafeiyu', 'home-backup', 'store-atom', 'system-environment',
+      'dafeiyu', 'home-backup', 'system-environment',
       'llm-plus', 'models-dev', 'token-calculator', 'tool-writing-lint', 'persona-card',
     ],
   ),
   ...desktopOnlyRows(memoryPersonality, ['memory', 'personality']),
-  ...desktopOnlyRows('Desktop exposes the workspace .dsh domain tools; the SDK has no workspace root to carry them.', ['tool-dsh-store']),
   ...desktopOnlyRows(sessionQueryTools, ['optional-session-query-sqlite', 'optional-tool-session-query']),
   { kind: 'config', key: 'harness-dev-context', side: 'desktop', reason: harnessSource },
   { kind: 'config', key: 'session-reference', side: 'desktop',

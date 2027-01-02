@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "FWK core",
-    "description": "Gestion des contributions, diagnostic, actualisation de l’espace de travail, stockage .dsh, règles et compétences"
+    "description": "Gestion des contributions, diagnostic, vérification des documents de l’espace de travail, environnement système et catalogues de plugins"
   }
 }

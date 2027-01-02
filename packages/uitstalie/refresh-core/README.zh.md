@@ -1,5 +1,5 @@
 ---
-description: "保留给 memory refresh_global 的中立刷新内核：扫描投影、内存绑定候选、会话证据校验、不可变归档与审计。"
+description: "读写工作区与全局文档，按版本限制写入，并为 refresh_global 核验证据、归档和审计记录。"
 kind: "package-reference"
 ---
 
@@ -9,7 +9,7 @@ kind: "package-reference"
 
 ## 概述
 
-`dsh-refresh-core` 持有全局记忆 `refresh_global` 工具使用的退场机械逻辑；只读的 FWK `refresh` 校验工具不依赖它。它是普通库，不注册能力：记忆提供方在其上注册自己的工具。内核负责只读扫描投影、通过可选 `sessionQuery` 解析会话证据、在进程内存中保存绑定本地用户/会话/工作区/目标的一次性候选、条件创建归档与审计、在 apply 前逐项重读复核，并逐项报告 `retired`、`stale`、`failed` 与 `not_attempted`。它不依赖 memory。
+记忆和人格插件可以读取文档，在文件不存在时创建文件，或替换读取时的版本。写入冲突不会覆盖其他写入者的内容。记忆提供方还用本库预览将从全局记忆移除的条目、核对会话证据并记录结果。FWK 的只读校验工具 `refresh` 独立运行。
 
 ## 目录
 
@@ -23,20 +23,24 @@ kind: "package-reference"
 
 ## 使用本包
 
-所属插件按插件实例构造一个 `RefreshEngine`，传入适配器工厂 `(session, workspace) => RefreshDomainAdapter`；或调用 `createRefreshTool` 得到工具定义与候选存储清理器。适配器负责四个领域动作：`scan`、`read`、`archive`、`retire`，以及 `isWritable`。活动全局条目来自记忆提供方适配器；FWK `refresh` 工具不再提供工作区适配器。内核从不导入任一领域实现。
+调用插件需注入 `fs` 和 `systemEnvironment`，再从[包入口](src/index.ts)导入 `readDocument` 和 `writeDocument`。工作区路径相对于最近的 Git 项目根目录下的 `.dsh`。不在 Git 项目内时，使用会话记录的工作目录下的 `.dsh`。会话缺少工作目录时会报错。访问全局文档时，会话参数传 `undefined`，选项传 `{ scope: 'global' }`，路径相对于 `$DSH_HOME`。
 
-`RefreshEngine` 暴露 `scan(session, workspace, signal)`、`propose(session, workspace, input, signal)` 与 `apply(session, workspace, candidateIds, signal)`。候选 id 是只存在于本实例内存中的不透明 `rc-` 前缀随机值；TTL 由所属插件配置（`candidateTtlMs`，默认十分钟）。插件卸载或进程重启会丢弃所有存活候选。
+文件存在时，`readDocument(ctx, session, path)` 返回规范化路径、正文和版本。只有文件不存在时才仅返回路径。调用 `writeDocument(ctx, session, path, content, options)` 时，将读到的版本作为 `expected` 传入即可替换该版本。省略版本时只能新建文件。发生冲突后，重新读取并检查当前内容，再决定是否重试。
+
+记忆提供方向 `createRefreshTool` 传入领域适配器，卸载时清空候选列表。候选 ID 绑定提出候选的用户、会话、工作区和目标，默认有效期为十分钟。
 
 <a id="understand-the-implementation"></a>
 
 ## 理解实现
 
-- `src/engine.ts` 负责扫描投影、候选绑定与一次性消费、计划/步骤/结果写入顺序、stale 复核与逐项结果合并。
-- `src/evidence.ts` 通过 `sessionQuery.readEvent` 读取宿主事件，核对 session id、seq、时间、角色、来源种类、逐字摘录、成功状态与 `tool/result` 所属工具，并强制证据严格晚于目标，且规则、技能、约定与偏好只能由真实用户退场。真实用户证据要求宿主记录 `source.kind === 'user'`；workspace 消息注入使用独立的 `workspace-message` 来源种类。
-- `src/archive.ts` 以条件创建在 `.dsh/refresh/archive/<runId>/<candidateId>/` 下写入精确原文与清单，写后读回并比较 内容摘要，之后领域才可退场目标。
-- `src/file-store.ts` 通过 `ctx.dshStore` 以条件创建执行全部归档与审计写入并读回校验，绝不覆盖既有路径。
-- `src/context.ts` 计算 内容摘要 摘要、本地用户身份与调用者工作区解析；`src/tool.ts` 构造共享工具 schema、参数校验、渲染与 `scan`/`propose`/`apply` 分发。
-- 审计计划在首次归档或活动改动前写入：工作区为 `.dsh/refresh/audit/<runId>/plan.json`，全局为 `$DSH_HOME/memory/refresh/audit/<runId>/plan.json`。归档检查点与逐项结果各自是不可变文件，因此步骤间中断后仍可读取计划、归档与最后完成步骤。
+<details>
+<summary>文档写入与移除检查</summary>
+
+[文档操作](src/documents.ts)由文件系统提供方检查路径是否位于根目录内，并执行原子写入。只读策略拒绝写入。在 `workspace-write` 模式下，全局写入仅为本次调用增加 Harness 主目录的文件系统写权限。
+
+[引擎](src/engine.ts)通过 `sessionQuery` 核对[会话证据](src/evidence.ts)，并在移除前逐项复核目标。[归档与审计写入](src/file-store.ts)只创建新文件，不覆盖已有文件。引擎在变更活动条目前写入计划，并分别记录检查点和结果。[记忆适配器](../memory/src/refresh-global.ts)负责全局归档。
+
+</details>
 
 <a id="model-experience"></a>
 
@@ -46,27 +50,25 @@ kind: "package-reference"
 
 #### What the model sees
 
-模型对每个所属领域看到各一个工具。两个工具都只暴露 `action: scan | propose | apply`，目标必须是 scan 返回的稳定引用。scan 输出列出各领域可用性与目标引用、版本、摘要、生效时间与概要。propose 返回不透明候选 id 与精确预览，理由标为 `reasonAuthor: agent judgment`，包含将退出的精确活动文本、解析后的证据、归档位置、保留说明与恢复指令。apply 返回 run id、审计路径、逐项状态、归档/活动位置、最后完成步骤与恢复细节。
+记忆提供方提供 `refresh_global`。`scan` 列出活动条目及其引用。`propose` 返回一次性候选 ID 和预览，包含活动正文、证据、理由、归档位置和恢复说明。`apply` 返回审计路径以及各项的状态、最后完成的步骤和恢复详情。
 
 #### Token effect
 
-内核自身不增加工具或提示词段；每个所属插件在挂载处为 root agent 贡献一个固定工具 schema。结果受限于各领域可用性、扫描目标、预览与逐项结果。
+本库不注册工具，也不添加提示词段。记忆提供方提供工具 schema，只返回所请求的扫描结果、预览或执行结果。
 
 #### KV Cache effect
 
-两个所属工具都不改提示词段或更早消息；工具 schema 保持稳定，调用结果作为普通工具结果追加在可复用前缀之后。
+工具结果追加在可复用前缀之后，不改动已有消息或提示词段。
 
 ## 已知限制与延后工作
 
 <a id="known-limitations-and-deferred-work"></a>
 
-- 候选仅存在于进程内存；重启或卸载即失效。
-- 规则与技能的生效时间来自绑定观察到的 store 版本的写入时间或后端修改时间；二者都不可用时不能以观测证据退场。
-- 证据校验是机械检查；语义充分性仍由调用方 agent 判断。
-- 内核不包含 UI、斜杠命令、RPC、定时器或自动钩子。
+- 插件卸载或进程重启后，候选失效。
+- 证据检查只核对记录的事件，不判断其含义是否足以支持移除。
 
 <a id="dev-note"></a>
 
 ### 开发备注
 
-测试覆盖只读 scan/propose、证据拒绝、候选绑定、重放/过期、stale 变更、归档失败与部分失败审计可读。运行 `pnpm exec vitest run packages/uitstalie/memory/tests/refresh-global.spec.ts`。
+参见[文档操作测试](tests/documents.spec.ts)和[全局记忆刷新测试](../memory/tests/refresh-global.spec.ts)。

@@ -75,7 +75,7 @@ describe('memory plugin bundle', () => {
     expect(provider).toContain("id: 'memory'")
     expect(provider).not.toContain('enabledByDefault')
     expect(provider).not.toContain('settings: { sectionId')
-    expect(provider).toContain("inject = ['dafeiyu', 'dshStore']")
+    expect(provider).toContain("inject = ['dafeiyu', 'fs', 'systemEnvironment']")
     expect(provider).toContain('memoryTools(ctx,')
     expect(provider).toContain('registerMemoryCommands(commandCtx)')
     expect(readFileSync(join(BUNDLE_DIR, 'src/index.ts'), 'utf8')).toContain('export {}')

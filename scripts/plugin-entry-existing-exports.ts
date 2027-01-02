@@ -179,11 +179,6 @@ export const EXISTING_PLUGIN_ENTRY_EXPORTS = {
     'resolveChildAgentOptions', 'resolveChildDepth', 'settleRunResult',
     'snapshotSubagentDescriptor', 'subprocessRunHandle',
   ],
-  '@deepseek-ai/dsh-store-atom': [
-    'isPathInside', 'isSkillsPath', 'MAX_TERMS_ENTRIES', 'normalizeStorePath', 'PROJECTS_DIRECTORY',
-    'renderProjectionDocument', 'resolveSessionStorePolicy', 'resolveStoreTarget', 'TERMS_DOCUMENT_HEADER',
-    'TERMS_ENTRY_PATTERN', 'validateNamespaceContent',
-  ],
   '@deepseek-ai/dsh-system-prompt': [
     'PERSONA_PREFIX_SECTION', 'PERSONA_SUFFIX_SECTION', 'TOOL_ORDER_REST', 'joinContextSections',
     'renderContextSections', 'renderContextSnapshot', 'renderPrompt', 'SIGNAL_DISCIPLINE_SECTION', 'SIGNAL_DISCIPLINE_TEXT',

@@ -19,7 +19,7 @@ import { LocalFileSystem } from '@deepseek-ai/dsh-fs-local'
 import { SessionId } from '@deepseek-ai/dsh-session'
 import { renderPrompt } from '@deepseek-ai/dsh-system-prompt'
 import SessionQuery from '@deepseek-ai/dsh-session-query'
-import { createDshStore } from '@deepseek-ai/dsh-store-atom/src/api.ts'
+import * as SystemEnvironmentPlugin from '@deepseek-ai/dsh-system-environment'
 import AgentPresetRegistry from '@deepseek-ai/dsh-agent-preset-registry'
 import {
   mountAgentLoopTestDependencies,
@@ -30,17 +30,16 @@ import Dafeiyu from '@deepseek-ai/dsh-dafeiyu'
 import * as Personality from '../src/api.ts'
 import {
   createPersonalityDocument,
-  globalPersonalityPath,
   parsePersonalityDocument,
   renderPersonalityDocument,
 } from '../src/global-store.ts'
 import type { PersonalityEntry } from '../src/global-store.ts'
 import { renderPersonalitySection, PROFILE_SECTION_NAME } from '../src/profile-prompt.ts'
 import { SEAT_BRIEF_SECTION_NAME, SEAT_BRIEF_TEXT } from '../src/seat.ts'
-import { OUTPUT_STYLE_SECTION_NAME, outputStylePath, renderOutputStyle } from '../src/output-style.ts'
+import { OUTPUT_STYLE_SECTION_NAME, renderOutputStyle } from '../src/output-style.ts'
 import { DEFAULT_OUTPUT_STYLE } from '../src/defaults.ts'
 import { analyzePersonality } from '../src/analyze.ts'
-import { WRITING_RULES_SECTION_NAME, writingRulesPath } from '../src/writing-rules.ts'
+import { WRITING_RULES_SECTION_NAME } from '../src/writing-rules.ts'
 import { WORKING_DISCIPLINE_TEXT } from '../src/working-discipline.ts'
 import { MockAdapter, textResponse } from '../../../core/agent-loop/tests/mock-adapter.ts'
 
@@ -53,13 +52,12 @@ let callCounter = 0
 beforeEach(async () => {
   project = await mkdtemp(join(tmpdir(), 'dsh-personality-provider-'))
   await mkdir(join(project, '.git'), { recursive: true })
-  vi.stubEnv('DSH_HOME', join(project, 'home'))
   contexts = []
   callCounter = 0
 })
 
 afterEach(async () => {
-  vi.unstubAllEnvs()
+  vi.restoreAllMocks()
   for (const ctx of contexts.splice(0)) await ctx.fiber.dispose()
   await rm(project, { recursive: true, force: true })
 })
@@ -78,7 +76,7 @@ function entry(kind: PersonalityEntry['kind'], name: string, text: string): Pers
 /** Write a new-format profile before activation. */
 async function seedGlobal(entries: readonly PersonalityEntry[]): Promise<void> {
   await mkdir(join(project, 'home', 'personality'), { recursive: true })
-  await writeFile(globalPersonalityPath(), renderPersonalityDocument(createPersonalityDocument(entries)), 'utf8')
+  await writeFile(join(project, 'home', 'personality', 'PERSONALITY.md'), renderPersonalityDocument(createPersonalityDocument(entries)), 'utf8')
 }
 
 /** Mount the real services, organizer, session query, and rewritten provider. */
@@ -91,7 +89,7 @@ async function mount(
   await ctx.plugin(FeatureService)
   await mountAgentLoopTestDependencies(ctx)
   await ctx.plugin(LocalFileSystem, { cwd: project })
-  ctx.provide('dshStore', createDshStore(ctx, false))
+  await ctx.plugin(SystemEnvironmentPlugin, { env: { DSH_HOME: join(project, 'home') } })
   await ctx.plugin(Dafeiyu)
   await ctx.plugin(CommandRuntime)
   // @ts-expect-error -- the package default export is an abstract service class; Cordis instantiates it.
@@ -252,12 +250,12 @@ test('registers the all-agent analyze tool, the merged root apply tool, and the 
 
 test('a present but corrupt configuration reports the section as unavailable instead of defaulting', async () => {
   await mkdir(join(project, 'home', 'personality'), { recursive: true })
-  await writeFile(outputStylePath(), 'tone: 42\n', 'utf8')
-  await writeFile(writingRulesPath(), 'rules: nope\n', 'utf8')
+  await writeFile(join(project, 'home', 'personality', 'OUTPUT_STYLE.yaml'), 'tone: 42\n', 'utf8')
+  await writeFile(join(project, 'home', 'personality', 'WRITING_RULES.yaml'), 'rules: nope\n', 'utf8')
   const mounted = await mount()
   // 等激活完成再写：旧版迁移会把无法解析的 PERSONALITY.md 当作旧格式移走
   await until(() => mounted.ctx.dafeiyu.status().some(entry => entry.id === 'personality' && entry.state === 'active'))
-  await writeFile(globalPersonalityPath(), 'entries: [unclosed', 'utf8')
+  await writeFile(join(project, 'home', 'personality', 'PERSONALITY.md'), 'entries: [unclosed', 'utf8')
   const error = vi.spyOn(mounted.ctx.logger, 'error')
   const root = await createRoot(mounted)
   await untilSection(mounted.ctx, root, PROFILE_SECTION_NAME, 'Personality profile unavailable')
@@ -362,7 +360,7 @@ test('warns once for a pre-rewrite workspace profile and stays silent without on
 test('keeps the capability when seeding the configuration files fails', async () => {
   const write = vi.fn(async () => { throw new Error('read-only store') })
   const mounted = await mount((ctx) => {
-    vi.spyOn(ctx.dshStore, 'createFile').mockImplementation(write)
+    vi.spyOn(ctx.fs, 'writeText').mockImplementation(write)
   })
   await until(() => write.mock.calls.length > 0)
   await settle()
@@ -428,7 +426,7 @@ test('the recorded preset selects the seat sections', async () => {
   expect(discipline).toContain('- A fallback that guarantees the outcome is not a fix')
   expect(discipline).toContain('- A fallback that makes a failure look like success is a finding, not a repair')
   expect(discipline).toContain('Intent discipline:')
-  expect(discipline).toContain('Record discipline:')
+  expect(discipline).toContain('Status reporting discipline:')
   await actorHandle.dispose()
   await commanderHandle.dispose()
 })
@@ -518,9 +516,9 @@ test('a headerless session records its composed preset before its first turn and
 })
 
 test('role selects an independent output-style slot for ordinary and super roots', async () => {
-  await mkdir(dirname(outputStylePath()), { recursive: true })
-  await writeFile(outputStylePath(), renderOutputStyle({ ...DEFAULT_OUTPUT_STYLE, tone: 'warm' }), 'utf8')
-  await writeFile(outputStylePath('super'), renderOutputStyle({ ...DEFAULT_OUTPUT_STYLE, tone: 'dry' }), 'utf8')
+  await mkdir(dirname(join(project, 'home', 'personality', 'OUTPUT_STYLE.yaml')), { recursive: true })
+  await writeFile(join(project, 'home', 'personality', 'OUTPUT_STYLE.yaml'), renderOutputStyle({ ...DEFAULT_OUTPUT_STYLE, tone: 'warm' }), 'utf8')
+  await writeFile(join(project, 'home', 'personality', 'SUPERAGENT_OUTPUT_STYLE.yaml'), renderOutputStyle({ ...DEFAULT_OUTPUT_STYLE, tone: 'dry' }), 'utf8')
   const mounted = await mount()
   const ordinary = await mounted.harness.create(SessionId('ordinary-role'), {}, { cwd: project })
   const superAgent = await mounted.harness.create(
@@ -541,8 +539,8 @@ test('role selects an independent output-style slot for ordinary and super roots
 })
 
 test('default links keep missing slots independent instead of falling back to the other file', async () => {
-  await mkdir(dirname(outputStylePath()), { recursive: true })
-  await writeFile(outputStylePath(), renderOutputStyle({ ...DEFAULT_OUTPUT_STYLE, tone: 'warm' }), 'utf8')
+  await mkdir(dirname(join(project, 'home', 'personality', 'OUTPUT_STYLE.yaml')), { recursive: true })
+  await writeFile(join(project, 'home', 'personality', 'OUTPUT_STYLE.yaml'), renderOutputStyle({ ...DEFAULT_OUTPUT_STYLE, tone: 'warm' }), 'utf8')
   const mounted = await mount()
   const superAgent = await mounted.harness.create(
     SessionId('super-missing-slot'),
@@ -559,9 +557,9 @@ test('default links keep missing slots independent instead of falling back to th
 })
 
 test('configuration links roles to output-style slots without changing the default table', async () => {
-  await mkdir(dirname(outputStylePath()), { recursive: true })
-  await writeFile(outputStylePath(), renderOutputStyle({ ...DEFAULT_OUTPUT_STYLE, tone: 'warm' }), 'utf8')
-  await writeFile(outputStylePath('super'), renderOutputStyle({ ...DEFAULT_OUTPUT_STYLE, tone: 'dry' }), 'utf8')
+  await mkdir(dirname(join(project, 'home', 'personality', 'OUTPUT_STYLE.yaml')), { recursive: true })
+  await writeFile(join(project, 'home', 'personality', 'OUTPUT_STYLE.yaml'), renderOutputStyle({ ...DEFAULT_OUTPUT_STYLE, tone: 'warm' }), 'utf8')
+  await writeFile(join(project, 'home', 'personality', 'SUPERAGENT_OUTPUT_STYLE.yaml'), renderOutputStyle({ ...DEFAULT_OUTPUT_STYLE, tone: 'dry' }), 'utf8')
   const mounted = await mount(undefined, { outputStyleLinks: { super: 'ordinary', agent: 'super' } })
   const ordinary = await mounted.harness.create(SessionId('linked-agent'), {}, { cwd: project })
   const superAgent = await mounted.harness.create(
@@ -699,7 +697,7 @@ test('personality_apply treats an agent without a declared role as a root', asyn
     { writingRules: { action: 'list' }, confirm: true },
     { agent: { role: undefined }, signal } as never,
   )
-  expect(result).toMatchObject({ applied: [], path: writingRulesPath(), writingRules: { action: 'list', ok: true } })
+  expect(result).toMatchObject({ applied: [], path: join(project, 'home', 'personality', 'WRITING_RULES.yaml'), writingRules: { action: 'list', ok: true } })
 })
 
 test('registers a generic contribution without any capability-list metadata', async () => {
@@ -719,7 +717,7 @@ test('personality_analyze reads the current session and returns evidence candida
   expect(text(result)).toContain('style.reply-style')
   expect(text(result)).toContain('personality-root#')
   expect(text(result)).toContain('以后回复请用中文。')
-  expect(await readFile(globalPersonalityPath(), 'utf8').catch(() => '')).toBe('')
+  expect(await readFile(join(project, 'home', 'personality', 'PERSONALITY.md'), 'utf8').catch(() => '')).toBe('')
 })
 
 test('personality_apply prepares from server candidate ids, model confirm cannot write, and user approval applies atomically', async () => {
@@ -730,7 +728,7 @@ test('personality_apply prepares from server candidate ids, model confirm cannot
   const candidateId = candidateIdOf(text(analyzed))
   expect(candidateId).toMatch(/^pc_/u)
   expect(text(analyzed)).not.toContain('用中文回答')
-  await expect(stat(globalPersonalityPath())).rejects.toThrow()
+  await expect(stat(join(project, 'home', 'personality', 'PERSONALITY.md'))).rejects.toThrow()
 
   const prepared = await call(mounted.ctx, root, 'personality_apply', {
     candidates: { action: 'prepare', candidateIds: [candidateId] },
@@ -741,7 +739,7 @@ test('personality_apply prepares from server candidate ids, model confirm cannot
   expect(text(prepared)).toContain('/personality approve')
   expect(text(prepared)).toContain('以后回复请用中文。')
   expect(text(prepared)).toContain('personality-root#')
-  await expect(stat(globalPersonalityPath())).rejects.toThrow()
+  await expect(stat(join(project, 'home', 'personality', 'PERSONALITY.md'))).rejects.toThrow()
   const proposalId = proposalIdOf(text(prepared))
 
   const status = await call(mounted.ctx, root, 'personality_apply', {
@@ -749,13 +747,13 @@ test('personality_apply prepares from server candidate ids, model confirm cannot
     confirm: true,
   })
   expect(text(status)).toContain('pending')
-  await expect(stat(globalPersonalityPath())).rejects.toThrow()
+  await expect(stat(join(project, 'home', 'personality', 'PERSONALITY.md'))).rejects.toThrow()
 
   const approved = await runCommand(mounted.ctx, root, `/personality approve ${proposalId}`)
   expect(approved.kind, approved.text).toBe('success')
   expect(approved.text).toContain('applied')
   expect(approved.text).toContain('approved via slash-command'.replace('approved', 'Approved'))
-  const stored = parsePersonalityDocument(await readFile(globalPersonalityPath(), 'utf8'))
+  const stored = parsePersonalityDocument(await readFile(join(project, 'home', 'personality', 'PERSONALITY.md'), 'utf8'))
   expect(stored.entries).toHaveLength(1)
   expect(stored.entries[0]?.kind).toBe('style')
   expect(stored.entries[0]?.id).toMatch(/^style\.reply-style-/u)
@@ -779,14 +777,14 @@ test('personality_apply refuses forged, hand-written, and replayed candidate bat
   expect(forged.isError, text(forged)).toBe(false)
   expect(text(forged)).toContain('unknown candidate id')
   expect(text(forged)).toContain('No personality entry was written')
-  await expect(stat(globalPersonalityPath())).rejects.toThrow()
+  await expect(stat(join(project, 'home', 'personality', 'PERSONALITY.md'))).rejects.toThrow()
 
   const handWritten = await call(mounted.ctx, root, 'personality_apply', {
     candidates: [{ kind: 'style', name: 'language', text: '用中文回答。', evidence: [{ sessionId: 'personality-root', seq: 1, quote: '用中文回答。' }] }],
     confirm: true,
   })
   expect(handWritten.isError).toBe(true)
-  await expect(stat(globalPersonalityPath())).rejects.toThrow()
+  await expect(stat(join(project, 'home', 'personality', 'PERSONALITY.md'))).rejects.toThrow()
 
   appendUser(root, '以后回复请用中文。')
   const analyzed = await call(mounted.ctx, root, 'personality_analyze', { scope: { kind: 'current' } })
@@ -797,7 +795,7 @@ test('personality_apply refuses forged, hand-written, and replayed candidate bat
     confirm: true,
   })
   expect(text(tamperedResult)).toContain('unknown candidate id')
-  await expect(stat(globalPersonalityPath())).rejects.toThrow()
+  await expect(stat(join(project, 'home', 'personality', 'PERSONALITY.md'))).rejects.toThrow()
 
   const prepared = await call(mounted.ctx, root, 'personality_apply', {
     candidates: { action: 'prepare', candidateIds: [candidateId] },
@@ -818,7 +816,7 @@ test('personality_apply refuses forged, hand-written, and replayed candidate bat
   const replay = await runCommand(mounted.ctx, root, `/personality approve ${proposalId}`)
   expect(replay.kind).toBe('error')
   expect(replay.text).toContain('not pending')
-  const stored = parsePersonalityDocument(await readFile(globalPersonalityPath(), 'utf8'))
+  const stored = parsePersonalityDocument(await readFile(join(project, 'home', 'personality', 'PERSONALITY.md'), 'utf8'))
   expect(stored.entries).toHaveLength(1)
 })
 
@@ -837,18 +835,18 @@ test('personality proposals reject cross-session use, rejection, cancellation, e
   expect(crossSession.text).toContain('same session')
   const crossStatus = await call(mounted.ctx, other, 'personality_apply', { candidates: { action: 'status', proposalId: first } })
   expect(text(crossStatus)).toContain('different user or session')
-  await expect(stat(globalPersonalityPath())).rejects.toThrow()
+  await expect(stat(join(project, 'home', 'personality', 'PERSONALITY.md'))).rejects.toThrow()
   expect((await runCommand(mounted.ctx, root, `/personality reject ${first}`)).kind).toBe('success')
   const rejectedApprove = await runCommand(mounted.ctx, root, `/personality approve ${first}`)
   expect(rejectedApprove.kind).toBe('error')
-  await expect(stat(globalPersonalityPath())).rejects.toThrow()
+  await expect(stat(join(project, 'home', 'personality', 'PERSONALITY.md'))).rejects.toThrow()
 
   const second = proposalIdOf(text(await call(mounted.ctx, root, 'personality_apply', {
     candidates: { action: 'prepare', candidateIds: [await analyzeRoot()] }, confirm: true,
   })))
   expect((await runCommand(mounted.ctx, root, `/personality cancel ${second}`)).kind).toBe('success')
   expect((await runCommand(mounted.ctx, root, `/personality approve ${second}`)).kind).toBe('error')
-  await expect(stat(globalPersonalityPath())).rejects.toThrow()
+  await expect(stat(join(project, 'home', 'personality', 'PERSONALITY.md'))).rejects.toThrow()
 
   const third = proposalIdOf(text(await call(mounted.ctx, root, 'personality_apply', {
     candidates: { action: 'prepare', candidateIds: [await analyzeRoot()] }, confirm: true,
@@ -862,7 +860,7 @@ test('personality proposals reject cross-session use, rejection, cancellation, e
   } finally {
     nowSpy.mockRestore()
   }
-  await expect(stat(globalPersonalityPath())).rejects.toThrow()
+  await expect(stat(join(project, 'home', 'personality', 'PERSONALITY.md'))).rejects.toThrow()
 
   // Forged evidence that never came from analyzePersonality: a phantom seq, a wrong quote, and a
   // non-user source all fail re-verification after the user approval record is written.
@@ -883,14 +881,14 @@ test('personality proposals reject cross-session use, rejection, cancellation, e
   expect(approved.kind).toBe('error')
   expect(approved.text).toContain('not present in the session log')
   expect(store.getForSession('owner', 'personality-root', forgedProposal.proposalId).state).toBe('failed')
-  await expect(stat(globalPersonalityPath())).rejects.toThrow()
+  await expect(stat(join(project, 'home', 'personality', 'PERSONALITY.md'))).rejects.toThrow()
 
   const driftProposal = store.prepareCandidates({ userId: 'owner', sessionId: 'personality-root', candidateIds: [issued.candidates[1]!.candidateId] })
   const drift = await runCommand(mounted.ctx, root, `/personality approve ${driftProposal.proposalId}`)
   expect(drift.kind).toBe('error')
   expect(drift.text).toContain('no longer matches its exact excerpt')
   expect(store.getForSession('owner', 'personality-root', driftProposal.proposalId).state).toBe('failed')
-  await expect(stat(globalPersonalityPath())).rejects.toThrow()
+  await expect(stat(join(project, 'home', 'personality', 'PERSONALITY.md'))).rejects.toThrow()
 })
 
 test('unloading the provider removes the capability, tools, and sections', async () => {
@@ -920,7 +918,7 @@ test('a completed turn leaves PERSONALITY.md absent and records no turn-end writ
   await settle()
 
   expect(mounted.ctx.dafeiyu.status()[0]?.lastTurnAt).toBeUndefined()
-  await expect(stat(globalPersonalityPath())).rejects.toThrow()
+  await expect(stat(join(project, 'home', 'personality', 'PERSONALITY.md'))).rejects.toThrow()
 })
 
 test('personality_analyze can scan a named session in the same workspace', async () => {
@@ -975,7 +973,7 @@ test('personality_apply rejects an in-batch duplicate target before any write', 
   expect(result.kind).toBe('error')
   expect(result.text).toContain('duplicate target')
   expect(store.getForSession('owner', 'personality-root', proposal.proposalId).state).toBe('failed')
-  await expect(stat(globalPersonalityPath())).rejects.toThrow()
+  await expect(stat(join(project, 'home', 'personality', 'PERSONALITY.md'))).rejects.toThrow()
 })
 
 test('personality_analyze scans the current session by its own id', async () => {
@@ -1036,7 +1034,7 @@ test('personality_apply rejects an empty candidate list', async () => {
   const result = await call(mounted.ctx, root, 'personality_apply', { candidates: { action: 'prepare', candidateIds: [] }, confirm: true })
   expect(result.isError).toBe(false)
   expect(text(result)).toContain('1 to 20 server-issued candidate ids')
-  await expect(stat(globalPersonalityPath())).rejects.toThrow()
+  await expect(stat(join(project, 'home', 'personality', 'PERSONALITY.md'))).rejects.toThrow()
 })
 
 test('personality_analyze reads a named session from a root caller', async () => {
@@ -1131,7 +1129,7 @@ test('personality_analyze ignores non-user, ordinary, and overlong messages', as
 })
 
 test('activation fails when the legacy source is not a file', async () => {
-  await mkdir(globalPersonalityPath(), { recursive: true })
+  await mkdir(join(project, 'home', 'personality', 'PERSONALITY.md'), { recursive: true })
   const mounted = await mount()
   await until(() => mounted.ctx.dafeiyu.status()[0]?.state === 'failed')
   expect(mounted.ctx.dafeiyu.status()[0]?.failure).toMatch(/not a regular file/u)

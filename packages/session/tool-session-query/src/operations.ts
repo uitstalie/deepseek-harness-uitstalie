@@ -147,7 +147,7 @@ async function executeSessionSearch(
   const items = result.items.filter(hit => authorized.has(hit.sessionId))
   const collected: SearchCollection<SessionSearchSessionHit> = { items, capped: result.hasMore, complete: result.complete }
   const rendered = presentation.formatSessionSearch(collected, authorized)
-  const records = await searchProjectRecords(ctx, caller.session, query, exec.signal)
+  const records = await searchProjectRecords(ctx, cwd, query, exec.signal)
   return records === undefined ? rendered : `${rendered}\n\n${records}`
 }
 

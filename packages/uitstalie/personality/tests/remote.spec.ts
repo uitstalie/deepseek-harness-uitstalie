@@ -3,13 +3,13 @@
  * version guard, writing-rules read/mutation with server limits, stale
  * conflicts, and corrupt-file handling.
  */
-import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import { afterEach, beforeEach, expect, test } from 'vitest'
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { Context } from '@deepseek-ai/cordis'
 import { LocalFileSystem } from '@deepseek-ai/dsh-fs-local'
-import { createDshStore } from '@deepseek-ai/dsh-store-atom/src/api.ts'
+import * as SystemEnvironmentPlugin from '@deepseek-ai/dsh-system-environment'
 import { remoteErrorOf } from '@deepseek-ai/dsh-typert-protocol'
 import { DEFAULT_OUTPUT_STYLE, DEFAULT_OUTPUT_STYLE_TEXT } from '../src/defaults.ts'
 import { outputStylePath, renderOutputStyle } from '../src/output-style.ts'
@@ -24,16 +24,14 @@ let remote: PersonalityRemote
 
 beforeEach(async () => {
   project = await mkdtemp(join(tmpdir(), 'dsh-personality-remote-'))
-  vi.stubEnv('DSH_HOME', join(project, 'home'))
   ctx = new Context()
   await ctx.plugin(LocalFileSystem, { cwd: project })
-  ctx.provide('dshStore', createDshStore(ctx, false))
+  await ctx.plugin(SystemEnvironmentPlugin, { env: { DSH_HOME: join(project, 'home') } })
   await ctx.plugin(PersonalityRemote)
   remote = ctx.get('personalityRemote') as PersonalityRemote
 })
 
 afterEach(async () => {
-  vi.unstubAllEnvs()
   await ctx.fiber.dispose()
   await rm(project, { recursive: true, force: true })
 })
@@ -44,7 +42,7 @@ test('reads a missing slot with defaults and choices, then saves and guards the 
     slot: 'ordinary',
     status: 'missing',
     config: DEFAULT_OUTPUT_STYLE,
-    path: outputStylePath(),
+    path: outputStylePath('ordinary', ctx.systemEnvironment),
   })
   expect(missing.version).toBeUndefined()
   expect(missing.choices.tone).toEqual(['direct', 'dry', 'warm', 'neutral'])
@@ -60,9 +58,9 @@ test('reads a missing slot with defaults and choices, then saves and guards the 
     config: { tone: 'dry', length: 'normal', leadWithConclusion: false, lists: 'steps', dispatchVoice: 'coaching' },
   })
   expect(saved.version).toBeDefined()
-  expect(await readFile(outputStylePath('super'), 'utf8')).toContain('tone: dry')
+  expect(await readFile(outputStylePath('super', ctx.systemEnvironment), 'utf8')).toContain('tone: dry')
 
-  await writeFile(outputStylePath('super'), renderOutputStyle({ ...DEFAULT_OUTPUT_STYLE, tone: 'warm' }), 'utf8')
+  await writeFile(outputStylePath('super', ctx.systemEnvironment), renderOutputStyle({ ...DEFAULT_OUTPUT_STYLE, tone: 'warm' }), 'utf8')
   const stale = await remote.saveOutputStyle({
     slot: 'super',
     fields: { tone: 'neutral', length: 'normal', leadWithConclusion: false, lists: 'steps', dispatchVoice: 'coaching' },
@@ -70,7 +68,7 @@ test('reads a missing slot with defaults and choices, then saves and guards the 
   }, signal).catch((error: unknown) => error)
   expect(remoteErrorOf(stale)).toMatchObject({ code: 'personality/stale-version' })
   expect(stale).toBeInstanceOf(Error)
-  expect(await readFile(outputStylePath('super'), 'utf8')).toContain('tone: warm')
+  expect(await readFile(outputStylePath('super', ctx.systemEnvironment), 'utf8')).toContain('tone: warm')
 })
 
 test('persona card Remote methods require the provider, delegate to the admin, and map failures', async () => {
@@ -134,10 +132,10 @@ test('refuses an unknown slot, unknown enum, and an unparseable existing file wi
     fields: { tone: 'loud', length: 'terse', leadWithConclusion: true, lists: 'comparisons', dispatchVoice: 'terse' },
   }, signal).catch((error: unknown) => error)
   expect(remoteErrorOf(invalid)).toMatchObject({ code: 'personality/invalid-output-style' })
-  await expect(readFile(outputStylePath(), 'utf8')).rejects.toThrow()
+  await expect(readFile(outputStylePath('ordinary', ctx.systemEnvironment), 'utf8')).rejects.toThrow()
 
-  await mkdir(dirname(outputStylePath()), { recursive: true })
-  await writeFile(outputStylePath(), 'version: 1\ntone: loud\nlength: terse\nleadWithConclusion: true\nlists: comparisons\ndispatchVoice: terse\n', 'utf8')
+  await mkdir(dirname(outputStylePath('ordinary', ctx.systemEnvironment)), { recursive: true })
+  await writeFile(outputStylePath('ordinary', ctx.systemEnvironment), 'version: 1\ntone: loud\nlength: terse\nleadWithConclusion: true\nlists: comparisons\ndispatchVoice: terse\n', 'utf8')
   const view = await remote.readOutputStyle('ordinary', signal)
   expect(view.status).toBe('invalid')
   expect(view.error).toContain('tone must be one of')
@@ -148,12 +146,12 @@ test('refuses an unknown slot, unknown enum, and an unparseable existing file wi
     expectedVersion: view.version as string,
   }, signal).catch((error: unknown) => error)
   expect(remoteErrorOf(refused)).toMatchObject({ code: 'personality/file-invalid' })
-  expect(await readFile(outputStylePath(), 'utf8')).toContain('tone: loud')
+  expect(await readFile(outputStylePath('ordinary', ctx.systemEnvironment), 'utf8')).toContain('tone: loud')
 })
 
 test('saves an ordinary slot through its version fence and ignores the other slot', async () => {
-  await mkdir(dirname(outputStylePath()), { recursive: true })
-  await writeFile(outputStylePath(), DEFAULT_OUTPUT_STYLE_TEXT, 'utf8')
+  await mkdir(dirname(outputStylePath('ordinary', ctx.systemEnvironment)), { recursive: true })
+  await writeFile(outputStylePath('ordinary', ctx.systemEnvironment), DEFAULT_OUTPUT_STYLE_TEXT, 'utf8')
   const view = await remote.readOutputStyle('ordinary', signal)
   expect(view.status).toBe('present')
   const saved = await remote.saveOutputStyle({
@@ -213,15 +211,15 @@ test('reads and mutates writing rules through the version guard and server limit
 })
 
 test('splits resident rules from on-demand rules and preview leaves the file untouched', async () => {
-  await mkdir(dirname(writingRulesPath()), { recursive: true })
+  await mkdir(dirname(writingRulesPath(ctx.systemEnvironment)), { recursive: true })
   const rules = Array.from({ length: 22 }, (_, index) => [
     `  - id: rule-${String(index).padStart(2, '0')}`,
     `    text: 规则${String(index)}。`,
     '    enabled: true',
     `    order: ${String(index)}`,
   ].join('\n')).join('\n')
-  await writeFile(writingRulesPath(), `version: 1\nrules:\n${rules}\n`, 'utf8')
-  const before = await readFile(writingRulesPath(), 'utf8')
+  await writeFile(writingRulesPath(ctx.systemEnvironment), `version: 1\nrules:\n${rules}\n`, 'utf8')
+  const before = await readFile(writingRulesPath(ctx.systemEnvironment), 'utf8')
   const view = await remote.readWritingRules(signal)
   expect(view.resident).toHaveLength(20)
   expect(view.onDemand.map(rule => rule.id)).toEqual(['rule-20', 'rule-21'])
@@ -231,12 +229,12 @@ test('splits resident rules from on-demand rules and preview leaves the file unt
     expectedVersion: view.version as string,
   }, signal)
   expect(preview.preview).toBe(view.preview)
-  expect(await readFile(writingRulesPath(), 'utf8')).toBe(before)
+  expect(await readFile(writingRulesPath(ctx.systemEnvironment), 'utf8')).toBe(before)
 })
 
 test('reports a corrupt writing-rules file and refuses mutation until it is repaired', async () => {
-  await mkdir(dirname(writingRulesPath()), { recursive: true })
-  await writeFile(writingRulesPath(), 'version: 1\nrules: nope\n', 'utf8')
+  await mkdir(dirname(writingRulesPath(ctx.systemEnvironment)), { recursive: true })
+  await writeFile(writingRulesPath(ctx.systemEnvironment), 'version: 1\nrules: nope\n', 'utf8')
   const view = await remote.readWritingRules(signal)
   expect(view.status).toBe('invalid')
   expect(view.error).toContain('rules must be a sequence')
@@ -246,7 +244,7 @@ test('reports a corrupt writing-rules file and refuses mutation until it is repa
     expectedVersion: view.version as string,
   }, signal).catch((error: unknown) => error)
   expect(remoteErrorOf(refused)).toMatchObject({ code: 'personality/file-invalid' })
-  expect(await readFile(writingRulesPath(), 'utf8')).toBe('version: 1\nrules: nope\n')
+  expect(await readFile(writingRulesPath(ctx.systemEnvironment), 'utf8')).toBe('version: 1\nrules: nope\n')
 })
 
 test('writes canonical output-style text from validated fields', () => {

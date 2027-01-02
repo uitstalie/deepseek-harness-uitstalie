@@ -3,6 +3,7 @@
  * platform's case, and the two home directories. Every case pins the platform so both rule sets
  * are exercised on any host.
  */
+import { userInfo } from 'node:os'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { Context } from '@deepseek-ai/cordis'
 import { resolveDshHome } from '@deepseek-ai/dsh-home-paths'
@@ -62,6 +63,11 @@ describe('system environment: names and homes', () => {
     expect(POSIX.env('home')).toBeUndefined()
     expect(WINDOWS.env('programfiles')).toBe('C:\\Program Files')
     expect(WINDOWS.env('PROGRAMFILES')).toBe('C:\\Program Files')
+  })
+
+  it('reads the OS account independently of USER and USERNAME', () => {
+    const environment = createSystemEnvironment({ env: { USER: 'env-user', USERNAME: 'env-user' } })
+    expect(environment.username()).toBe(userInfo().username)
   })
 
   it('resolves the user home and the Harness home', () => {

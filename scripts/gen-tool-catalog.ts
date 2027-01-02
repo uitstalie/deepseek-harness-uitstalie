@@ -36,10 +36,9 @@ import LocalSubprocessRuntime from '@deepseek-ai/dsh-subprocess-local'
 import LocalFileSystem from '@deepseek-ai/dsh-fs-local'
 import WorkingDirectory from '@deepseek-ai/dsh-working-directory'
 import * as ToolSessionControl from '@deepseek-ai/dsh-tool-session-control'
-import * as ToolDshStore from '@deepseek-ai/dsh-tool-dsh-store'
-import * as StoreAtom from '@deepseek-ai/dsh-store-atom'
+import * as SystemEnvironment from '@deepseek-ai/dsh-system-environment'
 import Dafeiyu from '@deepseek-ai/dsh-dafeiyu'
-import { mountAgentLoopTestHarness, createDetachedSession } from '@deepseek-ai/dsh-agent-loop-testkit'
+import { createDetachedSession } from '@deepseek-ai/dsh-agent-loop-testkit'
 import * as ToolWritingLint from '@deepseek-ai/dsh-tool-writing-lint'
 import * as ToolWorktree from '@deepseek-ai/dsh-experimental-tool-worktree'
 import * as IntentContractPlugin from '@deepseek-ai/dsh-agent-loop/intent-contract'
@@ -73,13 +72,11 @@ import * as ToolDocument from '@deepseek-ai/dsh-tool-document'
 import * as ToolFs from '@deepseek-ai/dsh-tool-fs'
 import * as ToolFsSearch from '@deepseek-ai/dsh-tool-fs-search'
 import * as ToolStrReplaceEditor from '@deepseek-ai/dsh-tool-str-replace-editor'
-// BEGIN uitstalie-k3, 2026/10/12, task28, 分支自有工具包 dsh-tool-dsh-store 此前未进目录清单，导致 verify-tool-catalog 直接失败
 import * as TokenCalculator from '@deepseek-ai/dsh-token-calculator'
 import * as Memory from '@deepseek-ai/dsh-memory'
 import ModelsDevCatalog from '@deepseek-ai/dsh-models-dev'
 import * as Doctor from '@deepseek-ai/dsh-doctor'
 import * as Refresh from '@deepseek-ai/dsh-refresh'
-// END uitstalie-k3
 import TerminalSessionService from '@deepseek-ai/dsh-terminal'
 import * as ToolPty from '@deepseek-ai/dsh-tool-terminal'
 import * as ExecHostPolicy from '@deepseek-ai/dsh-exec-host-policy'
@@ -270,9 +267,6 @@ export interface ToolPackage {
  * `packages/`). Ordered by package name (the render order); the completeness
  * guard proves it is exhaustive against the on-disk glob.
  */
-/** Scope agent created by an agent-level entry's mount, read by its scope selector. */
-const catalogScopeAgent = new WeakMap<Context, Agent>()
-
 const TOOL_PACKAGES: ToolPackage[] = [
   {
     pkg: '@deepseek-ai/dsh-im',
@@ -533,32 +527,6 @@ const TOOL_PACKAGES: ToolPackage[] = [
       'One owner-isolated persistent pwsh tool, the Windows counterpart of the persistent bash tool; deployment composition supplies a pwsh-dialect PTY backend and may override the model-facing environment description.',
   },
 
-  {
-    pkg: '@deepseek-ai/dsh-tool-dsh-store',
-    dir: 'tool-dsh-store',
-    source: {
-      manage_rules: 'packages/uitstalie/tool-dsh-store/src/rules.ts',
-      manage_skills: 'packages/uitstalie/tool-dsh-store/src/skills.ts',
-      workspace_index: 'packages/uitstalie/tool-dsh-store/src/index-tool.ts',
-    },
-    requires: ['ctx.tools', 'ctx.fs', 'ctx.dafeiyu', 'an owning Agent session at execution time', 'ctx.sandboxPolicy in a confining composition'],
-    writes: ['tool/call', 'fs/write-intent for writes and deletes', 'fs/observed after query presence/absence or successful mutation', 'tool/result'],
-    async mount(ctx) {
-      await ctx.plugin(LlmRuntime)
-      await ctx.plugin(SessionStore)
-      await ctx.plugin(AgentRegistry)
-      await ctx.plugin(StoreAtom, {})
-      await ctx.plugin(Dafeiyu, {})
-      await ctx.plugin(ToolDshStore)
-      const harness = await mountAgentLoopTestHarness(ctx)
-      catalogScopeAgent.set(ctx, await harness.create(brandString<SessionId>('catalog-dsh-store'), {}, { cwd: process.cwd() }))
-    },
-    scope(ctx) {
-      const agent = catalogScopeAgent.get(ctx)
-      if (agent === undefined) throw new Error('gen-tool-catalog: tool-dsh-store mount created no scope agent')
-      return agent
-    },
-  },
   {
     pkg: '@deepseek-ai/dsh-tool-str-replace-editor',
     dir: 'tool-str-replace-editor',
@@ -954,11 +922,11 @@ const TOOL_PACKAGES: ToolPackage[] = [
     pkg: '@deepseek-ai/dsh-memory',
     dir: 'memory',
     source: 'packages/uitstalie/memory/src/tools.ts',
-    requires: ['ctx.tools', 'ctx.dafeiyu', 'ctx.dshStore'],
+    requires: ['ctx.tools', 'ctx.dafeiyu', 'ctx.fs', 'ctx.systemEnvironment'],
     writes: ['tool/call', '`$DSH_HOME/memory/GLOBAL.md`', 'tool/result'],
     async mount(ctx) {
       await mountCatalogOrganizerAgent(ctx, 'tool-catalog-memory', async (inner) => {
-        await inner.plugin(StoreAtom)
+        await inner.plugin(SystemEnvironment)
         await inner.plugin(Dafeiyu)
         await inner.plugin(Memory)
       })

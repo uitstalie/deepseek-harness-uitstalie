@@ -32,9 +32,10 @@ export class RefreshError extends HarnessError {
   /**
    * @param message - readable diagnostic naming the rejected condition.
    * @param code - stable failure code.
+   * @param options - original failure when translating another error.
    */
-  constructor(message: string, override readonly code: RefreshErrorCode) {
-    super(message, code)
+  constructor(message: string, override readonly code: RefreshErrorCode, options?: ErrorOptions) {
+    super(message, code, options)
     this.name = 'RefreshError'
   }
 }

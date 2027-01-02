@@ -1,8 +1,5 @@
 /**
- * Immutable archive and audit file operations over the `.dsh` store.
- *
- * Every write is a conditional create (`writeObserved` without an observed
- * version, which uses `createIfAbsent`); an existing path is never overwritten.
+ * Archive and audit files use conditional creation, never replacement.
  * Archive content is read back and its SHA-256 compared before the caller may
  * retire the active target.
  * @module @deepseek-ai/dsh-refresh-core/file-store
@@ -10,12 +7,9 @@
 
 import type { Context } from '@deepseek-ai/cordis'
 import type { Session } from '@deepseek-ai/dsh-session'
-import type {} from '@deepseek-ai/dsh-store-atom'
+import { readDocument, writeDocument, type RefreshFileScope } from './documents.ts'
 import { RefreshError, errorCodeOf, errorMessageOf } from './errors.ts'
 import { sha256Hex } from './context.ts'
-
-/** Store scope addressed by an immutable file operation. */
-export type RefreshFileScope = 'workspace' | 'global'
 
 /** Options for one immutable write or verified write. */
 export interface RefreshWriteOptions {
@@ -23,7 +17,7 @@ export interface RefreshWriteOptions {
   readonly scope: RefreshFileScope
   /** Calling session for workspace policy; omitted for global files. */
   readonly session?: Session | undefined
-  /** Cancellation forwarded to the store. */
+  /** Cancellation forwarded to the filesystem. */
   readonly signal?: AbortSignal | undefined
   /** Failure code reported for a refused create or verification mismatch. */
   readonly failureCode: 'REFRESH_ARCHIVE_FAILED' | 'REFRESH_AUDIT_FAILED'
@@ -31,21 +25,12 @@ export interface RefreshWriteOptions {
   readonly label: string
 }
 
-/** Require the `.dsh` store service. */
-function requireStore(ctx: Context): Context['dshStore'] {
-  const store = ctx.get('dshStore')
-  if (store === undefined) {
-    throw new RefreshError('the .dsh store service is not mounted', 'REFRESH_DOMAIN_UNAVAILABLE')
-  }
-  return store
-}
-
 /**
- * Read one store-relative text file without creating anything.
- * @param ctx - context carrying `dshStore`.
+ * Read a text file without creating anything.
+ * @param ctx - context carrying `fs` and `systemEnvironment`.
  * @param scope - workspace or global root.
  * @param session - calling session for a workspace root.
- * @param path - store-relative path.
+ * @param path - root-relative path.
  * @param signal - cancellation.
  * @returns the text, or undefined when the file is absent.
  */
@@ -56,18 +41,14 @@ export async function readRefreshFile(
   path: string,
   signal?: AbortSignal,
 ): Promise<string | undefined> {
-  const store = requireStore(ctx)
-  const read = await store.readFile(scope === 'global' ? undefined : session, path, {
-    scope,
-    ...signal === undefined ? {} : { signal },
-  })
+  const read = await readDocument(ctx, scope === 'global' ? undefined : session, path, { scope, signal })
   return read.text
 }
 
 /**
- * Conditionally create one store file and never overwrite an existing path.
- * @param ctx - context carrying `dshStore`.
- * @param path - store-relative path.
+ * Create one archive or audit file without overwriting an existing path.
+ * @param ctx - context carrying `fs` and `systemEnvironment`.
+ * @param path - root-relative path.
  * @param content - complete file text.
  * @param options - scope, session, cancellation, and diagnostic label.
  * @returns the SHA-256 of the created content.
@@ -79,26 +60,23 @@ export async function createRefreshFile(
   content: string,
   options: RefreshWriteOptions,
 ): Promise<string> {
-  const store = requireStore(ctx)
+  const { scope, signal, session } = options
   try {
-    await store.writeObserved(options.scope === 'global' ? undefined : options.session, path, content, {
-      scope: options.scope,
-      ...options.signal === undefined ? {} : { signal: options.signal },
-    })
+    await writeDocument(ctx, scope === 'global' ? undefined : session, path, content, { scope, signal })
   } catch (error: unknown) {
     throw new RefreshError(
       `${options.label} could not be created at ${path} (${errorCodeOf(error) ?? 'no code'}): ${errorMessageOf(error)}`,
       options.failureCode,
+      { cause: error },
     )
   }
   return sha256Hex(content)
 }
 
 /**
- * Conditionally create one store file, read it back, and verify exact content
- * and SHA-256. Any mismatch is a failed archive/audit write.
- * @param ctx - context carrying `dshStore`.
- * @param path - store-relative path.
+ * Create a file, read it back, and verify its SHA-256 digest.
+ * @param ctx - context carrying `fs` and `systemEnvironment`.
+ * @param path - root-relative path.
  * @param content - complete file text.
  * @param options - scope, session, cancellation, and diagnostic label.
  * @returns the verified SHA-256.
@@ -118,6 +96,7 @@ export async function createVerifiedRefreshFile(
     throw new RefreshError(
       `${options.label} at ${path} could not be read back for verification: ${errorMessageOf(error)}`,
       options.failureCode,
+      { cause: error },
     )
   }
   if (readBack === undefined) {

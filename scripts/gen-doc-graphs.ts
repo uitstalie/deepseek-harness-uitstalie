@@ -1302,15 +1302,7 @@ const SERVICE_ROLES: ServiceRole[] = [
     consumers: ['tool-cordis'],
     note: 'Registers host inspect providers, mirrors the client provider manifest, and routes client queries through the dynamic Cordis transport.',
   },
-  // BEGIN uitstalie-deepseek-flash, 2026/10/28, DH-12, 分支自有服务（能力总代/存储/台账/宿主环境/models.dev）在 docs/subsystems 之外的契约登记
   // Branch-owned services documented outside docs/subsystems.
-  {
-    key: 'agentContextSources',
-    pkg: 'agent-instructions-plus',
-    title: 'Always-on agent context source registry',
-    mode: 'service',
-    note: 'Collects sources whose rendered text joins the native instruction baseline; registration order and the per-source digest are the contract.',
-  },
   {
     key: 'dafeiyu',
     pkg: 'dafeiyu',
@@ -1328,27 +1320,12 @@ const SERVICE_ROLES: ServiceRole[] = [
     note: 'Owns persona card proposals and guarded install/delete operations for the personality Remote.',
   },
   {
-    key: 'dshStore',
-    pkg: 'store-atom',
-    title: '.dsh store base interface',
-    mode: 'service',
-    consumers: ['memory', 'personality', 'tool-dsh-store'],
-    note: 'Owns path-confined .dsh store operations and the per-session policy gate; the domain tools, workspace records, and sidebar Remote consume it.',
-  },
-  {
     key: 'systemEnvironment',
     pkg: 'system-environment',
     title: 'Host environment facts',
     mode: 'service',
+    consumers: ['memory', 'personality', 'refresh-core'],
     note: 'Owns platform facts, path spelling and comparison, environment lookup, and the user and Harness home directories; branch plugins inject it instead of deciding platform questions a second way.',
-  },
-  {
-    key: 'agentInstructionsApi',
-    pkg: 'agent-instructions',
-    title: 'Instruction baseline API',
-    mode: 'service',
-    consumers: ['agent-instructions-plus'],
-    note: 'Exposes native instruction baseline state, project-root discovery, and config resolution to branch instruction sources.',
   },
   {
     key: 'modelsDev',
@@ -1357,7 +1334,6 @@ const SERVICE_ROLES: ServiceRole[] = [
     mode: 'service',
     note: 'Serves the models.dev provider and model catalog, route resolution, and harness-shaped model defaults and extra params.',
   },
-  // END uitstalie-deepseek-flash
   {
     key: 'liveshareShares',
     pkg: 'experimental-liveshare',

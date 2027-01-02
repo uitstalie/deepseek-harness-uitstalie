@@ -617,7 +617,6 @@ Every package below exports a Cordis plugin that a bundle patch can name in a Lo
 
 | Package | Config | Description |
 |---|---|---|
-| `@deepseek-ai/dsh-agent-instructions-plus` | yes | Always-on agent-context seam: appends registered sources (workspace rules today) to the native AGENTS.md/CLAUDE.md baseline, with a registry for memory and personality context |
 | `@deepseek-ai/dsh-client-ui-dafeiyu` | no | FWK and Dafeiyu plugin catalogs |
 | `@deepseek-ai/dsh-client-ui-memory` | no | The memory capability's plugin configuration page: edits the volatile window, budget and summary-model fields of the memory row |
 | `@deepseek-ai/dsh-client-ui-models-dev` | no | models.dev catalog settings section: browse fetched providers, pick some, customize, and materialize them as llm-pi-ai providers |
@@ -631,10 +630,8 @@ Every package below exports a Cordis plugin that a bundle patch can name in a Lo
 | `@deepseek-ai/dsh-persona-card` | yes | Assistant persona cards: the persona/v1 format, a pure validator and renderer, and a safe Character Card V2/V3 JSON importer |
 | `@deepseek-ai/dsh-personality` | yes | Personality capability provider: the global PERSONALITY.md profile, output-style and writing-rules configuration, three stable system-prompt sections, and the read-only personality_analyze plus root-only personality_apply tool owning both global personality files |
 | `@deepseek-ai/dsh-refresh` | no | FWK refresh agent tool: fixed self-review rules and read-only writing-rule validation for AGENTS.md and .dsh/ documents |
-| `@deepseek-ai/dsh-store-atom` | yes | The .dsh store atom: the dshStore base interface with project-root discovery, path confinement, namespace authoring checks, and version-guarded reads and writes |
 | `@deepseek-ai/dsh-system-environment` | yes | The host environment atom: one provider for platform facts, path spelling and comparison rules, environment lookup, and the user and Harness home directories |
 | `@deepseek-ai/dsh-token-calculator` | no | DeepSeek V4 token calculator: an offline byte-level BPE tokenizer and the count_tokens tool for budgeting prompts |
-| `@deepseek-ai/dsh-tool-dsh-store` | yes | Workspace rule and skill management tools over the .dsh store |
 | `@deepseek-ai/dsh-tool-writing-lint` | no | Model-facing writing_lint tool: word, sentence, and structure checks from a bundled rules.yaml |
 
 ## web

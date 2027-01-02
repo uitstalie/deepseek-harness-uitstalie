@@ -1,6 +1,6 @@
 {
   "name": "@deepseek-ai/dsh-uitstalie-fwk-core",
-  "description": "Contribution management, diagnostics, workspace refresh, .dsh storage, rules and skills",
+  "description": "Contribution management, diagnostics, workspace document checks, system environment and plugin catalogs",
   "version": "0.4.1-alpha.1",
   "icon": "./icon.svg",
   "private": true,
@@ -30,10 +30,7 @@
     "@deepseek-ai/dsh-refresh": "workspace:*",
     "@deepseek-ai/dsh-refresh-core": "workspace:*",
     "@deepseek-ai/dsh-client-ui-dafeiyu": "workspace:*",
-    "@deepseek-ai/dsh-system-environment": "workspace:*",
-    "@deepseek-ai/dsh-store-atom": "workspace:*",
-    "@deepseek-ai/dsh-tool-dsh-store": "workspace:*",
-    "@deepseek-ai/dsh-agent-instructions-plus": "workspace:*"
+    "@deepseek-ai/dsh-system-environment": "workspace:*"
   },
   "bundledDependencies": [
     "@deepseek-ai/dsh-dafeiyu",
@@ -41,9 +38,6 @@
     "@deepseek-ai/dsh-refresh",
     "@deepseek-ai/dsh-refresh-core",
     "@deepseek-ai/dsh-client-ui-dafeiyu",
-    "@deepseek-ai/dsh-system-environment",
-    "@deepseek-ai/dsh-store-atom",
-    "@deepseek-ai/dsh-tool-dsh-store",
-    "@deepseek-ai/dsh-agent-instructions-plus"
+    "@deepseek-ai/dsh-system-environment"
   ]
 }

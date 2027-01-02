@@ -408,20 +408,15 @@ flowchart LR
   pkg_cordis_host_runner["cordis-host-runner"]
   svc_dynamicCordisRunner["ctx.dynamicCordisRunner<br/>Dynamic Cordis package host runner"]
   svc_cordisInspect["ctx.cordisInspect<br/>Dynamic Cordis inspect registry"]
-  pkg_agent_instructions_plus["agent-instructions-plus"]
-  svc_agentContextSources["ctx.agentContextSources<br/>Always-on agent context source registry"]
   pkg_dafeiyu["dafeiyu"]
   svc_dafeiyu["ctx.dafeiyu<br/>Capability organizer and enable gate"]
   pkg_memory["memory"]
   pkg_personality["personality"]
   pkg_persona_card["persona-card"]
   svc_personaCardAdmin["ctx.personaCardAdmin<br/>Persona card admin"]
-  pkg_store_atom["store-atom"]
-  svc_dshStore["ctx.dshStore<br/>.dsh store base interface"]
-  pkg_tool_dsh_store["tool-dsh-store"]
   pkg_system_environment["system-environment"]
   svc_systemEnvironment["ctx.systemEnvironment<br/>Host environment facts"]
-  svc_agentInstructionsApi["ctx.agentInstructionsApi<br/>Instruction baseline API"]
+  pkg_refresh_core["refresh-core"]
   pkg_models_dev["models-dev"]
   svc_modelsDev["ctx.modelsDev<br/>models.dev catalog service"]
   pkg_experimental_liveshare["experimental-liveshare"]
@@ -429,8 +424,6 @@ flowchart LR
   pkg_action_cards --> svc_actionCards
   pkg_agent --> svc_agents
   pkg_agent_default_model --> svc_agentDefaultModel
-  pkg_agent_instructions --> svc_agentInstructionsApi
-  pkg_agent_instructions_plus --> svc_agentContextSources
   pkg_agent_loop --> svc_agentLoop
   pkg_agent_preset_registry --> svc_agentPresets
   pkg_agent_team --> svc_agentTeams
@@ -617,7 +610,6 @@ flowchart LR
   pkg_storage_domain --> svc_storageDomain
   pkg_storage_json --> svc_storage
   pkg_storage_sqlite --> svc_storage
-  pkg_store_atom --> svc_dshStore
   pkg_subagent --> svc_subagents
   pkg_subagent_acp --> svc_subagents
   pkg_subagent_claude_code --> svc_subagents
@@ -656,7 +648,6 @@ flowchart LR
   svc_actionCards --> pkg_creation_recommendations
   svc_agentDefaultModel --> pkg_api_session_controller
   svc_agentDefaultModel --> pkg_headless
-  svc_agentInstructionsApi --> pkg_agent_instructions_plus
   svc_agentLoop --> pkg_base
   svc_agentLoop --> pkg_sdk_minimal
   svc_agentTeams --> pkg_tool_agent_team
@@ -710,9 +701,6 @@ flowchart LR
   svc_deepseekAuth --> pkg_web_search_deepseek
   svc_deepseekLlmApiExtensions --> pkg_llm_deepseek
   svc_directoryPicker --> pkg_api_workspace_controller
-  svc_dshStore --> pkg_memory
-  svc_dshStore --> pkg_personality
-  svc_dshStore --> pkg_tool_dsh_store
   svc_dynamicCordisRunner --> pkg_tool_cordis
   svc_execHostOption --> pkg_client_ui_exec_host
   svc_execHostPolicy --> pkg_agent_instructions
@@ -834,6 +822,9 @@ flowchart LR
   svc_subprocess --> pkg_subagent_claude_code
   svc_subprocess --> pkg_subagent_codex
   svc_subprocess --> pkg_terminal_bash
+  svc_systemEnvironment --> pkg_memory
+  svc_systemEnvironment --> pkg_personality
+  svc_systemEnvironment --> pkg_refresh_core
   svc_systemPrompt --> pkg_agent_loop
   svc_systemPrompt --> pkg_tool_fs
   svc_systemPrompt --> pkg_tool_terminal
@@ -1043,12 +1034,9 @@ flowchart LR
 | `ctx.lsp` | `seam` | [`lsp`](../packages/lsp/lsp) | [`lsp-stdio`](../packages/lsp/lsp-stdio) | [`tool-lsp`](../packages/lsp/tool-lsp) | - | Provider registration and selection plus normalized query execution over exactly four operations; the seam offers no protocol escape hatch, so a backend translates into the normalized request and result. |
 | `ctx.dynamicCordisRunner` | `core` | [`cordis-host-runner`](../packages/extensions/cordis-host-runner) | - | [`tool-cordis`](../packages/extensions/tool-cordis) | - | Owns the in-memory definition registry, the vm sandbox for host halves, and the request-run round trip; browser pages reach the same service over the wire through its remote namespace. |
 | `ctx.cordisInspect` | `core` | [`cordis-host-runner`](../packages/extensions/cordis-host-runner) | - | [`tool-cordis`](../packages/extensions/tool-cordis) | - | Registers host inspect providers, mirrors the client provider manifest, and routes client queries through the dynamic Cordis transport. |
-| `ctx.agentContextSources` | `service` | [`agent-instructions-plus`](../packages/uitstalie/agent-instructions-plus) | - | - | - | Collects sources whose rendered text joins the native instruction baseline; registration order and the per-source digest are the contract. |
 | `ctx.dafeiyu` | `service` | [`dafeiyu`](../packages/uitstalie/dafeiyu) | - | [`memory`](../packages/uitstalie/memory), [`personality`](../packages/uitstalie/personality) | - | Registers capability providers, gates their create() calls, and dispatches tools, prompt sections, and turn-end hooks per agent. |
 | `ctx.personaCardAdmin` | `service` | [`persona-card`](../packages/uitstalie/persona-card) | - | [`personality`](../packages/uitstalie/personality) | - | Owns persona card proposals and guarded install/delete operations for the personality Remote. |
-| `ctx.dshStore` | `service` | [`store-atom`](../packages/uitstalie/store-atom) | - | [`memory`](../packages/uitstalie/memory), [`personality`](../packages/uitstalie/personality), [`tool-dsh-store`](../packages/uitstalie/tool-dsh-store) | - | Owns path-confined .dsh store operations and the per-session policy gate; the domain tools, workspace records, and sidebar Remote consume it. |
-| `ctx.systemEnvironment` | `service` | [`system-environment`](../packages/uitstalie/system-environment) | - | - | - | Owns platform facts, path spelling and comparison, environment lookup, and the user and Harness home directories; branch plugins inject it instead of deciding platform questions a second way. |
-| `ctx.agentInstructionsApi` | `service` | [`agent-instructions`](../packages/context/agent-instructions) | - | [`agent-instructions-plus`](../packages/uitstalie/agent-instructions-plus) | - | Exposes native instruction baseline state, project-root discovery, and config resolution to branch instruction sources. |
+| `ctx.systemEnvironment` | `service` | [`system-environment`](../packages/uitstalie/system-environment) | - | [`memory`](../packages/uitstalie/memory), [`personality`](../packages/uitstalie/personality), [`refresh-core`](../packages/uitstalie/refresh-core) | - | Owns platform facts, path spelling and comparison, environment lookup, and the user and Harness home directories; branch plugins inject it instead of deciding platform questions a second way. |
 | `ctx.modelsDev` | `service` | [`models-dev`](../packages/uitstalie/models-dev) | - | - | - | Serves the models.dev provider and model catalog, route resolution, and harness-shaped model defaults and extra params. |
 | `ctx.liveshareShares` | `service` | [`experimental-liveshare`](../packages/experimental/liveshare) | - | - | - | Publishes the owner share-management operations as one Typert Remote namespace that the owner client face calls; every method delegates to the same operations the same-origin routes used. |
 

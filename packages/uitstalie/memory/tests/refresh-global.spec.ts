@@ -3,7 +3,7 @@
  * loop, session query, local filesystem, isolated `$DSH_HOME`, global memory
  * store/archive, and a minimal in-memory workspace registry.
  */
-import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, test } from 'vitest'
 import { mkdir, mkdtemp, readFile, rm, stat } from 'node:fs/promises'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
@@ -50,12 +50,10 @@ class TestWorkspace {
 beforeEach(async () => {
   project = await mkdtemp(join(tmpdir(), 'dsh-memory-refresh-'))
   await mkdir(join(project, '.git'), { recursive: true })
-  vi.stubEnv('DSH_HOME', join(project, 'home'))
   sessions = []
 })
 
 afterEach(async () => {
-  vi.unstubAllEnvs()
   if (context !== undefined) await context.fiber.dispose()
   context = undefined
   await rm(project, { recursive: true, force: true })
@@ -121,15 +119,15 @@ describe('memory refresh_global', () => {
     // Supersede to create an archive record; the archive must not become a target.
     await tick()
     await writeGlobal('global-server', 'The shared build server is beta.')
-    const beforeActive = await readFile(globalMemoryPath(), 'utf8')
-    const beforeArchive = await readFile(globalMemoryArchivePath(), 'utf8')
+    const beforeActive = await readFile(globalMemoryPath(mounted.ctx), 'utf8')
+    const beforeArchive = await readFile(globalMemoryArchivePath(mounted.ctx), 'utf8')
     const scan = valueOf<RefreshScanValue>(await call('refresh_global', { action: 'scan' }))
     expect(scan.scope).toBe('global')
     expect(scan.targets).toHaveLength(1)
     expect(scan.targets[0]?.ref).toMatch(/^memory\/GLOBAL\.md#gm-/)
     expect(scan.targets.some(target => target.ref.includes('archive'))).toBe(false)
-    expect(await readFile(globalMemoryPath(), 'utf8')).toBe(beforeActive)
-    expect(await readFile(globalMemoryArchivePath(), 'utf8')).toBe(beforeArchive)
+    expect(await readFile(globalMemoryPath(mounted.ctx), 'utf8')).toBe(beforeActive)
+    expect(await readFile(globalMemoryArchivePath(mounted.ctx), 'utf8')).toBe(beforeArchive)
     await expect(stat(join(project, 'home', 'memory', 'refresh'))).rejects.toThrow()
   })
 
@@ -148,9 +146,9 @@ describe('memory refresh_global', () => {
     const applied = valueOf<RefreshApplyValue>(await call('refresh_global', { action: 'apply', candidateIds: [proposed.candidateId] }))
     expect(applied.results[0]?.status).toBe('retired')
     expect(applied.results[0]?.activeChanged).toBe(true)
-    const active = parseGlobalMemoryDocument(await readFile(globalMemoryPath(), 'utf8'))
+    const active = parseGlobalMemoryDocument(await readFile(globalMemoryPath(mounted.ctx), 'utf8'))
     expect(active.entries).toHaveLength(0)
-    const archive = parseGlobalArchiveDocument(await readFile(globalMemoryArchivePath(), 'utf8'))
+    const archive = parseGlobalArchiveDocument(await readFile(globalMemoryArchivePath(mounted.ctx), 'utf8'))
     expect(archive.entries).toHaveLength(1)
     expect(archive.entries[0]?.reason).toBe('refresh')
     expect(archive.entries[0]?.detail).toContain(`run ${applied.runId}`)
@@ -185,13 +183,13 @@ describe('memory refresh_global', () => {
     const rejected = await call('refresh_global', { action: 'apply', candidateIds: [proposed.candidateId] })
     expect(rejected.isError).toBe(true)
     expect(textOf(rejected)).toContain('read-only')
-    expect(parseGlobalMemoryDocument(await readFile(globalMemoryPath(), 'utf8')).entries).toHaveLength(1)
+    expect(parseGlobalMemoryDocument(await readFile(globalMemoryPath(mounted.ctx), 'utf8')).entries).toHaveLength(1)
   })
 
   test('archive conflict/success is not blindly retried and conditional active retirement preserves active entry on stale version', async () => {
     await mount()
     await writeGlobal('global-model', 'The harness default model is alpha.')
-    const written = parseGlobalMemoryDocument(await readFile(globalMemoryPath(), 'utf8'))
+    const written = parseGlobalMemoryDocument(await readFile(globalMemoryPath(mounted.ctx), 'utf8'))
     const entry = written.entries[0]!
     const { retireGlobalEntryConditional, appendGlobalArchiveForRefresh } = await import('../src/global-memory.ts')
     const { createHash } = await import('node:crypto')
@@ -200,7 +198,7 @@ describe('memory refresh_global', () => {
       id: entry.id, topic: entry.topic, textSha256: digest, expectedVersion: 'not-the-current-version',
     })
     expect(stale.status).toBe('stale')
-    expect(parseGlobalMemoryDocument(await readFile(globalMemoryPath(), 'utf8')).entries).toHaveLength(1)
+    expect(parseGlobalMemoryDocument(await readFile(globalMemoryPath(mounted.ctx), 'utf8')).entries).toHaveLength(1)
     const archiveEntry = {
       ...entry,
       archivedAt: new Date().toISOString(),
@@ -210,7 +208,7 @@ describe('memory refresh_global', () => {
     const first = await appendGlobalArchiveForRefresh(context!, [archiveEntry])
     expect(first.revision).toBe(1)
     // A second append after a concurrent rewrite of the active/archive is not retried here; existing records stay intact.
-    const archived = parseGlobalArchiveDocument(await readFile(globalMemoryArchivePath(), 'utf8'))
+    const archived = parseGlobalArchiveDocument(await readFile(globalMemoryArchivePath(mounted.ctx), 'utf8'))
     expect(archived.entries).toHaveLength(1)
     expect(archived.entries[0]?.reason).toBe('refresh')
   })

@@ -23,7 +23,7 @@ kind: "package-reference"
 
 ## 使用本包
 
-FWK core 在 `doctor` 与 `store-atom` 旁插入 `refresh` 行；停用或卸载该插件行会一起撤下工具、内置校验项与 `ctx.refresh` 注册服务。配置重载只重建 `dafeiyu` 贡献，校验项注册表与内置校验项保持挂载；只有卸载插件行才释放注册表。插件需要 `ctx.dafeiyu` 与 `ctx.tools`；`ctx.fs` 按校验项调用读取，缺失时显式失败。调用者会话必须能解析到已注册工作区；不会回退到其他工作区。
+FWK core 在 `doctor` 与 `system-environment` 旁插入 `refresh` 行；停用或卸载该插件行会一起撤下工具、内置校验项与 `ctx.refresh` 注册服务。配置重载只重建 `dafeiyu` 贡献，校验项注册表与内置校验项保持挂载；只有卸载插件行才释放注册表。插件需要 `ctx.dafeiyu` 与 `ctx.tools`；`ctx.fs` 按校验项调用读取，缺失时显式失败。调用者会话必须能解析到已注册工作区；不会回退到其他工作区。
 
 插件提供带 `register(item)` 的 `ctx.refresh` 供所有者子插件注册校验项。注册要求唯一非空的校验项名、所有者、说明与 execute 函数；返回的 disposer 移除该校验项。校验项不提供拥有路径、自定义渲染、文档写入或任意操作；其 execute 函数只返回 `{ status, message }`。校验项定义的参数通过 `params` 字段原样传递；外壳不校验、不规范化、不增加校验项参数。校验项调用不做串行化。
 
@@ -31,7 +31,7 @@ FWK core 在 `doctor` 与 `store-atom` 旁插入 `refresh` 行；停用或卸载
 
 ## 理解实现
 
-- `src/index.ts` 提供校验项注册服务、注册内置 `project_overview` 校验项，并通过 `dafeiyu` 贡献注册外壳工具。
+- `src/index.ts` 提供校验项注册服务、注册内置 `project_overview` 校验项，并通过 `dafeiyu` 贡献注册外壳工具。其他插件通过 `ctx.refresh.register` 注册校验项。校验函数和提示文本常量只供包内使用。
 - `src/registry.ts` 负责校验项查找与拒绝重名。
 - `src/tool.ts` 定义外壳提示词与 `all`/`list`/`help`/`item`/`params` schema，原样返回固定 `all` 规则与 list/help 摘要，把 `params` 原样传给所选校验项，直接展示校验项的 `message`；校验项调用只返回其 `status` 与 `message`。
 - `src/project-overview.ts` 读取 `AGENTS.md` 与 `.dsh/workspace/index.md` 而不写入它们，报告 `needs_changes` 并点名缺失文档或带文件、行号、规则与修法的 lint 违规，探测索引中指向 `.dsh/workspace/docs/` 的本地链接目标是否存在且不读取正文，只有两份文档都存在且全部检查通过才返回 `ok`；它从不读写 `.dsh/state.json`。
@@ -62,7 +62,7 @@ FWK core 在 `doctor` 与 `store-atom` 旁插入 `refresh` 行；停用或卸载
 
 - 内容与组织规则是 `all`、help 与校验 message 返回给 Agent 的写作指导；`all` 不执行语义审计，lint 只硬性检查机械规则 P1-P9。
 - lint 按行解析 Markdown，只识别 ATX 标题与行内链接；setext 标题与引用式链接不在 P1-P9 范围内。
-- `project_overview` 只探测链接目标是否存在，不读取被链接文档正文，不生成文件、不更新索引、不归档或删除内容；把规则迁入工作区文档、其他所有者校验项、旧工具退场与真实工作区试用属于后续设计步骤。
+- **工作区文档仍由 Agent 负责**：`project_overview` 只探测链接目标并报告机械违规；它不写文档、不更新索引，也不替代已移除的存储工具。原生指令加载器注入 `AGENTS.md`；Agent 只有在按需打开时才读取 `.dsh/workspace/index.md`。
 - 已有的 `.dsh/state.json` 文件会被忽略并保持原样；工具既不读取也不删除它。
 
 <a id="dev-note"></a>

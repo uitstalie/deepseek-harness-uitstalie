@@ -3,23 +3,23 @@
 # After editing either side, bring the other along and re-record with:
 #   pnpm run verify-translation-pairing --write packages/uitstalie/README.md
 /:
-  en: 9fc62397da80731a
-  zh: c6d3a9e29e26733b
+  en: fb4056bf1dae31af
+  zh: b216c324e0378e7d
 /uitstalie-branch-owned-capability-family:
   en: d79aa217d046e484
   zh: d74ace0e32f68114
 /uitstalie-branch-owned-capability-family/summary:
-  en: 02d52b7017756401
-  zh: eeffdd36ffc1f2bb
+  en: f854633129eff926
+  zh: 948c63badcb59f92
 /uitstalie-branch-owned-capability-family/table-of-contents:
   en: 1eb35b015a6c423f
   zh: a8a3dceee2c9e943
 /uitstalie-branch-owned-capability-family/packages:
-  en: a2bf15f43b7d3929
-  zh: 08f219cd58f01b54
+  en: ea68f86a8a80c340
+  zh: b8709591900d1a46
 /uitstalie-branch-owned-capability-family/related-documentation:
-  en: dd7e074c4891248a
-  zh: 95edef3264b06915
+  en: 67163e520de9830b
+  zh: 5eedbcbd7dc7481d
 /uitstalie-branch-owned-capability-family/dev-note:
   en: 60b4326f055bad4a
   zh: a0e1728c266081c0

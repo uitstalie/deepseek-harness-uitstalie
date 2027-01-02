@@ -15,7 +15,7 @@
  * @module @deepseek-ai/dsh-system-environment
  */
 
-import { homedir } from 'node:os'
+import { homedir, userInfo } from 'node:os'
 import { posix, win32 } from 'node:path'
 import type { Context } from '@deepseek-ai/cordis'
 import { resolveDshHome } from '@deepseek-ai/dsh-home-paths'
@@ -65,6 +65,12 @@ export interface SystemEnvironment {
    * @returns the value, or undefined when unset.
    */
   env(name: string): string | undefined
+  /**
+   * Read the effective OS account independently of the configured environment map.
+   * @returns the account name reported by the host.
+   * @throws the host lookup error when the account cannot be resolved.
+   */
+  username(): string
   /**
    * The user's home directory (`HOME`, or `USERPROFILE` on Windows).
    * @returns the home directory path.
@@ -153,6 +159,7 @@ export function createSystemEnvironment(config: Config = {}): SystemEnvironment 
     separator: platform === 'win32' ? '\\' : '/',
     delimiter: platform === 'win32' ? ';' : ':',
     env: lookup,
+    username: () => userInfo().username,
     homeDir,
     dshHome: () => resolveDshHome(undefined, environment),
     normalizePath,

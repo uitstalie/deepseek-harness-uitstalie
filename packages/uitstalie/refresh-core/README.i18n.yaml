@@ -3,23 +3,23 @@
 # After editing either side, bring the other along and re-record with:
 #   pnpm run verify-translation-pairing --write packages/uitstalie/refresh-core/README.md
 /:
-  en: a39fd757796096a2
-  zh: 6d6ddcb3ac6765e4
+  en: f2f1abd65df97d06
+  zh: 48623d747db3cf3d
 /deepseek-ai-dsh-refresh-core:
   en: 96d93739af17a195
   zh: 2751d8a07cd4ca50
 /deepseek-ai-dsh-refresh-core/summary:
-  en: de6623c0fc9c7c93
-  zh: a0e6295cd5579ecc
+  en: 78f7e372e6973d3b
+  zh: f30679d333ae74b7
 /deepseek-ai-dsh-refresh-core/table-of-contents:
   en: 122f0d41696980b1
   zh: 1db43417f4c6de57
 /deepseek-ai-dsh-refresh-core/use-this-package:
-  en: d4ba5fbc485099aa
-  zh: 636517a387faad5e
+  en: 620277b9625ae7e4
+  zh: ecb60fc0f0eba5b9
 /deepseek-ai-dsh-refresh-core/understand-the-implementation:
-  en: 366782fc55b41488
-  zh: f388791281640dd1
+  en: 97ef817e99f095da
+  zh: cde47c008bf7e745
 /deepseek-ai-dsh-refresh-core/model-experience:
   en: 215e7ba838619b7b
   zh: a311da3843709f90
@@ -27,17 +27,17 @@
   en: 8b6cdf8d90b7bc9d
   zh: 8b6cdf8d90b7bc9d
 /deepseek-ai-dsh-refresh-core/model-experience/the-shared-refresh-protocol-tools/what-the-model-sees:
-  en: 579b3fdb8b2eed07
-  zh: dcd93ffe42fc9838
+  en: 0e854cf2c0618587
+  zh: 1fc5beaf695a16af
 /deepseek-ai-dsh-refresh-core/model-experience/the-shared-refresh-protocol-tools/token-effect:
-  en: 28affc67ed3a8e81
-  zh: d80bbd13b2cd9267
+  en: 4de29b98716e1525
+  zh: 0dccfb3a76b29d78
 /deepseek-ai-dsh-refresh-core/model-experience/the-shared-refresh-protocol-tools/kv-cache-effect:
-  en: 0daa2f2ef380cb45
-  zh: 80c984b309c10c04
+  en: 1691c0027f1cefc4
+  zh: 75b7c12a10aa6c94
 /deepseek-ai-dsh-refresh-core/known-limitations-and-deferred-work:
-  en: 54793a74e6066674
-  zh: 1d68473bb12a712e
+  en: 20ac8c8586d3e750
+  zh: af67d4cefc8dbe19
 /deepseek-ai-dsh-refresh-core/known-limitations-and-deferred-work/dev-note:
-  en: 5b8195c0d6575f2e
-  zh: 416735cc500cae5e
+  en: 491dda1801ef0949
+  zh: 742791af764039b2

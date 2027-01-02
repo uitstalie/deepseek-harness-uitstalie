@@ -1,5 +1,5 @@
 ---
-description: "Neutral refresh protocol kernel retained for memory refresh_global: scan projection, in-memory bound candidates, session-evidence verification, immutable archives and audits."
+description: "Read and conditionally write workspace and global documents, and verify evidence, archives and audit records for refresh_global."
 kind: "package-reference"
 ---
 
@@ -9,7 +9,7 @@ English | [中文](README.zh.md)
 
 ## Summary
 
-`dsh-refresh-core` owns the retirement mechanics used by the global-memory `refresh_global` tool; the read-only FWK `refresh` validation tool does not depend on it. It is a plain library with no capability registration: the memory provider registers its tool over the kernel. The kernel projects read-only scans, resolves session evidence through optional `sessionQuery`, keeps single-use candidates in memory bound to local user, session, workspace, and target, writes create-if-absent archives and audits, revalidates each item before apply, and reports `retired`, `stale`, `failed`, and `not_attempted` outcomes. It has no dependency on memory.
+Memory and personality plugins can read a document, create it if absent, or replace the version they read. A conflicting write leaves the other writer’s content intact. The memory provider also uses this library to preview the retirement of a global entry, verify session evidence and record the outcome. The read-only FWK `refresh` validation tool is independent.
 
 ## Table of Contents
 
@@ -23,20 +23,24 @@ English | [中文](README.zh.md)
 
 ## Use this package
 
-Owning plugins construct one `RefreshEngine` per plugin instance with an adapter factory `(session, workspace) => RefreshDomainAdapter`, or call `createRefreshTool` to obtain a tool definition plus a candidate-store disposer. The adapter owns four domain operations: `scan`, `read`, `archive`, `retire`, plus `isWritable`. Active global entries come from the memory provider's adapter; the FWK `refresh` tool no longer provides a workspace adapter. The kernel never imports a domain implementation.
+Inject `fs` and `systemEnvironment` in the calling plugin. Import `readDocument` and `writeDocument` from the [package entry](src/index.ts). Workspace paths are relative to `.dsh` at the nearest Git root or, outside Git, the session’s recorded working directory. A missing working directory is an error. For global documents, pass `undefined` for the session and `{ scope: 'global' }` to address `$DSH_HOME`.
 
-`RefreshEngine` exposes `scan(session, workspace, signal)`, `propose(session, workspace, input, signal)`, and `apply(session, workspace, candidateIds, signal)`. Candidate ids are opaque `rc-` prefixed random values held only in this instance; TTL is configured by the owning plugin (`candidateTtlMs`, default ten minutes). Unload or process restart drops every live candidate.
+`readDocument(ctx, session, path)` returns the normalized path plus text and version for an existing file. Only an absent file returns just the path. Pass the observed version as `expected` to `writeDocument(ctx, session, path, content, options)` to replace that version. Omit it to create a new file. On conflict, read again and review the current content before retrying.
+
+The memory provider calls `createRefreshTool` with a domain adapter and disposes the candidate list on unload. Candidate IDs belong to the proposing user, session, workspace and target. The default lifetime is ten minutes.
 
 <a id="understand-the-implementation"></a>
 
 ## Understand the implementation
 
-- `src/engine.ts` owns scan projection, candidate binding and one-time consumption, plan/step/result ordering, stale revalidation, and per-item result merging.
-- `src/evidence.ts` reads one host event through `sessionQuery.readEvent`, verifies session id, sequence, time, role, source kind, verbatim excerpt, success and owning tool for `tool/result` evidence, and enforces strictly later evidence and real-user-only retirement for rules, skills, conventions, and preferences. Real-user evidence requires host-recorded `source.kind === 'user'`; workspace-message injection uses the distinct `workspace-message` source kind.
-- `src/archive.ts` writes exact active text and a manifest under `.dsh/refresh/archive/<runId>/<candidateId>/` with create-if-absent, reads back both, and compares content digest before the domain may retire the target.
-- `src/file-store.ts` performs every archive and audit write as a conditional create over `ctx.dshStore` and reads back verified content; existing paths are never overwritten.
-- `src/context.ts` computes content digest digests, local user identity, and caller workspace resolution; `src/tool.ts` builds the shared tool schema, argument validation, rendering, and `scan`/`propose`/`apply` dispatch.
-- Audit plans are written before the first archive or active change: `.dsh/refresh/audit/<runId>/plan.json` for workspace runs and `$DSH_HOME/memory/refresh/audit/<runId>/plan.json` for global runs. Archive checkpoints and per-item results are separate immutable files, so a crash between steps leaves the plan, archive, and last completed step readable.
+<details>
+<summary>Document writes and retirement checks</summary>
+
+[Document operations](src/documents.ts) use the filesystem provider for path containment and atomic writes. A read-only policy refuses writes. Under `workspace-write`, a global write adds the Harness home to the filesystem grants for that call only.
+
+[The engine](src/engine.ts) verifies [session evidence](src/evidence.ts) through `sessionQuery` and rechecks each target before retirement. [Archive and audit writes](src/file-store.ts) create files without replacing existing ones. The engine writes a plan before changing active entries and records checkpoints and results separately. The [memory adapter](../memory/src/refresh-global.ts) owns the global archive.
+
+</details>
 
 <a id="model-experience"></a>
 
@@ -46,27 +50,25 @@ Owning plugins construct one `RefreshEngine` per plugin instance with an adapter
 
 #### What the model sees
 
-The model sees one tool per owning domain. Both tools expose only `action: scan | propose | apply` with stable references returned by scan. Scan output lists per-domain availability and target references, versions, digests, effective times, and summaries. Propose returns the opaque candidate id and an exact preview labelled with `reasonAuthor: agent judgment`, the exact active text, resolved evidence, archive location, retention statement, and restore instruction. Apply returns the run id, audit path, per-item status, archive/active locations, last completed step, and restore details.
+The memory provider exposes `refresh_global`. `scan` lists active entries and their references. `propose` returns a single-use candidate ID and a preview with the active text, evidence, reason, archive location and restore instructions. `apply` returns the audit path and each item’s status, last completed step and recovery details.
 
 #### Token effect
 
-The kernel adds no tool or prompt section itself; each owning plugin contributes one fixed tool schema to root agents where it is mounted. Results are bounded to per-domain availability, scanned targets, previews, and per-item results.
+The library registers no tools or prompt sections. The memory provider supplies the tool schema and returns only the requested scan, preview or results.
 
 #### KV Cache effect
 
-Neither owning tool changes prompt sections or earlier messages. Tool schemas stay stable and call results are appended as ordinary tool results after the reusable prefix.
+Tool results append after the reusable prefix. They do not change earlier messages or prompt sections.
 
 ## Known Limitations and Deferred Work
 
 <a id="known-limitations-and-deferred-work"></a>
 
-- Candidates are process-local; a restart or unload invalidates them.
-- Effective times for rules and skills come from a write time bound to the observed store version or the backend's modification time; when neither is available, observation evidence cannot retire the target.
-- Evidence verification is mechanical; semantic sufficiency stays the calling agent's judgment.
-- No UI, slash command, RPC, timer, or automatic hook is part of this kernel.
+- Candidates expire on unload or process restart.
+- Evidence checks verify the recorded event, not whether its meaning justifies retirement.
 
 <a id="dev-note"></a>
 
 ### Dev Note
 
-Tests cover read-only scan/propose, evidence rejection, candidate binding, replay/expiry, stale changes, archive failure and partial failure audit readability. Run `pnpm exec vitest run packages/uitstalie/memory/tests/refresh-global.spec.ts`.
+See [document operation tests](tests/documents.spec.ts) and [global memory refresh tests](../memory/tests/refresh-global.spec.ts).

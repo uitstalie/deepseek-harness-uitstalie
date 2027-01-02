@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "FWK core",
-    "description": "Verwaltung von Beiträgen, Diagnose, Arbeitsbereichsaktualisierung, .dsh-Speicher, Regeln und Skills"
+    "description": "Beitragsverwaltung, Diagnose, Prüfung von Arbeitsbereichsdokumenten, Systemumgebung und Plugin-Kataloge"
   }
 }

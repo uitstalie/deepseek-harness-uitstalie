@@ -10,7 +10,7 @@ import { basename, dirname, join } from 'node:path'
 import { Context } from '@deepseek-ai/cordis'
 import { FsError } from '@deepseek-ai/dsh-fs'
 import { LocalFileSystem } from '@deepseek-ai/dsh-fs-local'
-import { createDshStore } from '@deepseek-ai/dsh-store-atom/src/api.ts'
+import * as SystemEnvironmentPlugin from '@deepseek-ai/dsh-system-environment'
 import {
   createPersonalityDocument,
   globalPersonalityPath,
@@ -39,19 +39,14 @@ let ctx: Context
 
 beforeEach(async () => {
   project = await mkdtemp(join(tmpdir(), 'dsh-personality-global-'))
-  // A `.git` marker makes the fixture look like a checkout, so project-root
-  // discovery resolves to the fixture rather than to the temp directory above it.
-  await mkdir(join(project, '.git'), { recursive: true })
-  vi.stubEnv('DSH_HOME', join(project, 'home'))
   ctx = new Context()
   await ctx.plugin(LocalFileSystem, { cwd: project })
-  ctx.provide('dshStore', createDshStore(ctx, false))
+  await ctx.plugin(SystemEnvironmentPlugin, { env: { DSH_HOME: join(project, 'home') } })
 })
 
 afterEach(async () => {
   vi.useRealTimers()
   vi.restoreAllMocks()
-  vi.unstubAllEnvs()
   await ctx.fiber.dispose()
   await rm(project, { recursive: true, force: true })
 })
@@ -63,7 +58,7 @@ function entry(kind: PersonalityEntryKind, name: string, text: string): Personal
 
 /** Absolute fixture path of the profile. */
 function profilePath(): string {
-  return globalPersonalityPath()
+  return globalPersonalityPath(ctx.systemEnvironment)
 }
 
 /** Absolute fixture path of the legacy directory. */
@@ -190,7 +185,7 @@ test('upserts by id, creates the first document, and bumps the revision', async 
 })
 
 test('refuses identity before any write', async () => {
-  const write = vi.spyOn(ctx.dshStore, 'writeObserved')
+  const write = vi.spyOn(ctx.fs, 'writeText')
   await expect(upsertGlobalPersonalityEntry(ctx, {
     kind: 'identity',
     name: 'role',
@@ -209,7 +204,7 @@ test('rejects an unknown input kind before any read', async () => {
 
 test('surfaces a non-stale write failure without retrying', async () => {
   await seedDocument([entry('style', 'language', '旧文本。')])
-  const write = vi.spyOn(ctx.dshStore, 'writeObserved').mockRejectedValue(new FsError('io', 'FS_IO_ERROR'))
+  const write = vi.spyOn(ctx.fs, 'writeText').mockRejectedValue(new FsError('io', 'FS_IO_ERROR'))
   await expect(upsertGlobalPersonalityEntry(ctx, {
     kind: 'style',
     name: 'language',
@@ -220,8 +215,8 @@ test('surfaces a non-stale write failure without retrying', async () => {
 
 test('retries one stale write after a re-read', async () => {
   await seedDocument([entry('style', 'language', '旧文本。')])
-  const original = ctx.dshStore.writeObserved.bind(ctx.dshStore)
-  const write = vi.spyOn(ctx.dshStore, 'writeObserved')
+  const original = ctx.fs.writeText.bind(ctx.fs)
+  const write = vi.spyOn(ctx.fs, 'writeText')
     .mockRejectedValueOnce(new FsError('stale', 'FS_STALE_VERSION'))
     .mockImplementation(original)
   const result = await upsertGlobalPersonalityEntry(ctx, {
@@ -350,10 +345,13 @@ test('propagates an abort signal through read and upsert', async () => {
   expect(result.revision).toBe(1)
 })
 
-test('returns a write result without a store version', async () => {
-  vi.spyOn(ctx.dshStore, 'writeObserved').mockResolvedValueOnce({ path: 'unused', version: undefined } as never)
-  const written = await writeGlobalPersonality(ctx, createPersonalityDocument(), undefined, new AbortController().signal)
-  expect(written.version).toBeUndefined()
+test('a first write only creates an absent profile and returns its observed version', async () => {
+  const document = createPersonalityDocument()
+  const written = await writeGlobalPersonality(ctx, document, undefined, new AbortController().signal)
+  expect(written.path).toBe(profilePath())
+  expect(written.version).toBeDefined()
+  expect((await readGlobalPersonality(ctx)).version).toBe(written.version)
+  await expect(writeGlobalPersonality(ctx, document)).rejects.toMatchObject({ code: 'FS_ALREADY_EXISTS' })
 })
 
 test('continues after a create-if-absent race on the legacy destination', async () => {
@@ -377,23 +375,21 @@ test('ignores non-matching and non-file entries while finding an identical legac
   expect((await migrateLegacyPersonality(ctx, new AbortController().signal)).status).toBe('already-migrated')
 })
 
-test('reads a profile whose store version is absent', async () => {
+test('reports an unreadable profile instead of treating it as missing', async () => {
   await seedDocument([entry('style', 'language', '用中文回答。')])
-  vi.spyOn(ctx.dshStore, 'readFile').mockResolvedValueOnce({
-    path: profilePath(),
-    text: renderPersonalityDocument(createPersonalityDocument([])),
-  })
-  expect((await readGlobalPersonality(ctx)).version).toBeUndefined()
+  vi.spyOn(ctx.fs, 'readText').mockRejectedValueOnce(new FsError('unreadable', 'FS_IO_ERROR'))
+  await expect(readGlobalPersonality(ctx)).rejects.toMatchObject({ code: 'FS_IO_ERROR' })
 })
 
-test('upserts when the store returns no version', async () => {
-  vi.spyOn(ctx.dshStore, 'writeObserved').mockResolvedValueOnce({ path: 'unused', version: undefined } as never)
+test('a stale upsert returns the version of the successful retry', async () => {
+  vi.spyOn(ctx.fs, 'writeText').mockRejectedValueOnce(new FsError('stale', 'FS_STALE_VERSION'))
   const result = await upsertGlobalPersonalityEntry(ctx, {
     kind: 'style',
     name: 'language',
     text: '用中文回答。',
   })
-  expect(result.version).toBeUndefined()
+  expect(result.version).toBeDefined()
+  expect(result.version).toBe((await readGlobalPersonality(ctx)).version)
 })
 
 test('seeds a missing file without a signal', async () => {

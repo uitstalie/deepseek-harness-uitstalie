@@ -10,7 +10,7 @@ import { Context } from '@deepseek-ai/cordis'
 import { LocalFileSystem } from '@deepseek-ai/dsh-fs-local'
 import SystemPrompt from '@deepseek-ai/dsh-system-prompt'
 import SessionProjectionRegistry from '@deepseek-ai/dsh-session-projection'
-import { createDshStore } from '@deepseek-ai/dsh-store-atom/src/api.ts'
+import * as SystemEnvironmentPlugin from '@deepseek-ai/dsh-system-environment'
 import { MemorySessionDataService } from '@deepseek-ai/dsh-agent-loop-testkit'
 import { DEFAULT_OUTPUT_STYLE, DEFAULT_OUTPUT_STYLE_TEXT } from '../src/defaults.ts'
 import {
@@ -32,14 +32,13 @@ let ctx: Context
 
 beforeEach(async () => {
   project = await mkdtemp(join(tmpdir(), 'dsh-personality-output-style-'))
-  vi.stubEnv('DSH_HOME', join(project, 'home'))
   ctx = new Context()
   await ctx.plugin(LocalFileSystem, { cwd: project })
-  ctx.provide('dshStore', createDshStore(ctx, false))
+  await ctx.plugin(SystemEnvironmentPlugin, { env: { DSH_HOME: join(project, 'home') } })
 })
 
 afterEach(async () => {
-  vi.unstubAllEnvs()
+  vi.restoreAllMocks()
   await ctx.fiber.dispose()
   await rm(project, { recursive: true, force: true })
 })
@@ -61,7 +60,7 @@ test('rejects invalid YAML, revision, enums, and non-boolean fields', () => {
 })
 
 test('reads the seed defaults when absent and the file when present', async () => {
-  expect(await readOutputStyle(ctx)).toEqual({ path: outputStylePath(), config: DEFAULT_OUTPUT_STYLE })
+  expect(await readOutputStyle(ctx)).toEqual({ path: outputStylePath('ordinary', ctx.systemEnvironment), config: DEFAULT_OUTPUT_STYLE })
   const custom = {
     version: 1 as const,
     tone: 'warm' as const,
@@ -70,8 +69,8 @@ test('reads the seed defaults when absent and the file when present', async () =
     lists: 'steps' as const,
     dispatchVoice: 'coaching' as const,
   }
-  await mkdir(dirname(outputStylePath()), { recursive: true })
-  await writeFile(outputStylePath(), renderOutputStyle(custom), 'utf8')
+  await mkdir(dirname(outputStylePath('ordinary', ctx.systemEnvironment)), { recursive: true })
+  await writeFile(outputStylePath('ordinary', ctx.systemEnvironment), renderOutputStyle(custom), 'utf8')
   const read = await readOutputStyle(ctx, new AbortController().signal)
   expect(read.config).toEqual(custom)
   expect(read.version).toBeDefined()
@@ -172,10 +171,9 @@ test('no OUTPUT_STYLE.yaml value can disable the fixed reader paragraph', () => 
   expect(renderOutputStyleSection(parsed)).toContain(WRITE_FOR_THE_READER_TEXT)
 })
 
-test('reads a file whose store version is absent', async () => {
-  vi.spyOn(ctx.dshStore, 'readFile').mockResolvedValueOnce({
-    path: outputStylePath(),
-    text: DEFAULT_OUTPUT_STYLE_TEXT,
-  })
-  expect((await readOutputStyle(ctx)).version).toBeUndefined()
+test('an unreadable file does not use the seed defaults', async () => {
+  await mkdir(dirname(outputStylePath('ordinary', ctx.systemEnvironment)), { recursive: true })
+  await writeFile(outputStylePath('ordinary', ctx.systemEnvironment), DEFAULT_OUTPUT_STYLE_TEXT, 'utf8')
+  vi.spyOn(ctx.fs, 'readText').mockRejectedValueOnce(new Error('unreadable'))
+  await expect(readOutputStyle(ctx)).rejects.toThrow('unreadable')
 })

@@ -1,8 +1,8 @@
 # uitstalie 分支组合层（DH-1 / DH-5）：挂在 dsh-web-app 的 dsh.bundle.patch 列表末尾。
 #
-# 能力组织者/页面与 `.dsh` 存储、rules 工具、rules 侧栏入口、存储配置由 FWK core
-# 自研内置插件 bundle 安装；workspace 工具集由 workspace bundle 安装；人格、输出
-# 风格、写作规则与角色卡（能力默认关）由 personality 自研内置插件 bundle 安装；
+# FWK core 提供贡献管理、诊断、文档校验、系统环境与插件目录。
+# 工作区指令由原生 agent-instructions 加载。人格、输出
+# 风格、写作规则和角色卡由 personality 插件包提供。
 # 其他尚未拆出的行仍在此组合层。
 # 全能档不要个性化推荐：official-plugins / personalized-pages 两个推荐技能与
 # 源码分析无关。上游 action-cards 的 `enabled` 开关在这里默认关掉（分支组合层），

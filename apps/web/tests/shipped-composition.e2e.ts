@@ -536,8 +536,6 @@ const EXPECTED_TOOLS = [
   'job_output',
   'list_agents',
   'list_subagent_models',
-  'manage_rules',
-  'manage_skills',
   'memory_forget',
   'memory_search',
   'memory_write',
@@ -562,7 +560,6 @@ const EXPECTED_TOOLS = [
   'todo_write',
   'wait_agent',
   'web_fetch',
-  'workspace_index',
   'write',
   'writing_lint',
 ]
@@ -658,15 +655,17 @@ it('assembles the shipped Web transport, catalog, guidance, and defaults', async
     }
   `)
   // Team tools are registered globally and added for Agents in Team mode; presets supply the remaining registrations.
-  expect(ctx.tools.getAll().map(tool => tool.name)).toEqual([
-    // The branch's host plugins register these before the team tools.
+  const hostToolNames = ctx.tools.getAll().map(tool => tool.name)
+  // Independent providers may finish in either order; the complete set is fixed.
+  expect(hostToolNames.sort()).toEqual([
     'writing_lint', 'models_route', 'home_backup', 'persona_cards',
     'personality_analyze', 'personality_apply',
     'count_tokens', 'doctor',
-    'manage_rules', 'manage_skills', 'workspace_index', 'memory_write', 'memory_forget',
+    'memory_write', 'memory_forget',
     'memory_search', 'refresh_global', 'refresh',
     'team_task_create', 'team_task_list', 'team_task_get', 'team_task_update',
-  ])
+  ].sort())
+  for (const name of ['manage_rules', 'manage_skills', 'workspace_index']) expect(hostToolNames).not.toContain(name)
   const handle = await ctx.agents.create({
     sessionId: brandString<SessionId>('shipped-composition'),
     setup: agentCtx => ctx.agentPresets.mount(agentCtx).then(() => undefined),

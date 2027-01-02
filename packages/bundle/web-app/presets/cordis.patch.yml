@@ -166,8 +166,6 @@
               defer:
                 - plugin_manager
                 - cordis_inspect
-                - manage_rules
-                - manage_skills
                 - memory_search
                 - memory_write
                 - memory_forget

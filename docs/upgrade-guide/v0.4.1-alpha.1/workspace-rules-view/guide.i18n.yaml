@@ -3,14 +3,14 @@
 # After editing either side, bring the other along and re-record with:
 #   pnpm run verify-translation-pairing --write docs/upgrade-guide/v0.4.1-alpha.1/workspace-rules-view/guide.md
 /:
-  en: 19a1f37192615124
-  zh: 22557b2fc71e1e7c
-/workspace-rules-viewer-removal:
-  en: 6cfaabd873715b9e
-  zh: 4bf8ed3fc0953196
-/workspace-rules-viewer-removal/change:
-  en: b6630f8e5d0fc5e4
-  zh: e903538d42b0b619
-/workspace-rules-viewer-removal/migration:
-  en: d1b601899c774ba6
-  zh: 66a6dd9300e2a9c3
+  en: 03aedde787fa15a4
+  zh: e96522590372f4f6
+/fwk-core-removes-the-branch-workspace-layers:
+  en: 96382c1d19df3437
+  zh: d8a00b40afe84c9f
+/fwk-core-removes-the-branch-workspace-layers/change:
+  en: 02cb3aa507c06afb
+  zh: bdded3a751bd4342
+/fwk-core-removes-the-branch-workspace-layers/migration:
+  en: 1b371519f9bf3da9
+  zh: 463a74c50a06e639

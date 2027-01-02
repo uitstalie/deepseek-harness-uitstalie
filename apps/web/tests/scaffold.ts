@@ -749,8 +749,9 @@ export async function launchWebScaffold(options: LaunchOptions = {}): Promise<We
     // the `cua` or `cua_run_code` tools and a system-prompt section; pin it off
     // so shipped catalogs and goldens stay platform-independent.
     ...options.computerUse === true ? [] : [{ id: 'ui-cua', config: { enabled: false } }],
-    // Ordinary scenarios exclude the card skills, so their requests omit two catalog entries that shipped Standard requests carry.
-    ...['action-cards', 'client-ui-action-cards', 'creation-recommendations', 'client-ui-creation-recommendations',
+    // Mounting the card provider alone leaves the branch's recommendation switch off.
+    { id: 'action-cards', disabled: options.actionCards !== true, config: { enabled: options.actionCards === true } },
+    ...['client-ui-action-cards', 'creation-recommendations', 'client-ui-creation-recommendations',
       'plugin-recommendations', 'client-ui-plugin-recommendations'].map(id => ({ id, disabled: options.actionCards !== true })),
     ...options.agentPresets === undefined ? [] : [
       { id: 'agent-preset-registry', config: { default: options.agentPresets.default } },

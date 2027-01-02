@@ -8,7 +8,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { Context } from '@deepseek-ai/cordis'
 import { LocalFileSystem } from '@deepseek-ai/dsh-fs-local'
-import { createDshStore } from '@deepseek-ai/dsh-store-atom/src/api.ts'
+import * as SystemEnvironmentPlugin from '@deepseek-ai/dsh-system-environment'
 import { stringify as stringifyYaml } from 'yaml'
 import { EMPTY_WRITING_RULES_TEXT } from '../src/defaults.ts'
 import {
@@ -34,14 +34,13 @@ let ctx: Context
 
 beforeEach(async () => {
   project = await mkdtemp(join(tmpdir(), 'dsh-personality-writing-rules-'))
-  vi.stubEnv('DSH_HOME', join(project, 'home'))
   ctx = new Context()
   await ctx.plugin(LocalFileSystem, { cwd: project })
-  ctx.provide('dshStore', createDshStore(ctx, false))
+  await ctx.plugin(SystemEnvironmentPlugin, { env: { DSH_HOME: join(project, 'home') } })
 })
 
 afterEach(async () => {
-  vi.unstubAllEnvs()
+  vi.restoreAllMocks()
   await ctx.fiber.dispose()
   await rm(project, { recursive: true, force: true })
 })
@@ -113,13 +112,14 @@ test('keeps only the first 20 enabled rules resident and reports the remainder a
 })
 
 test('reads WRITING_RULES.yaml from DSH_HOME directly: missing is empty, malformed propagates', async () => {
-  expect(await readWritingRulesFromHome()).toEqual({ path: writingRulesPath(), document: EMPTY_WRITING_RULES })
-  await mkdir(dirname(writingRulesPath()), { recursive: true })
-  await writeFile(writingRulesPath(), 'version: 1\nrules: nope\n', 'utf8')
-  await expect(readWritingRulesFromHome()).rejects.toThrow(/rules must be a sequence/u)
+  const path = join(project, 'home', 'personality', 'WRITING_RULES.yaml')
+  expect(await readWritingRulesFromHome(undefined, ctx.systemEnvironment)).toEqual({ path, document: EMPTY_WRITING_RULES })
+  await mkdir(dirname(path), { recursive: true })
+  await writeFile(path, 'version: 1\nrules: nope\n', 'utf8')
+  await expect(readWritingRulesFromHome(undefined, ctx.systemEnvironment)).rejects.toThrow(/rules must be a sequence/u)
   const document = documentWith([rule('no-em-dash', 'No em dash.', 10)])
-  await writeFile(writingRulesPath(), renderWritingRules(document), 'utf8')
-  expect((await readWritingRulesFromHome()).document).toEqual(document)
+  await writeFile(path, renderWritingRules(document), 'utf8')
+  expect((await readWritingRulesFromHome(undefined, ctx.systemEnvironment)).document).toEqual(document)
 })
 
 test('mutates rules through add, update, enable, disable, remove, list, and preview', () => {
@@ -172,10 +172,10 @@ test('generates a stable fallback id for non-Latin text and respects the rule co
 })
 
 test('reads an empty file and a populated one, and enforces the version guard', async () => {
-  expect(await readWritingRules(ctx)).toEqual({ path: writingRulesPath(), document: EMPTY_WRITING_RULES })
+  expect(await readWritingRules(ctx)).toEqual({ path: writingRulesPath(ctx.systemEnvironment), document: EMPTY_WRITING_RULES })
   const document = documentWith([rule('no-em-dash', 'No em dash in prose.', 10)])
-  await mkdir(dirname(writingRulesPath()), { recursive: true })
-  await writeFile(writingRulesPath(), renderWritingRules(document), 'utf8')
+  await mkdir(dirname(writingRulesPath(ctx.systemEnvironment)), { recursive: true })
+  await writeFile(writingRulesPath(ctx.systemEnvironment), renderWritingRules(document), 'utf8')
   const read = await readWritingRules(ctx, new AbortController().signal)
   expect(read.document).toEqual(document)
   expect(read.version).toBeDefined()
@@ -237,16 +237,14 @@ test('suffixes an auto-generated id when the same text already exists', () => {
   expect(second.rules.map(candidate => candidate.id)).toEqual(['use-active-voice', 'use-active-voice-2'])
 })
 
-test('reads without a store version and writes with a signal and no returned version', async () => {
-  vi.spyOn(ctx.dshStore, 'readFile').mockResolvedValueOnce({
-    path: writingRulesPath(),
-    text: EMPTY_WRITING_RULES_TEXT,
-  })
-  expect((await readWritingRules(ctx)).version).toBeUndefined()
-
-  vi.spyOn(ctx.dshStore, 'writeObserved').mockResolvedValueOnce({ path: 'unused', version: undefined } as never)
-  const written = await writeWritingRules(ctx, EMPTY_WRITING_RULES, undefined, new AbortController().signal)
-  expect(written.version).toBeUndefined()
+test('passes cancellation and the create guard to the filesystem for a missing file', async () => {
+  const signal = new AbortController().signal
+  const write = vi.spyOn(ctx.fs, 'writeText')
+  const written = await writeWritingRules(ctx, EMPTY_WRITING_RULES, undefined, signal)
+  expect(write.mock.calls[0]?.[2].expected).toEqual({ kind: 'createIfAbsent' })
+  expect(write.mock.calls[0]?.[3]).toBe(signal)
+  expect(written.version).toBeDefined()
+  expect((await readWritingRules(ctx)).version).toBe(written.version)
 })
 
 test('updates with no supplied fields as a no-op', () => {

@@ -11,7 +11,6 @@ import {
   type SessionHeader,
   type SessionId as SessionIdValue,
 } from '@deepseek-ai/dsh-session/types'
-import type { Session } from '@deepseek-ai/dsh-session'
 import type { TurnBoundaryProjection } from '@deepseek-ai/dsh-agent'
 import type {
   SessionLineageNode,
@@ -23,8 +22,6 @@ import { serviceBoundary } from './service-boundary.ts'
 interface Caller {
   readonly id: SessionIdValue
   readonly header: SessionHeader
-  /** The live calling Session, used to resolve its workspace store records. */
-  readonly session: Session
   /** The caller's own-session boundary fold (the `turnBoundary` projection). */
   readonly boundary: TurnBoundaryProjection
 }
@@ -66,7 +63,6 @@ function callerOf(exec: ToolRunContext, ctx: Context): Caller {
   return {
     id: agent.session.id,
     header: agent.session.header,
-    session: agent.session,
     boundary: ctx.agents.turnBoundaryOf(agent.session),
   }
 }

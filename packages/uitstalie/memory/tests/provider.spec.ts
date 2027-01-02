@@ -4,13 +4,14 @@
  * section, the three global tools, the NOT_GLOBAL_MEMORY refusals with their
  * tool hints, global search, and the absence of any per-turn memory write.
  */
-import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import { afterEach, beforeEach, expect, test } from 'vitest'
 import { createHash } from 'node:crypto'
 import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { Context } from '@deepseek-ai/cordis'
 import { assembleContextFor } from '@deepseek-ai/dsh-agent'
+import { writeDocument } from '@deepseek-ai/dsh-refresh-core'
 import { SessionId } from '@deepseek-ai/dsh-session'
 import {
   Config as MemoryConfig,
@@ -46,13 +47,10 @@ beforeEach(async () => {
   // A `.git` marker makes the fixture look like a checkout, so project-root
   // discovery resolves to the fixture rather than to the temp directory above it.
   await mkdir(join(project, '.git'), { recursive: true })
-  // Every test's global store lives in a temporary `$DSH_HOME`, never the real one.
-  vi.stubEnv('DSH_HOME', join(project, 'home'))
   contexts = []
 })
 
 afterEach(async () => {
-  vi.unstubAllEnvs()
   for (const ctx of contexts.splice(0)) await ctx.fiber.dispose()
   await rm(project, { recursive: true, force: true })
 })
@@ -134,9 +132,9 @@ test('memory_write records one global entry under $DSH_HOME, not in the workspac
   })
   expect(result.isError, textOf(result)).toBe(false)
   expect(textOf(result)).toContain('Recorded a global-model global memory entry')
-  expect(globalMemoryPath()).toBe(join(project, 'home', 'memory', 'GLOBAL.md'))
-  expect((await stat(globalMemoryPath())).isFile()).toBe(true)
-  expect(await readFile(globalMemoryPath(), 'utf8')).toContain('The harness default model is the routed model.')
+  expect(globalMemoryPath(mounted.ctx)).toBe(join(project, 'home', 'memory', 'GLOBAL.md'))
+  expect((await stat(globalMemoryPath(mounted.ctx))).isFile()).toBe(true)
+  expect(await readFile(globalMemoryPath(mounted.ctx), 'utf8')).toContain('The harness default model is the routed model.')
   await expect(stat(memoryFilePath(project))).rejects.toThrow()
   expect((await readGlobalMemory(mounted.ctx)).document?.entries[0]?.topic).toBe('global-model')
 })
@@ -153,7 +151,7 @@ test('a business write is refused with the workspace tool hints', async () => {
   expect(textOf(result)).toContain('NOT_GLOBAL_MEMORY')
   expect(textOf(result)).toContain('session_search')
   expect(textOf(result)).toContain('session_search')
-  await expect(stat(globalMemoryPath())).rejects.toThrow()
+  await expect(stat(globalMemoryPath(mounted.ctx))).rejects.toThrow()
 })
 
 test('a dispatch write points at session_search and a persona write at personality_apply', async () => {
@@ -269,7 +267,7 @@ test('the legacy settings row still fails loudly when its window is invalid', ()
 test('the global store is reachable through the same contract as the tools', async () => {
   const mounted = await mount()
   const root = await createRoot(mounted)
-  await mounted.ctx.dshStore.writeObserved(undefined, GLOBAL_MEMORY_STORE_PATH, 'not a document', { scope: 'global' })
+  await writeDocument(mounted.ctx, undefined, GLOBAL_MEMORY_STORE_PATH, 'not a document', { scope: 'global' })
   const result = await callTool(mounted.ctx, root, 'memory_search', { query: 'anything' })
   expect(result.isError).toBe(true)
   expect(textOf(result)).toContain('frontmatter')

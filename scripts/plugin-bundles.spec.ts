@@ -41,6 +41,12 @@ function readJson(path: string): Manifest {
 }
 
 describe('self-developed plugin bundles', () => {
+  it('mounts only the organizer, diagnostics, document checks, environment and catalogs in FWK core', () => {
+    const patch = readFileSync(join(ROOT, 'packages/uitstalie/fwk-core/cordis.patch.yml'), 'utf8')
+    const rows = patch.split('\n').filter(line => line.trim().startsWith('- id: ')).map(line => line.trim().slice(6))
+    expect(rows).toEqual(['dafeiyu', 'doctor', 'refresh', 'system-environment', 'ui-dafeiyu'])
+  })
+
   it('registers token-calculator in the build and keeps every bundle manifest aligned with its packaged dependencies', () => {
     const token = PLUGIN_BUNDLES.find(bundle => bundle.name === TOKEN_BUNDLE)
     expect(token).toEqual({

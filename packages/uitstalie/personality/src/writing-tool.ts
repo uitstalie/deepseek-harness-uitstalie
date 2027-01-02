@@ -3,7 +3,7 @@
  *
  * This module is a thin layer over `writing-rules.ts`: validate the request,
  * read the global file, mutate the document, and write it back through the
- * store's version guard with one stale retry. Failures are canonical results
+ * document service's version guard with one stale retry. Failures are canonical results
  * with a readable one-line message, never thrown stacks. `agent-tools.ts`
  * calls `runWritingRuleAction` from the root-only `personality_apply`; section
  * 695 is still injected for every agent, so child agents read the rules but
@@ -56,7 +56,7 @@ export interface WriteLikeHumanResult {
  * A stale guarded write is retried once after a fresh read; the mutation is
  * re-applied to that fresh document so a concurrent edit is not overwritten by
  * a stale derivation. A second stale failure is reported, not thrown.
- * @param ctx - context with the global store.
+ * @param ctx - context with the global document service.
  * @param input - validated action and its optional fields.
  * @param signal - cancellation for the reads and the write.
  * @returns the current rules, preview text, path, and store version.
@@ -71,13 +71,13 @@ export async function runWritingRuleAction(
     try {
       current = await readWritingRules(ctx, signal)
     } catch (error: unknown) {
-      return failure(input.action, error, [], undefined)
+      return failure(ctx, input.action, error, [], undefined)
     }
     let mutation: WritingRulesMutation
     try {
       mutation = mutateWritingRules(current.document, input)
     } catch (error: unknown) {
-      return failure(input.action, error, current.document.rules, current.version)
+      return failure(ctx, input.action, error, current.document.rules, current.version)
     }
     if (!WRITING_RULE_WRITE_ACTIONS.has(input.action)) {
       return {
@@ -85,7 +85,7 @@ export async function runWritingRuleAction(
         ok: true,
         rules: mutation.document.rules,
         ...input.action === 'preview' ? { promptSection: previewWritingRules(mutation.document) } : {},
-        path: writingRulesPath(),
+        path: writingRulesPath(ctx.systemEnvironment),
         ...current.version === undefined ? {} : { version: current.version },
       }
     }
@@ -100,7 +100,7 @@ export async function runWritingRuleAction(
       }
     } catch (error: unknown) {
       if (attempt === 0 && isStaleWrite(error)) continue
-      return failure(input.action, error, current.document.rules, current.version)
+      return failure(ctx, input.action, error, current.document.rules, current.version)
     }
   }
 }
@@ -126,6 +126,7 @@ export function renderWritingRulesResult(result: WriteLikeHumanResult): string {
 
 /** One failed result with the rules that could still be read. */
 function failure(
+  ctx: Context,
   action: WritingRuleAction,
   error: unknown,
   rules: readonly WritingRule[],
@@ -136,12 +137,12 @@ function failure(
     ok: false,
     error: error instanceof Error ? error.message : String(error),
     rules,
-    path: writingRulesPath(),
+    path: writingRulesPath(ctx.systemEnvironment),
     ...version === undefined ? {} : { version },
   }
 }
 
-/** Whether a store write failed because the observed version moved. */
+/** Whether a document write failed because the observed version moved. */
 function isStaleWrite(error: unknown): boolean {
   return error instanceof FsError
     && (error.code === 'FS_STALE_VERSION' || error.code === 'FS_NOT_OBSERVED'

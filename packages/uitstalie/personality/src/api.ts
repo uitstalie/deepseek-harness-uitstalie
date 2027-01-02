@@ -20,8 +20,8 @@
  * @module @deepseek-ai/dsh-personality
  */
 
-import { currentPresetId, type Agent } from '@deepseek-ai/dsh-agent'
-import { join } from 'node:path'
+import type { Agent } from '@deepseek-ai/dsh-agent'
+import { currentPresetId } from '@deepseek-ai/dsh-agent/preset'
 import type { Context } from '@deepseek-ai/cordis'
 import z from '@deepseek-ai/schemastery'
 import type { Contribution, ContributionRuntime } from '@deepseek-ai/dsh-dafeiyu'
@@ -68,8 +68,8 @@ import {
 /** Plugin name registered with Cordis. */
 export const name = 'personality'
 
-/** The organizer, global store, filesystem, session reader, and prompt service. */
-export const inject = ['dafeiyu', 'dshStore', 'fs', 'sessionQuery', 'systemPrompt']
+/** The organizer, filesystem, environment, session reader, and prompt service. */
+export const inject = ['dafeiyu', 'fs', 'sessionQuery', 'systemEnvironment', 'systemPrompt']
 
 export { DEFAULT_AGENT_NAME } from '@deepseek-ai/dsh-feature/constant'
 
@@ -144,8 +144,7 @@ export function apply(ctx: Context, config: Config = {}): void {
     create: runtime => createContribution(ctx, runtime, links, proposals, resolvedName, (refresh) => { refreshAgent = refresh }),
   })
   ctx.effect(() => registration, 'personality.register()')
-  // The settings-page Remote waits for dshStore on its own fiber; a composition
-  // without the store keeps the model capability and loses only the pages.
+  // The settings-page Remote waits for filesystem and environment services on its own fiber.
   void ctx.plugin(PersonalityRemote)
 }
 
@@ -277,8 +276,8 @@ async function loadBundle(ctx: Context, signal: AbortSignal, slot: OutputStyleSl
     entries = personality?.entries ?? []
     profile = renderPersonalitySection(entries)
   } catch (error: unknown) {
-    ctx.logger.error('personality: %s is present but unreadable: %s', globalPersonalityPath(), String(error))
-    profile = unavailableSection('Personality profile', globalPersonalityPath(), error)
+    ctx.logger.error('personality: %s is present but unreadable: %s', globalPersonalityPath(ctx.systemEnvironment), String(error))
+    profile = unavailableSection('Personality profile', globalPersonalityPath(ctx.systemEnvironment), error)
   }
   let outputStyle: string
   try {
@@ -288,7 +287,7 @@ async function loadBundle(ctx: Context, signal: AbortSignal, slot: OutputStyleSl
       dispatch: slot === 'super',
     })
   } catch (error: unknown) {
-    const file = outputStylePath(slot)
+    const file = outputStylePath(slot, ctx.systemEnvironment)
     ctx.logger.error('personality: %s is present but unreadable: %s', file, String(error))
     outputStyle = unavailableSection('Output style', file, error)
   }
@@ -297,8 +296,8 @@ async function loadBundle(ctx: Context, signal: AbortSignal, slot: OutputStyleSl
     const rules: WritingRulesDocument = (await readWritingRules(ctx, signal)).document
     writingRules = previewWritingRules(rules)
   } catch (error: unknown) {
-    ctx.logger.error('personality: %s is present but unreadable: %s', writingRulesPath(), String(error))
-    writingRules = unavailableSection('Writing rules', writingRulesPath(), error)
+    ctx.logger.error('personality: %s is present but unreadable: %s', writingRulesPath(ctx.systemEnvironment), String(error))
+    writingRules = unavailableSection('Writing rules', writingRulesPath(ctx.systemEnvironment), error)
   }
   return { profile, outputStyle, writingRules }
 }
@@ -323,7 +322,7 @@ function warnLegacyWorkspaceFile(
   const cwd = agent.session.header.cwd
   if (cwd === undefined || checked.has(cwd)) return
   checked.add(cwd)
-  const target = join(cwd, '.dsh', 'memory', 'PERSONALITY.md')
+  const target = ctx.systemEnvironment.join(cwd, '.dsh', 'memory', 'PERSONALITY.md')
   void (async (): Promise<void> => {
     try {
       const file = await ctx.fs.resolve(target, { signal })

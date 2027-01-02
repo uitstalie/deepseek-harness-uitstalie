@@ -6,7 +6,7 @@ import { dirname, join } from 'node:path'
 import { Context } from '@deepseek-ai/cordis'
 import { FsError } from '@deepseek-ai/dsh-fs'
 import { LocalFileSystem } from '@deepseek-ai/dsh-fs-local'
-import { createDshStore } from '@deepseek-ai/dsh-store-atom/src/api.ts'
+import * as SystemEnvironmentPlugin from '@deepseek-ai/dsh-system-environment'
 import {
   applyPersonalityEntryBatch,
   createPersonalityDocument,
@@ -27,15 +27,13 @@ let ctx: Context
 beforeEach(async () => {
   project = await mkdtemp(join(tmpdir(), 'dsh-personality-apply-'))
   await mkdir(join(project, '.git'), { recursive: true })
-  vi.stubEnv('DSH_HOME', join(project, 'home'))
   ctx = new Context()
   await ctx.plugin(LocalFileSystem, { cwd: project })
-  ctx.provide('dshStore', createDshStore(ctx, false))
+  await ctx.plugin(SystemEnvironmentPlugin, { env: { DSH_HOME: join(project, 'home') } })
 })
 
 afterEach(async () => {
   vi.restoreAllMocks()
-  vi.unstubAllEnvs()
   await ctx.fiber.dispose()
   await rm(project, { recursive: true, force: true })
 })
@@ -143,19 +141,19 @@ test('identity and duplicate candidate batches fail before any I/O', async () =>
     { kind: 'style', name: 'dup', text: '一。' },
     { kind: 'style', name: 'dup', text: '二。' },
   ])).rejects.toThrow(/duplicate target/u)
-  await expect(readFile(globalPersonalityPath(), 'utf8')).rejects.toThrow()
+  await expect(readFile(globalPersonalityPath(ctx.systemEnvironment), 'utf8')).rejects.toThrow()
 })
 
 test('the batch atom writes once and a concurrent update has exactly one winner', async () => {
-  await mkdir(dirname(globalPersonalityPath()), { recursive: true })
-  await writeFile(globalPersonalityPath(), renderPersonalityDocument(createPersonalityDocument([
+  await mkdir(dirname(globalPersonalityPath(ctx.systemEnvironment)), { recursive: true })
+  await writeFile(globalPersonalityPath(ctx.systemEnvironment), renderPersonalityDocument(createPersonalityDocument([
     { id: 'style.language', kind: 'style', text: '旧内容。' },
   ])), 'utf8')
-  const originalRead = ctx.dshStore.readFile.bind(ctx.dshStore)
+  const originalRead = ctx.fs.readText.bind(ctx.fs)
   let reads = 0
   let release!: () => void
   const gate = new Promise<void>((resolve) => { release = resolve })
-  vi.spyOn(ctx.dshStore, 'readFile').mockImplementation(async (...args) => {
+  vi.spyOn(ctx.fs, 'readText').mockImplementation(async (...args) => {
     const result = await originalRead(...args)
     reads += 1
     if (reads >= 2) release()
@@ -172,7 +170,7 @@ test('the batch atom writes once and a concurrent update has exactly one winner'
   expect(rejected).toHaveLength(1)
   expect(rejected[0]?.reason).toBeInstanceOf(FsError)
   expect((rejected[0]?.reason as FsError).code).toMatch(/^FS_(STALE_VERSION|NOT_OBSERVED)$/u)
-  const stored = parsePersonalityDocument(await readFile(globalPersonalityPath(), 'utf8'))
+  const stored = parsePersonalityDocument(await readFile(globalPersonalityPath(ctx.systemEnvironment), 'utf8'))
   expect(stored.entries).toHaveLength(1)
   expect(['甲内容。', '乙内容。']).toContain(stored.entries[0]?.text)
   expect(stored.version).toBe(2)
@@ -182,6 +180,6 @@ test('the bottom upsert atom remains independently callable', async () => {
   const written = await upsertGlobalPersonalityEntry(ctx, { kind: 'preference', name: 'short', text: '回答简短。' })
   expect(written.revision).toBe(1)
   expect(written.entry.id).toBe('preference.short')
-  const stored = parsePersonalityDocument(await readFile(globalPersonalityPath(), 'utf8'))
+  const stored = parsePersonalityDocument(await readFile(globalPersonalityPath(ctx.systemEnvironment), 'utf8'))
   expect(stored.entries[0]?.text).toBe('回答简短。')
 })

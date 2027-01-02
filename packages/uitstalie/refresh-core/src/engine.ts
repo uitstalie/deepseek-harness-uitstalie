@@ -73,7 +73,7 @@ export class RefreshEngine {
   private readonly now: () => number
 
   /**
-   * @param ctx - plugin context carrying optional `sessionQuery` and `dshStore`.
+   * @param ctx - context with `fs`, `systemEnvironment` and optional `sessionQuery` and `sandboxPolicy`.
    * @param adapterFor - builds the owning domain adapter for one caller session and workspace.
    * @param options - TTL and identity/clock seams.
    */
@@ -87,7 +87,7 @@ export class RefreshEngine {
       throw new RefreshError('refresh candidateTtlMs must be a positive safe integer', 'REFRESH_INVALID_ARGUMENT')
     }
     this.candidateTtlMs = ttl
-    this.localUser = options.localUser ?? localRefreshUser
+    this.localUser = options.localUser ?? (() => localRefreshUser(ctx))
     this.now = options.now ?? Date.now
   }
 
@@ -579,8 +579,9 @@ export class RefreshEngine {
 
   /** Restore tool instruction for one target. */
   private restoreInstruction(target: RefreshTargetDetail, archivePath: string): string {
-    if (target.kind === 'rule') return `manage_rules (write back the archived rule bytes) from ${archivePath}`
-    if (target.kind === 'skill') return `manage_skills (write back the archived skill bytes) from ${archivePath}`
+    if (target.kind === 'rule' || target.kind === 'skill') {
+      return `Read ${archivePath}content.md and restore the ${target.kind} at its original path with write.`
+    }
     if (target.kind === 'term') return `Restore the archived term from ${archivePath}/entry.txt in terms.md with edit.`
     return `memory_write (re-record the archived global entry text) from ${archivePath}; it receives a new id and createdAt`
   }

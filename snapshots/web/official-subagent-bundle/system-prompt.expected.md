@@ -445,64 +445,6 @@ tools.list_subagent_models: (args: {
 }) => Promise<string>
 ```
 
-Available `run_code` tool `manage_rules`:
-
-List, read, write, or delete workspace rule files under `.dsh/rules/`. Writes require `expect` of `create` or `replace`: a rule path must be Markdown under `rules/`, its text must not be empty, and its trimmed text must not repeat another rule. These actions validate rule content; generic file writes do not use this validation. Use `manage_skills` for skills.
-```ts
-tools.manage_rules: (args: {
-  /** `list` rules, `read` one rule, `write` a rule, or `delete` a rule. */
-  action: "list" | "read" | "write" | "delete";
-  /** Target rule path relative to `.dsh`, for example `rules/api.md`. */
-  path?: string;
-  /** `write`: complete rule text. */
-  text?: string;
-  /** `write`: whether the rule must be new or already exist. */
-  expect?: "create" | "replace";
-}) => Promise<{
-  action: "list" | "read" | "write" | "delete";
-  path?: string;
-  entries?: {
-    path: string;
-    kind: string;
-    size?: number;
-  }[];
-  text?: string;
-  exists?: boolean;
-  created?: boolean;
-  updated?: boolean;
-  deleted?: boolean;
-}>
-```
-
-Available `run_code` tool `manage_skills`:
-
-List, read, write, or delete workspace rule files under `.dsh/rules/`. Writes require `expect` of `create` or `replace`: a rule path must be Markdown under `rules/`, its text must not be empty, and its trimmed text must not repeat another rule. These actions validate rule content; generic file writes do not use this validation. Use `manage_skills` for skills.
-```ts
-tools.manage_skills: (args: {
-  /** `list` skills, `read` one skill, `write` a skill, or `delete` a skill. */
-  action: "list" | "read" | "write" | "delete";
-  /** Target skill path relative to `.dsh`, for example `skills/review.md`. */
-  path?: string;
-  /** `write`: complete skill document text. */
-  text?: string;
-  /** `write`: whether the document must be new or already exist. */
-  expect?: "create" | "replace";
-}) => Promise<{
-  action: "list" | "read" | "write" | "delete";
-  path?: string;
-  entries?: {
-    path: string;
-    kind: string;
-    size?: number;
-  }[];
-  text?: string;
-  exists?: boolean;
-  created?: boolean;
-  updated?: boolean;
-  deleted?: boolean;
-}>
-```
-
 Available `run_code` tool `memory_forget`:
 
 Remove a global memory entry by `topic` or `entryId` and record the removal in `GLOBAL.archive.md`. There are no session, turn, kind, tag, or TTL filters: global memory is a small cross-workspace store, and an entry is identified by its topic or its id. Use it to free space or to retire a superseded convention.

@@ -23,7 +23,7 @@ kind: "package-bundle"
 <a id="use-this-package"></a>
 ## 使用本包
 
-本 bundle 声明 `dsh.bundle.patch`、`dsh.bundle.requires: ["@deepseek-ai/dsh-uitstalie-fwk-core"]`，以及两条 `dsh.bundle.cleanup`：Harness home 下 bundle 自有的 `personality` 与 `persona` 目录。安装或启用它时先解析 FWK core，从当前安装的本地产物安装缺失的 core，复用已安装的 core 而不重复依赖或选中行，并把 FWK core 排在它前面。能力组织者、`.dsh` 存储与全局存储服务由 FWK core 提供；依赖安装失败时在保存任何选择前恢复 `package.json` 与 `pnpm-lock.yaml`。本 bundle 仍启用时停用或移除 FWK core 会被拒绝并把本 bundle 列为依赖方，除非调用方显式级联先用停用依赖方；移除 personality 不会自动移除仍被其他 bundle 需要的 FWK core。
+本 bundle 声明 `dsh.bundle.patch`、`dsh.bundle.requires: ["@deepseek-ai/dsh-uitstalie-fwk-core"]`，以及两条 `dsh.bundle.cleanup`：Harness home 下 bundle 自有的 `personality` 与 `persona` 目录。安装或启用它时先解析 FWK core，从当前安装的本地产物安装缺失的 core，复用已安装的 core 而不重复依赖或选中行，并把 FWK core 排在它前面。FWK core 提供 `dafeiyu` 和 `systemEnvironment`。人格插件通过共享文档函数调用宿主的 `fs` 服务读写全局文件。依赖安装失败时在保存任何选择前恢复 `package.json` 与 `pnpm-lock.yaml`。本 bundle 仍启用时停用或移除 FWK core 会被拒绝并把本 bundle 列为依赖方，除非调用方明确要求先级联停用依赖方；移除 personality 不会自动移除仍被其他 bundle 需要的 FWK core。
 
 `personality` 行在插件行启用期间向 `ctx.dafeiyu` 注册一个通用贡献，保留全局 `PERSONALITY.md` 档案、两个输出风格槽位、写作规则、提示词段与 `personality_analyze`/`personality_apply` 工具；组织者能力门已移除。`ui-personality` 以本 bundle 包名为键注册一个 `plugins.bundle.config` 页面，不再注册 `settings.section`，所以 Settings 不保留自研输出风格或写作规则入口。页面有三个标签面板，各自持有独立草稿与保存控件：输出风格（经既有带版本守卫的 `remote.personality` 命名空间编辑普通与 super 槽位）、写作规则（经 `remote.personality` 保留列表、新增、编辑、启用/停用、预览与删除控件）、角色卡（经 `configForms` 编辑 `persona-card` 行的 volatile 字段 `enabled`、`active` 与 `maxBytes`，保存为一次带修订号的变更，空文本清除覆盖值）。personality 行的 `name` 与 `outputStyleLinks` 保持既有仅 YAML 配置。切换标签保留各面板暂存编辑；离开页面丢弃暂存的输出风格草稿与角色卡编辑。关闭 bundle 会撤下提供者贡献、角色卡行与页面，重新开启恢复它们。Plugins 页的 bundle 行是唯一主开关。
 
@@ -44,7 +44,7 @@ kind: "package-bundle"
 
 <a id="known-limitations-and-deferred-work"></a>
 
-- **依赖 FWK core bundle**：能力组织者、`.dsh` 存储与全局存储来自 `@deepseek-ai/dsh-uitstalie-fwk-core`；没有选中该 bundle 时 personality 行无法加载。
+- **依赖 FWK core bundle**：`dafeiyu` 和 `systemEnvironment` 来自 `@deepseek-ai/dsh-uitstalie-fwk-core`；没有选中该 bundle 时 personality 行无法加载。
 - **只有 volatile 的角色卡字段有表单**：`active` 与 `maxBytes` 经 `configForms` 编辑；personality 行的 `name` 与 `outputStyleLinks` 保持仅 profile YAML。
 - **bundle 数据默认保留**：卸载默认不删除 personality 或 persona 目录、profile 覆盖或 tarball 副本；只有显式勾选的清理项会移除它们。
 

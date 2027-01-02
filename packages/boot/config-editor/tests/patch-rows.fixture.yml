@@ -3,10 +3,10 @@
   name: "@deepseek-ai/ui-settings-general"
   config:
     marker: "ui-settings-general"
-- id: tool-dsh-store
-  name: "@deepseek-ai/tool-dsh-store"
+- id: system-environment
+  name: "@deepseek-ai/system-environment"
   config:
-    marker: "tool-dsh-store"
+    marker: "system-environment"
 - id: agent-preset-registry
   name: "@deepseek-ai/agent-preset-registry"
   config:

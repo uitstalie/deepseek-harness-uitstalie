@@ -1,7 +1,6 @@
 /**
- * Shared refresh protocol kernel used by the FWK `refresh` tool and the memory
- * provider's `refresh_global` tool. It has no dependency on the memory package
- * and registers no tools itself.
+ * Versioned document I/O and retirement operations for `refresh_global`.
+ * This library registers no plugins or tools.
  * @module @deepseek-ai/dsh-refresh-core
  */
 
@@ -38,7 +37,9 @@ export {
   readRefreshFile,
   renderJson,
 } from './file-store.ts'
-export type { RefreshFileScope, RefreshWriteOptions } from './file-store.ts'
+export { readDocument, resolveSessionStorePolicy, writeDocument } from './documents.ts'
+export type { DocumentWriteOptions, RefreshFileScope } from './documents.ts'
+export type { RefreshWriteOptions } from './file-store.ts'
 export {
   createRefreshTool,
   formatRefreshError,

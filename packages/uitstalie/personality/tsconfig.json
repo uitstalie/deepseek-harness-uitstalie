@@ -39,16 +39,16 @@
       "path": "../../interaction/commands"
     },
     {
-      "path": "../../util/home-paths"
-    },
-    {
       "path": "../dafeiyu"
     },
     {
       "path": "../persona-card"
     },
     {
-      "path": "../store-atom"
+      "path": "../refresh-core"
+    },
+    {
+      "path": "../system-environment"
     },
     {
       "path": "../../typert/protocol"

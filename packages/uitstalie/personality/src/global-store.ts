@@ -4,18 +4,18 @@
  *
  * The new format is a YAML frontmatter with `version`, `updatedAt`, and an
  * `entries` sequence. It has no workspace overlay and no history file. The
- * profile lives under the store atom's `global` scope; the legacy move uses the
+ * profile lives under the document service's `global` scope; the legacy move uses the
  * filesystem seam because the old file predates the new document format.
  * @module @deepseek-ai/dsh-personality/global-store
  */
 
-import { dirname, join } from 'node:path'
 import type { Context } from '@deepseek-ai/cordis'
 import { HarnessError } from '@deepseek-ai/dsh-error'
 import { FsError } from '@deepseek-ai/dsh-fs'
 import type { FsTarget, FsVersion } from '@deepseek-ai/dsh-fs'
-import type {} from '@deepseek-ai/dsh-store-atom'
-import { resolveDshHome } from '@deepseek-ai/dsh-home-paths'
+import { readDocument, writeDocument } from '@deepseek-ai/dsh-refresh-core'
+import type { SystemEnvironment } from '@deepseek-ai/dsh-system-environment'
+import { createSystemEnvironment } from '@deepseek-ai/dsh-system-environment/environment'
 import { parse as parseYaml, stringify as stringifyYaml } from 'yaml'
 
 /** File name of the global personality profile. */
@@ -121,10 +121,11 @@ export const PERSONALITY_MAX_BODY_BYTES = 32 * 1024
 
 /**
  * Absolute path of the global profile under the current harness home.
- * @returns the filesystem path shown to users; the profile bytes are read through the store.
+ * @param environment - environment that owns the Harness home path.
+ * @returns the filesystem path shown to users; the profile bytes use the shared document functions.
  */
-export function globalPersonalityPath(): string {
-  return join(resolveDshHome(), 'personality', PERSONALITY_FILE_NAME)
+export function globalPersonalityPath(environment: SystemEnvironment = createSystemEnvironment()): string {
+  return environment.join(environment.dshHome(), 'personality', PERSONALITY_FILE_NAME)
 }
 
 /**
@@ -262,19 +263,19 @@ export function parsePersonalityDocument(text: string): PersonalityDocument {
 
 /**
  * Read the global profile; a missing file is an empty read, not an error.
- * @param ctx - plugin context carrying the global store.
+ * @param ctx - plugin context carrying the global document service.
  * @param signal - cancellation for the store read.
  * @returns the profile path and, when the file exists, its parsed document and opaque store version.
  * @throws PersonalityStoreError when an existing file cannot be parsed.
  */
 export async function readGlobalPersonality(ctx: Context, signal?: AbortSignal): Promise<PersonalityRead> {
-  const read = await ctx.dshStore.readFile(undefined, PERSONALITY_STORE_PATH, {
+  const read = await readDocument(ctx, undefined, PERSONALITY_STORE_PATH, {
     scope: 'global',
     ...signal === undefined ? {} : { signal },
   })
-  if (read.text === undefined) return { path: globalPersonalityPath() }
+  if (read.text === undefined) return { path: globalPersonalityPath(ctx.systemEnvironment) }
   return {
-    path: globalPersonalityPath(),
+    path: globalPersonalityPath(ctx.systemEnvironment),
     document: parsePersonalityDocument(read.text),
     ...read.version === undefined ? {} : { version: read.version },
   }
@@ -286,7 +287,7 @@ export async function readGlobalPersonality(ctx: Context, signal?: AbortSignal):
  * `expectedVersion` is the store version observed by the caller. Omitting it is
  * reserved for a first create; an existing file then fails the guard instead of
  * being silently overwritten.
- * @param ctx - plugin context carrying the global store.
+ * @param ctx - plugin context carrying the global document service.
  * @param document - document to serialize and write.
  * @param expectedVersion - store version the write must still match; omitted only for a first create.
  * @param signal - cancellation for the write.
@@ -301,13 +302,13 @@ export async function writeGlobalPersonality(
   signal?: AbortSignal,
 ): Promise<{ readonly path: string; readonly version?: string }> {
   const text = renderPersonalityDocument(document)
-  const written = await ctx.dshStore.writeObserved(undefined, PERSONALITY_STORE_PATH, text, {
+  const written = await writeDocument(ctx, undefined, PERSONALITY_STORE_PATH, text, {
     scope: 'global',
     ...expectedVersion === undefined ? {} : { expected: expectedVersion },
     ...signal === undefined ? {} : { signal },
   })
   return {
-    path: globalPersonalityPath(),
+    path: globalPersonalityPath(ctx.systemEnvironment),
     ...written.version === undefined ? {} : { version: written.version },
   }
 }
@@ -317,7 +318,7 @@ export async function writeGlobalPersonality(
  *
  * Identity is refused before any I/O because the user owns that kind; the new
  * tool path has no proposal queue.
- * @param ctx - plugin context carrying the global store.
+ * @param ctx - plugin context carrying the global document service.
  * @param input - entry kind, lower-kebab name, and one-paragraph text.
  * @param signal - cancellation for each read and write.
  * @returns the profile path, the new document revision, the stored entry, and the opaque store version.
@@ -385,7 +386,7 @@ export function normalizePersonalityEntryInput(input: PersonalityEntryInput): Pe
 /**
  * Upsert a validated batch in one version-guarded write. There is no stale retry: a concurrent
  * modification fails the write explicitly and leaves the other writer's content intact.
- * @param ctx - plugin context carrying the global store.
+ * @param ctx - plugin context carrying the global document service.
  * @param inputs - entries to write; identity, invalid text, and duplicate targets fail before I/O.
  * @param signal - cancellation for the read and guarded write.
  * @returns the path, revision, stored entries, and resulting store version.
@@ -447,8 +448,8 @@ export async function applyPersonalityEntryBatch(
  * @throws PersonalityStoreError when the source is not a regular file, a copy verification fails, or no free legacy name exists.
  */
 export async function migrateLegacyPersonality(ctx: Context, signal?: AbortSignal): Promise<LegacyMigration> {
-  const sourcePath = globalPersonalityPath()
-  const legacyDir = join(dirname(sourcePath), PERSONALITY_LEGACY_DIR_NAME)
+  const sourcePath = globalPersonalityPath(ctx.systemEnvironment)
+  const legacyDir = ctx.systemEnvironment.join(ctx.systemEnvironment.path.dirname(sourcePath), PERSONALITY_LEGACY_DIR_NAME)
   const source = await ctx.fs.resolve(sourcePath, signal === undefined ? {} : { signal })
   const info = await ctx.fs.stat(source, signal)
   if (info === undefined) return { status: 'absent' }
@@ -474,7 +475,7 @@ export async function migrateLegacyPersonality(ctx: Context, signal?: AbortSigna
   const timestamp = legacyTimestamp(new Date())
   for (let suffix = 0; suffix < 10; suffix += 1) {
     const name = suffix === 0 ? `PERSONALITY.${timestamp}.md` : `PERSONALITY.${timestamp}-${String(suffix)}.md`
-    const legacyPath = join(legacyDir, name)
+    const legacyPath = ctx.systemEnvironment.join(legacyDir, name)
     const destination = await ctx.fs.resolve(legacyPath, signal === undefined ? {} : { signal })
     if (await ctx.fs.stat(destination, signal) !== undefined) continue
     try {
@@ -613,7 +614,7 @@ async function findIdenticalLegacy(
     if (child.type !== 'file') continue
     if (!/^PERSONALITY\..+\.md$/u.test(child.name)) continue
     const text = await ctx.fs.readText(child.target, signal).catch(() => undefined)
-    if (text === sourceText) return join(legacyDir, child.name)
+    if (text === sourceText) return ctx.systemEnvironment.join(legacyDir, child.name)
   }
   return undefined
 }

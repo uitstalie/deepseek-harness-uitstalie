@@ -8,12 +8,12 @@
 
 import type { Context } from '@deepseek-ai/cordis'
 import type { Session } from '@deepseek-ai/dsh-session'
-import { resolveSessionStorePolicy } from '@deepseek-ai/dsh-store-atom'
 import {
   RefreshError,
   createRefreshTool,
   errorCodeOf,
   errorMessageOf,
+  resolveSessionStorePolicy,
 } from '@deepseek-ai/dsh-refresh-core'
 import type {
   RefreshDomainAdapter,
@@ -80,7 +80,7 @@ function globalTarget(
 
 /**
  * Create the global-memory refresh adapter bound to one calling session.
- * @param ctx - context carrying `dshStore`.
+ * @param ctx - context with `fs` and `systemEnvironment`.
  * @param session - calling session.
  * @param workspace - caller's resolved workspace (used only for candidate binding).
  * @returns the refresh domain adapter.
@@ -92,15 +92,9 @@ export function createGlobalRefreshAdapter(
 ): RefreshDomainAdapter {
   void session
   void workspace
-  const requireStore = (): void => {
-    if (ctx.get('dshStore') === undefined) {
-      throw new RefreshError('global memory refresh requires the .dsh store service dshStore', 'REFRESH_DOMAIN_UNAVAILABLE')
-    }
-  }
   return {
     scope: 'global',
     async scan(signal) {
-      requireStore()
       const snapshot = await listActiveGlobalEntries(ctx, signal)
       const targets: RefreshTargetDetail[] = []
       for (const listed of snapshot.entries) {
@@ -111,7 +105,6 @@ export function createGlobalRefreshAdapter(
       return { domains, targets }
     },
     async read(ref, signal) {
-      requireStore()
       const id = entryIdOf(ref)
       if (id === undefined) return undefined
       const snapshot = await listActiveGlobalEntries(ctx, signal)
@@ -119,7 +112,6 @@ export function createGlobalRefreshAdapter(
       return listed === undefined ? undefined : globalTarget(listed, snapshot)
     },
     async archive(runId, candidateId, target, candidate, signal) {
-      requireStore()
       if (target.key === undefined || target.topic === undefined || !isGlobalMemoryTopic(target.topic)) {
         throw new RefreshError('global target lacks a valid entry id or topic', 'REFRESH_ARCHIVE_FAILED')
       }
@@ -154,7 +146,6 @@ export function createGlobalRefreshAdapter(
       }
     },
     async retire(target, expected, signal): Promise<RefreshRetireOutcome> {
-      requireStore()
       if (target.key === undefined || target.topic === undefined || !isGlobalMemoryTopic(target.topic)) {
         return { status: 'failed', detail: 'global target lacks a valid entry id or topic' }
       }
@@ -184,7 +175,7 @@ export function createGlobalRefreshAdapter(
 
 /**
  * Build the `refresh_global` tool handle for the memory provider.
- * @param ctx - plugin context carrying `dafeiyu`, `dshStore`, and optional services.
+ * @param ctx - plugin context carrying `dafeiyu`, `fs`, and `systemEnvironment`.
  * @param options - candidate TTL configuration.
  * @returns the tool handle with candidate-store disposer.
  */

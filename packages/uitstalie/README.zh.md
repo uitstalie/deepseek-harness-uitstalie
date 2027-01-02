@@ -1,5 +1,5 @@
 ---
-description: "uitstalie 包组：分支自有的能力与插件：指令来源、.dsh 存储、多协议 LLM 适配器与目录、memory、personality，以及它们的 Web 挂载面，供浏览本组的读者阅读。"
+description: "uitstalie 包组：贡献管理、文档校验、系统环境、模型目录、记忆、人格及其 Web 界面。"
 kind: "package-group"
 ---
 
@@ -9,7 +9,7 @@ kind: "package-group"
 
 ## 概述
 
-`uitstalie` 是本分支自有的包组：本分支在上游 harness 之上新增的能力与插件，而不是上游产品包。宿主侧提供常驻指令来源、`.dsh` 存储服务及其模型工具、自有的多协议 LLM 适配器与 models.dev 目录，以及把 memory 与 personality 接到 root agent（智能体）上的组织者。浏览器侧新增 models.dev 设置页与FWK 和大肥鱼插件目录。每个包 README 负责各自的包级约定；设计记录放在 [goal/](../../goal/)。
+`uitstalie` 包组围绕原生 harness 增加分支自有能力与插件 bundle。FWK 保留通用贡献组织者、诊断、只读 refresh 校验、统一的宿主环境服务与插件目录。原生 `AGENTS.md` 注入仍由 [`dsh-agent-instructions`](../../packages/context/agent-instructions/README.zh.md) 负责；FWK 不再增加第二套规则存储或指令层。每个保留包的 README 负责各自约定；当前设计记录放在 [goal/](../../goal/)。
 
 ## 目录
 
@@ -26,10 +26,9 @@ kind: "package-group"
 
 | 包 | 职责 | ctx 键或挂载面 |
 |---|---|---|
-| [`agent-instructions-plus`](agent-instructions-plus/README.zh.md) | 把注册的常驻上下文来源（首先是 `.dsh/rules`）追加到原生指令基线 | `ctx.agentContextSources` |
 | [`dafeiyu`](dafeiyu/README.zh.md) | 通用贡献组织者：注册表、含提示词变量的按 agent（智能体）接线、宿主层中立 `name` 兜底、轮次分发、失败隔离、重载清理与只读健康快照；无功能门或配置 | `ctx.dafeiyu` |
 | [`doctor`](doctor/README.zh.md) | 自研插件包的只读诊断：`doctor` 工具与 `/doctor` 共用同一份结构化健康报告 | `ctx.dafeiyu` 贡献；`/doctor` 命令 |
-| [`fwk-core`](fwk-core/README.zh.md) | 合并后的 FWK core 自研内置插件 bundle：通用贡献组织者与 prompt 接口点、doctor 诊断与 `.dsh` 存储、规则和技能工具 | `dsh.bundle.patch` 行 |
+| [`fwk-core`](fwk-core/README.zh.md) | FWK 自研内置插件 bundle：通用贡献组织者、只读 doctor、只读 refresh 校验、统一宿主环境服务与插件目录 | `dsh.bundle.patch` 行 |
 | [`refresh`](refresh/README.zh.md) | FWK 拥有的只读 `refresh` 校验外壳（`list`/`help` 与校验项路由），以及带 P1-P9 lint 与链接目标存在性探测、只返回 `status`/`message` 的 `project_overview` 校验项 | `ctx.dafeiyu` 贡献；`ctx.refresh` 注册 |
 | [`refresh-core`](refresh-core/README.zh.md) | 保留给 memory refresh_global 的中立 refresh 协议内核：候选、证据校验、不可变归档与审计 | 普通库 |
 | [`home-backup`](home-backup/README.zh.md) | 把 sessions、storages 与 profile 配置定时快照到 `$DSH_HOME` 之外，并保留有限份数 | 宿主定时器；不注册 `ctx` 键 |
@@ -42,11 +41,9 @@ kind: "package-group"
 | [`personality`](personality/README.zh.md) | 人格能力提供者：全局 `PERSONALITY.md`、`OUTPUT_STYLE.yaml` 与 `WRITING_RULES.yaml`、三个提示词段，以及 analyze/apply 工具 | 注册到 `ctx.dafeiyu` |
 | [`persona-card`](persona-card/README.zh.md) | 角色扮演角色卡格式：纯 `persona/v1` 校验/渲染器、安全的 Character Card V2/V3 JSON 导入器，以及带 `/persona` 选择、卡目录 watcher、persona 状态与 depth-0 `/director` 导演注的 per-session provider（不是部署 persona 预设） | 注册到 `ctx.dafeiyu` |
 | [`personality-bundle`](personality-bundle/README.zh.md) | 大肥鱼 personality 自研内置插件 bundle：组合 `personality`、`ui-personality` 与 `persona-card`，依赖 FWK core | `dsh.bundle.patch` 行 |
-| [`store-atom`](store-atom/README.zh.md) | `.dsh` 存储原子：`dshStore` 基础接口，含项目根发现、路径围栏、`rules`、`skills` 与 `projects` 命名空间撰写校验、工作区规则发现与带版本守卫的读写 | `ctx.dshStore` |
-| [`system-environment`](system-environment/README.zh.md) | 宿主环境原子：平台事实、路径拼写与比较、环境变量查找，以及用户 home 与 Harness home | `ctx.systemEnvironment` |
+| [`system-environment`](system-environment/README.zh.md) | 统一的宿主环境来源：平台事实、路径拼写与比较、环境变量查找、home 目录，以及供 `refresh_global` 绑定使用的本地用户名 | `ctx.systemEnvironment` |
 | [`token-calculator`](token-calculator/README.zh.md) | 离线 DeepSeek V4 token 计算器内部包：内置 byte-level BPE 分词器、`count_tokens` 工具，以及用于提示词预算的 `/tokens` 命令 | 注册到 `ctx.dafeiyu` |
 | [`token-calculator-bundle`](token-calculator-bundle/README.zh.md) | FWK token calculator 自研内置插件 bundle：组合 `token-calculator` 并依赖 FWK core | `dsh.bundle.patch` 行 |
-| [`tool-dsh-store`](tool-dsh-store/README.zh.md) | 面向模型的 `.dsh` 领域工具（`manage_rules` 和 `manage_skills`） | `ctx.dshStore` 消费方 |
 | [`tool-writing-lint`](tool-writing-lint/README.zh.md) | 注册 `writing_lint` 工具，对指定文件运行内置写作检查器，并通过自带读取器读取用户写作规则 | 注册到 `ctx.tools` |
 | [`ui-dafeiyu`](ui-dafeiyu/README.zh.md) | FWK 和大肥鱼插件目录 | `pluginSections`, `plugins.section.detail` |
 | [`ui-memory`](ui-memory/README.zh.md) | memory 插件页：编辑 provider 的 volatile 窗口、保留会话数、预算与摘要模型字段 | `plugins.bundle.config` |
@@ -63,10 +60,8 @@ kind: "package-group"
 - [角色扮演 persona 卡设计](../../goal/persona.md)：助手侧卡格式、CCv2/V3 安全导入与部署 persona 的边界。
 - [人格层重写设计](../../docs/design/dafeiyu-personality-plugin.zh.md)：`dsh-personality` 背后的全局档案、输出风格、写作规则与 analyze/apply 工具。
 - [通用贡献组织者与 doctor 设计](../../docs/design/v4.5/contribution-organizer-and-doctor.zh.md)：通用贡献接口、各插件自管开关、旧配置策略与只读 doctor 双入口。
-- [规则与指令来源](../../goal/rules.md)：`.dsh/rules` 如何经指令 seam 进入模型。
-- [.dsh 目录插件设计](../../goal/dsh-dir-plugin.md)：`dsh-tool-dsh-store` 背后的存储接口、命名空间校验与领域工具。
 - [LLM 流式子系统](../../docs/subsystems/llm-streaming.zh.md)：`llm-plus` 实现的、`models-dev` 为其解析路由的消息、请求与流式分片约定。
-- [系统提示词子系统](../../docs/subsystems/system-prompt.zh.md)：`agent-instructions-plus`、`memory` 与 `personality` 贡献的段与来源装配。
+- [系统提示词子系统](../../docs/subsystems/system-prompt.zh.md)：原生 `AGENTS.md` 指令链，以及 `memory` 与 `personality` 贡献的提示词段。
 
 -----
 

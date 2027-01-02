@@ -48,13 +48,10 @@
       "path": "../dafeiyu"
     },
     {
-      "path": "../store-atom"
-    },
-    {
       "path": "../refresh-core"
     },
     {
-      "path": "../../util/home-paths"
+      "path": "../system-environment"
     }
   ]
 }

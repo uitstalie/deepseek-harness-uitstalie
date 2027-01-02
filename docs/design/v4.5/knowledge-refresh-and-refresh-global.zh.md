@@ -152,7 +152,7 @@
 
 ### 复用的现有原语
 
-- store-atom 暴露 `ctx.dshStore`，带版本的 `readFile`、受守卫的 `createFile`/`writeFile`/`writeObserved`、带期望版本的领域 `deleteRule`/`deleteSkill` 与 `scanRules`；规则与技能领域工具已经校验命名空间内容并按根串行。
+- memory 提供方拥有 `refresh_global` 使用的带版本读取、条件写入、领域条目移除与活动条目扫描；FWK `refresh` 工具只校验工作区文档。`refresh_global` 与 memory 工具共用 memory 提供方的文件策略。
 - memory 的 `global-memory.ts` 拥有 `GLOBAL.md` 与 `GLOBAL.archive.md` 的格式、预算检查、版本守卫文档写入、`appendGlobalArchive` 与 `forgetGlobalEntries`。
 - session-query 暴露 `readEvent` 读取一条记录的会话事件，是证据的读取路径。refresh 代码不调用模型。
 - refresh 工具像 `doctor` 挂在 FWK core 行、记忆工具挂在 memory 行一样，作为普通工具挂在所属插件行上。
@@ -171,7 +171,7 @@
 ## 已确认的设计点
 
 - 首版纳入 terms：当前 `terms.md` 词条按条退场，已落定。
-- `refresh_global` 的调用者范围：与现有记忆工具相同（根 agent，子 agent 不可用），候选仍绑定提出它的用户、会话与工作区，已落定。
+- `refresh_global` 的调用者范围与现有记忆工具相同（根 agent，子 agent 不可用）；候选绑定提出它的用户、`ctx.systemEnvironment` 提供的本地用户名、会话与工作区，已落定。
 
 ## 实现验证
 

@@ -1,5 +1,5 @@
 ---
-description: "The uitstalie package group: branch-owned capabilities and plugins — instruction sources, the .dsh store, the multi-protocol LLM adapter and catalog, memory, personality, and their Web surfaces — for readers navigating the family."
+description: "The uitstalie packages provide contribution management, document checks, system environment facts, model catalogs, memory, personality, and their Web interfaces."
 kind: "package-group"
 ---
 
@@ -9,7 +9,7 @@ English | [中文](README.zh.md)
 
 ## Summary
 
-`uitstalie` is the branch-owned package group: capabilities and plugins this branch adds to the upstream harness, not upstream product packages. The host side contributes an always-on instruction source, the `.dsh` store service and its model tools, a self-owned multi-protocol LLM adapter with the models.dev catalog, and an organizer that wires memory and personality onto root agents. The client side adds the models.dev settings section and the FWK and Dafeiyu plugin catalogs. Each package README owns its contract; the design records live under [goal/](../../goal/).
+The `uitstalie` group adds branch-owned capabilities and plugin bundles around the native harness. FWK keeps the generic organizer, diagnostics, read-only refresh validation, the unified host-environment service, and the plugin catalog. Native `AGENTS.md` injection remains owned by [`dsh-agent-instructions`](../../packages/context/agent-instructions/README.md); FWK no longer adds a second rules store or instruction layer. Each remaining package README owns its contract; current design records live under [goal/](../../goal/).
 
 ## Table of Contents
 
@@ -26,10 +26,9 @@ Each row names the package's contribution and the `ctx` key or surface it attach
 
 | Package | Role | ctx key or surface |
 |---|---|---|
-| [`agent-instructions-plus`](agent-instructions-plus/README.md) | Appends registered always-on context sources, starting with `.dsh/rules`, to the native instruction baseline | `ctx.agentContextSources` |
 | [`dafeiyu`](dafeiyu/README.md) | Generic contribution organizer: registry, per-agent wiring including prompt variables, host-level neutral `name` fallback, turn dispatch, failure isolation, reload cleanup, and a read-only health snapshot; no feature gate or configuration | `ctx.dafeiyu` |
 | [`doctor`](doctor/README.md) | Read-only diagnostic for the self-developed plugin bundles: shared structured health report behind the `doctor` tool and `/doctor` | `ctx.dafeiyu` contribution; `/doctor` command |
-| [`fwk-core`](fwk-core/README.md) | Merged FWK core self-developed built-in plugin bundle: generic contribution organizer and prompt interface points, doctor diagnostic, and `.dsh` store, rule and skill tools | `dsh.bundle.patch` rows |
+| [`fwk-core`](fwk-core/README.md) | FWK built-in plugin bundle: generic contribution organizer, read-only doctor, read-only refresh validation, unified host-environment service, and plugin catalogs | `dsh.bundle.patch` rows |
 | [`refresh`](refresh/README.md) | FWK-owned read-only `refresh` validation shell with `list`/`help` and item routing, plus the `project_overview` item with P1-P9 lint and link-target existence probes returning only `status`/`message` | `ctx.dafeiyu` contribution; `ctx.refresh` registration |
 | [`refresh-core`](refresh-core/README.md) | Neutral refresh protocol kernel retained for memory refresh_global: candidates, evidence verification, immutable archives and audits | plain library |
 | [`home-backup`](home-backup/README.md) | Scheduled snapshots of sessions, storages, and profile configuration outside `$DSH_HOME`, with a retention window | host timers; no `ctx` key |
@@ -42,11 +41,9 @@ Each row names the package's contribution and the `ctx` key or surface it attach
 | [`personality`](personality/README.md) | Personality capability provider: the global `PERSONALITY.md`, `OUTPUT_STYLE.yaml` and `WRITING_RULES.yaml`, three prompt sections, and the analyze/apply tools | registers on `ctx.dafeiyu` |
 | [`persona-card`](persona-card/README.md) | Role-play character card format: pure `persona/v1` validator/renderer, safe Character Card V2/V3 JSON importer, and a per-session provider with `/persona` selection, a card-directory watcher, persona state, and a depth-0 `/director` note (not the deployment persona preset) | registers on `ctx.dafeiyu` |
 | [`personality-bundle`](personality-bundle/README.md) | Dafeiyu personality self-developed built-in plugin bundle composing `personality`, `ui-personality`, and `persona-card` and requiring FWK core | `dsh.bundle.patch` rows |
-| [`store-atom`](store-atom/README.md) | `.dsh` store atom: the `dshStore` base interface with project-root discovery, path confinement, namespace authoring checks for `rules`, `skills`, and `projects`, workspace rules discovery, and version-guarded reads and writes | `ctx.dshStore` |
-| [`system-environment`](system-environment/README.md) | Host environment atom: platform facts, path spelling and comparison, environment lookup, and the user and Harness home directories | `ctx.systemEnvironment` |
+| [`system-environment`](system-environment/README.md) | Unified host-environment source for platform facts, path spelling and comparison, environment lookup, home directories, and the local username used by `refresh_global` | `ctx.systemEnvironment` |
 | [`token-calculator`](token-calculator/README.md) | Offline DeepSeek V4 token calculator internal package: bundled byte-level BPE tokenizer, the `count_tokens` tool, and the `/tokens` command for budgeting prompts | registers on `ctx.dafeiyu` |
 | [`token-calculator-bundle`](token-calculator-bundle/README.md) | FWK token calculator self-developed built-in plugin bundle composing `token-calculator` and requiring FWK core | `dsh.bundle.patch` rows |
-| [`tool-dsh-store`](tool-dsh-store/README.md) | Model-facing `.dsh` domain tools (`manage_rules` and `manage_skills`) | `ctx.dshStore` consumer |
 | [`tool-writing-lint`](tool-writing-lint/README.md) | Registers the `writing_lint` tool that runs the bundled writing checker and reads user writing rules through its own bundled reader | registers on `ctx.tools` |
 | [`ui-dafeiyu`](ui-dafeiyu/README.md) | FWK and Dafeiyu plugin catalogs | `pluginSections`, `plugins.section.detail` |
 | [`ui-memory`](ui-memory/README.md) | Memory plugin page that edits the provider's volatile window, retention, budget and summary-model fields | `plugins.bundle.config` |
@@ -63,10 +60,8 @@ Each row names the package's contribution and the `ctx` key or surface it attach
 - [Role-play persona card design](../../goal/persona.md) — the assistant-side card format, safe CCv2/V3 import and the boundary against deployment personas.
 - [Personality rewrite design](../../docs/design/dafeiyu-personality-plugin.md) — the global profile, output style, writing rules, and the analyze/apply tools behind `dsh-personality`.
 - [Contribution organizer and doctor design](../../docs/design/v4.5/contribution-organizer-and-doctor.md) — the generic contribution interface, per-plugin switches, legacy configuration strategy, and the read-only doctor entries.
-- [Rules and instruction sources](../../goal/rules.md) — how `.dsh/rules` reaches the model through the instruction seam.
-- [.dsh directory plugin design](../../goal/dsh-dir-plugin.md) — the store interface, namespace checks, and domain tools behind `dsh-tool-dsh-store`.
 - [LLM streaming subsystem](../../docs/subsystems/llm-streaming.md) — the message, request, and stream-chunk contract `llm-plus` implements and `models-dev` resolves routes for.
-- [System-prompt subsystem](../../docs/subsystems/system-prompt.md) — the section and source assembly `agent-instructions-plus`, `memory`, and `personality` contribute to.
+- [System-prompt subsystem](../../docs/subsystems/system-prompt.md) — the native `AGENTS.md` instruction chain and the prompt sections contributed by `memory` and `personality`.
 
 -----
 

@@ -113,33 +113,6 @@ export interface Config {
 ```
 <!-- END GENERATED config-catalog:@deepseek-ai/dsh-agent-instructions -->
 
-<!-- BEGIN GENERATED config-catalog:@deepseek-ai/dsh-agent-instructions-plus -->
-<a id="deepseek-aidsh-agent-instructions-plus"></a>
-
-## `@deepseek-ai/dsh-agent-instructions-plus`
-
-- `inject`: `sessionProjections` · `workingDirectory` · `agentInstructionsApi` · `dshStore`
-- `source`: [`packages/uitstalie/agent-instructions-plus/src/config.ts`](../packages/uitstalie/agent-instructions-plus/src/config.ts)
-
-```ts config-catalog
-/** Plus configuration. */
-export interface Config {
-  /** Always-on workspace rules under `<projectRoot>/.dsh/rules`. */
-  rules?: RulesConfig
-}
-
-/** Workspace-rules source configuration. */
-export interface RulesConfig {
-  /** Load `<projectRoot>/.dsh/rules` at all; `false` drops this source. */
-  enabled?: boolean
-  /** Byte cap for the rendered rules segment, independent of the native chain's `maxBytes`. */
-  maxBytes?: number
-  /** Maximum UTF-8 bytes read from one rule file; larger files are skipped. */
-  maxSourceBytes?: number
-}
-```
-<!-- END GENERATED config-catalog:@deepseek-ai/dsh-agent-instructions-plus -->
-
 <!-- BEGIN GENERATED config-catalog:@deepseek-ai/dsh-agent-loop -->
 <a id="deepseek-aidsh-agent-loop"></a>
 
@@ -2478,8 +2451,6 @@ export interface Config {
 export interface Config {
   /** The soft tool policy check. Defaults to `true`. */
   softToolPolicy?: boolean
-  /** The registered agent-context sources. Defaults to `true`. */
-  agentInstructions?: boolean
   /** The request-local tool-pair repair before provider calls. Defaults to `true`. */
   toolPairRepair?: boolean
   /** The harness-owned hard-boundary and signal-discipline prompt sections. Defaults to `true`. */
@@ -4004,7 +3975,7 @@ export interface McpManagedServerEntry {
 
 ## `@deepseek-ai/dsh-memory`
 
-- `inject`: `dafeiyu` · `dshStore`
+- `inject`: `dafeiyu` · `fs` · `systemEnvironment`
 - `refs`: `Volatile` (`@deepseek-ai/cordis`)
 - `source`: [`packages/uitstalie/memory/src/config.ts`](../packages/uitstalie/memory/src/config.ts)
 
@@ -4339,7 +4310,7 @@ export interface Config {
 
 ## `@deepseek-ai/dsh-personality`
 
-- `inject`: `dafeiyu` · `dshStore` · `fs` · `sessionQuery` · `systemPrompt`
+- `inject`: `dafeiyu` · `fs` · `sessionQuery` · `systemEnvironment` · `systemPrompt`
 - `source`: [`packages/uitstalie/personality/src/api.ts`](../packages/uitstalie/personality/src/api.ts)
 
 ```ts config-catalog
@@ -5617,23 +5588,6 @@ export type JournalMode = 'wal' | 'delete' | 'truncate' | 'persist'
 ```
 <!-- END GENERATED config-catalog:@deepseek-ai/dsh-storage-sqlite -->
 
-<!-- BEGIN GENERATED config-catalog:@deepseek-ai/dsh-store-atom -->
-<a id="deepseek-aidsh-store-atom"></a>
-
-## `@deepseek-ai/dsh-store-atom`
-
-- `inject`: `fs`
-- `source`: [`packages/uitstalie/store-atom/src/api.ts`](../packages/uitstalie/store-atom/src/api.ts)
-
-```ts config-catalog
-/** Store atom configuration. */
-export interface Config {
-  /** Create `<projectRoot>/.dsh` for a session that needs the store; `false` leaves it absent. */
-  ensureRoot?: boolean
-}
-```
-<!-- END GENERATED config-catalog:@deepseek-ai/dsh-store-atom -->
-
 <!-- BEGIN GENERATED config-catalog:@deepseek-ai/dsh-subagent -->
 <a id="deepseek-aidsh-subagent"></a>
 
@@ -6383,20 +6337,6 @@ export interface Config {
 }
 ```
 <!-- END GENERATED config-catalog:@deepseek-ai/dsh-tool-document -->
-
-<!-- BEGIN GENERATED config-catalog:@deepseek-ai/dsh-tool-dsh-store -->
-<a id="deepseek-aidsh-tool-dsh-store"></a>
-
-## `@deepseek-ai/dsh-tool-dsh-store`
-
-- `inject`: `dafeiyu` · `dshStore` · `tools` · `fs`
-- `source`: [`packages/uitstalie/tool-dsh-store/src/api.ts`](../packages/uitstalie/tool-dsh-store/src/api.ts)
-
-```ts config-catalog
-/** Tool configuration. */
-export interface Config {}
-```
-<!-- END GENERATED config-catalog:@deepseek-ai/dsh-tool-dsh-store -->
 
 <!-- BEGIN GENERATED config-catalog:@deepseek-ai/dsh-tool-fs -->
 <a id="deepseek-aidsh-tool-fs"></a>

@@ -16,7 +16,8 @@
 import type { Context, Volatile } from '@deepseek-ai/cordis'
 import type { Agent } from '@deepseek-ai/dsh-agent'
 import type { Contribution } from '@deepseek-ai/dsh-dafeiyu'
-import type {} from '@deepseek-ai/dsh-store-atom'
+import type {} from '@deepseek-ai/dsh-fs'
+import type {} from '@deepseek-ai/dsh-system-environment'
 import { resolveConfig } from './config.ts'
 import type { Config, MemorySettings } from './config.ts'
 import { registerMemoryCommands } from './commands.ts'
@@ -25,8 +26,8 @@ import { memoryTools } from './tools.ts'
 import { createRefreshGlobalTool } from './refresh-global.ts'
 
 export const name = 'memory'
-/** The organizer and the `.dsh` store; global memory reads no session state. */
-export const inject = ['dafeiyu', 'dshStore']
+/** The organizer, filesystem, and environment that resolves the Harness home. */
+export const inject = ['dafeiyu', 'fs', 'systemEnvironment']
 
 export { Config } from './config.ts'
 export { resolveConfig } from './config.ts'
@@ -251,7 +252,7 @@ export type {
  * is still resolved so an existing deployment whose window or summary pair is
  * invalid fails the load loudly instead of being silently ignored; those values
  * no longer reach a live write path.
- * @param ctx - plugin context carrying the organizer and the store.
+ * @param ctx - plugin context carrying `dafeiyu`, `fs`, and `systemEnvironment`.
  * @param config - raw provider configuration from the Loader row.
  * @throws Error when the legacy window thresholds or summary model pair are invalid,
  *   or when the capability id is already registered.

@@ -10,10 +10,11 @@
 
 import { createHash } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
-import { dirname, join } from 'node:path'
 import type { Context } from '@deepseek-ai/cordis'
 import { HarnessError } from '@deepseek-ai/dsh-error'
-import type {} from '@deepseek-ai/dsh-store-atom'
+import { readDocument, writeDocument } from '@deepseek-ai/dsh-refresh-core'
+import type { SystemEnvironment } from '@deepseek-ai/dsh-system-environment'
+import { createSystemEnvironment } from '@deepseek-ai/dsh-system-environment/environment'
 import { parse as parseYaml, stringify as stringifyYaml } from 'yaml'
 import { WRITING_RULES_FILE_NAME, WRITING_RULES_STORE_PATH } from './defaults.ts'
 import { globalPersonalityPath } from './global-store.ts'
@@ -119,10 +120,11 @@ export const EMPTY_WRITING_RULES: WritingRulesDocument = Object.freeze({ version
 
 /**
  * Absolute path of the writing-rules file.
+ * @param environment - environment that owns the Harness home path.
  * @returns the path in the personality directory under the harness home.
  */
-export function writingRulesPath(): string {
-  return join(dirname(globalPersonalityPath()), WRITING_RULES_FILE_NAME)
+export function writingRulesPath(environment: SystemEnvironment = createSystemEnvironment()): string {
+  return environment.path.join(environment.path.dirname(globalPersonalityPath(environment)), WRITING_RULES_FILE_NAME)
 }
 
 /**
@@ -189,38 +191,37 @@ export function renderWritingRules(document: WritingRulesDocument): string {
 
 /**
  * Read the writing-rules file; absence returns the empty document.
- * @param ctx - plugin context carrying the global store.
+ * @param ctx - plugin context carrying the global document service.
  * @param signal - cancellation for the store read.
  * @returns the file path, the parsed or empty document, and the opaque store version when the file exists.
  * @throws WritingRulesError when an existing file cannot be parsed.
  */
 export async function readWritingRules(ctx: Context, signal?: AbortSignal): Promise<WritingRulesRead> {
-  const read = await ctx.dshStore.readFile(undefined, WRITING_RULES_STORE_PATH, {
+  const read = await readDocument(ctx, undefined, WRITING_RULES_STORE_PATH, {
     scope: 'global',
     ...signal === undefined ? {} : { signal },
   })
-  if (read.text === undefined) return { path: writingRulesPath(), document: EMPTY_WRITING_RULES }
+  if (read.text === undefined) return { path: writingRulesPath(ctx.systemEnvironment), document: EMPTY_WRITING_RULES }
   return {
-    path: writingRulesPath(),
+    path: writingRulesPath(ctx.systemEnvironment),
     document: parseWritingRules(read.text),
     ...read.version === undefined ? {} : { version: read.version },
   }
 }
 
 /**
- * Read `WRITING_RULES.yaml` directly from the current user's `DSH_HOME`.
- *
- * Consumers without a store context (the `writing_lint` tool) use this reader
- * so file location and parsing have one owner. A missing file returns the
- * empty document; a present but malformed or oversized file propagates the
- * parse error instead of falling back.
+ * Read `WRITING_RULES.yaml` directly from the supplied Harness home.
  * @param signal - cancellation for the file read.
- * @returns the file path and parsed document.
+ * @param environment - the caller's environment and path rules.
+ * @returns the file path and parsed document, or the empty document for a missing file.
  * @throws WritingRulesError when an existing file cannot be parsed; filesystem
  *   errors other than absence propagate unchanged.
  */
-export async function readWritingRulesFromHome(signal?: AbortSignal): Promise<WritingRulesRead> {
-  const path = writingRulesPath()
+export async function readWritingRulesFromHome(
+  signal?: AbortSignal,
+  environment: SystemEnvironment = createSystemEnvironment(),
+): Promise<WritingRulesRead> {
+  const path = writingRulesPath(environment)
   let text: string
   try {
     text = await readFile(path, { encoding: 'utf8', ...signal === undefined ? {} : { signal } })
@@ -232,13 +233,13 @@ export async function readWritingRulesFromHome(signal?: AbortSignal): Promise<Wr
 }
 
 /**
- * Write one document through the store's opaque version guard.
- * @param ctx - plugin context carrying the global store.
+ * Write one document through the document service's opaque version guard.
+ * @param ctx - plugin context carrying the global document service.
  * @param document - document to validate and write.
  * @param expectedVersion - store version the write must still match; omitted for a first create.
  * @param signal - cancellation for the write.
  * @returns the file path and the new opaque store version when the backend reports one.
- * @throws WritingRulesError when the document violates a rule bound; store write errors propagate unchanged.
+ * @throws WritingRulesError when the document violates a rule bound; document write errors propagate unchanged.
  */
 export async function writeWritingRules(
   ctx: Context,
@@ -246,13 +247,13 @@ export async function writeWritingRules(
   expectedVersion?: string,
   signal?: AbortSignal,
 ): Promise<{ readonly path: string; readonly version?: string }> {
-  const written = await ctx.dshStore.writeObserved(undefined, WRITING_RULES_STORE_PATH, renderWritingRules(document), {
+  const written = await writeDocument(ctx, undefined, WRITING_RULES_STORE_PATH, renderWritingRules(document), {
     scope: 'global',
     ...expectedVersion === undefined ? {} : { expected: expectedVersion },
     ...signal === undefined ? {} : { signal },
   })
   return {
-    path: writingRulesPath(),
+    path: writingRulesPath(ctx.systemEnvironment),
     ...written.version === undefined ? {} : { version: written.version },
   }
 }

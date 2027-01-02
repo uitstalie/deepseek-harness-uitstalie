@@ -105,14 +105,15 @@
 
 旧的 `.dsh/state.json` 文件不再被本工具读取或写入，也不参与校验；本设计不要求自动删除工作区里已经存在的这个文件。
 
-## 相关工具与历史内核的去留
+## 已移除的 FWK 层
 
-本稿只重写 `refresh`，不再让 `refresh` 承担知识条目的退场操作，也不再使用旧共享 `refresh-core` 内核。按 FWK 总设计已定的方向：
+当前组合不再包含以下分支层：
 
-- `manage_rules` 与 `manage_skills` 在普通工作区文档覆盖它们当前服务的规则后退场；原生技能不在本次替换范围。
-- `agent-instructions-plus` 不再把 `.dsh/rules` 或其他规则块注入指令基线；它保留为通用上下文来源切面，其他上下文来源另行处理。
-- `refresh-core` 退场，新 `refresh` 不依赖它；全局记忆的 `refresh_global` 保持自己的工具范围，若仍使用旧内核则在后续实现中解耦。
-- `doctor` 仍可作为宿主只读诊断，不是 FWK 模型工具；`refresh` 是 FWK 唯一的模型工具。
+- `workspace_index`、`manage_rules` 与 `manage_skills` 已移除。Agent 用普通文件工具撰写工作区文档，并通过 `refresh project_overview` 校验 `AGENTS.md` 与 `.dsh/workspace/index.md`；原生技能不在本次变更范围内。
+- `agent-instructions-plus` 已移除。原生 `dsh-agent-instructions` 仍是唯一自动加载 `AGENTS.md` 指令的包；FWK 不再把 `.dsh/rules` 或其他规则块追加到请求。
+- `store-atom` 与 `ctx.dshStore` 服务已移除。需要平台、路径、环境、home 目录或本地用户名事实的消费者使用统一的 `ctx.systemEnvironment` 服务；`refresh_global` 使用其中的本地用户名绑定候选。文档消费者使用所属文件系统或领域包。
+- FWK `refresh` 不使用 `refresh-core`；memory 提供方可以为独立的 `refresh_global` 工具继续使用它。
+- `doctor` 仍是宿主侧只读诊断，`refresh` 仍是 FWK 唯一面向模型的工具。
 
 ## 实现与文档影响（已批准）
 

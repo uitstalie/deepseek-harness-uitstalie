@@ -1,13 +1,13 @@
 /**
- * Caller identity, workspace, and hash helpers shared by the two refresh tools.
+ * Caller identity, workspace, and hash helpers for refresh candidates.
  * @module @deepseek-ai/dsh-refresh-core/context
  */
 
 import { createHash } from 'node:crypto'
-import { homedir, userInfo } from 'node:os'
 import type { Context } from '@deepseek-ai/cordis'
 import type { Session } from '@deepseek-ai/dsh-session'
 import type {} from '@deepseek-ai/dsh-fs'
+import type {} from '@deepseek-ai/dsh-system-environment'
 import type {} from '@deepseek-ai/dsh-workspace'
 import { RefreshError } from './errors.ts'
 
@@ -30,23 +30,26 @@ export function sha256Hex(text: string): string {
 
 /**
  * Resolve the local OS user identity candidates are bound to.
- * @returns a stable identity string, or undefined when the host cannot provide one.
+ * @param ctx - context with `systemEnvironment`.
+ * @returns the local account and home identifier, or undefined if either value is empty.
+ * @throws RefreshError if the host cannot resolve the account.
  */
-export function localRefreshUser(): string | undefined {
+export function localRefreshUser(ctx: Context): string | undefined {
+  const env = ctx.systemEnvironment
   try {
-    const info = userInfo()
-    const home = info.homedir.length > 0 ? info.homedir : homedir()
-    if (info.username.length === 0 || home.length === 0) return undefined
-    return `local:${info.username}:${home}`
-  } catch {
-    return undefined
+    const username = env.username()
+    const home = env.homeDir()
+    if (username.length === 0 || home.length === 0) return undefined
+    return `local:${username}:${home}`
+  } catch (cause) {
+    throw new RefreshError('Cannot read the local account for candidate binding', 'REFRESH_USER_UNAVAILABLE', { cause })
   }
 }
 
 /**
  * Resolve the caller Session's own registered workspace. There is no requested
  * workspace parameter: a caller never addresses another workspace through refresh.
- * @param ctx - context that may carry `workspaceRegistry` and `fs`.
+ * @param ctx - context with `fs` and an optional `workspaceRegistry`.
  * @param session - calling session.
  * @param signal - cancellation for canonical path resolution.
  * @returns the caller's workspace, or undefined when no registry accounts for it.
@@ -68,25 +71,12 @@ export async function resolveCallerWorkspace(
   }
   const cwd = session.header.cwd
   if (cwd === undefined) return undefined
-  const fs = ctx.get('fs')
-  if (fs === undefined) {
-    const match = all.find(workspace => registry.environments.mainDirectory(workspace.defaultEnvironmentId) === cwd)
-    return match === undefined ? undefined : { id: String(match.id), path: registry.environments.mainDirectory(match.defaultEnvironmentId) }
-  }
-  try {
-    const cwdTarget = await fs.resolve(cwd, signal === undefined ? {} : { signal })
-    for (const workspace of all) {
-      const workspaceTarget = await fs.resolve(
-        registry.environments.mainDirectory(workspace.defaultEnvironmentId),
-        signal === undefined ? {} : { signal },
-      )
-      if (workspaceTarget.targetKey === cwdTarget.targetKey) {
-        return { id: String(workspace.id), path: registry.environments.mainDirectory(workspace.defaultEnvironmentId) }
-      }
-    }
-  } catch (error: unknown) {
-    if (error instanceof Error) return undefined
-    throw error
+  const options = signal === undefined ? {} : { signal }
+  const cwdTarget = await ctx.fs.resolve(cwd, options)
+  for (const workspace of all) {
+    const path = registry.environments.mainDirectory(workspace.defaultEnvironmentId)
+    const workspaceTarget = await ctx.fs.resolve(path, options)
+    if (workspaceTarget.targetKey === cwdTarget.targetKey) return { id: String(workspace.id), path }
   }
   return undefined
 }

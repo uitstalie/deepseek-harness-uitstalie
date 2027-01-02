@@ -44,7 +44,7 @@ Prefix-stable while the fixed prompt section and tool definitions are unchanged,
 
 <a id="known-limitations-and-deferred-work"></a>
 
-- **Requires the FWK core bundle** — the organizer and `.dsh` store come from `@deepseek-ai/dsh-uitstalie-fwk-core`; without that selected bundle the memory rows cannot load.
+- **Requires the FWK core bundle** — `@deepseek-ai/dsh-uitstalie-fwk-core` supplies `dafeiyu` and `systemEnvironment`. The `memory` row also requires the host filesystem service `fs`.
 - **Only seven fields have a form** — the page edits the volatile `memory` row fields through `configForms`; retention, cleanup, and summary-frequency fields remain profile-YAML-only.
 - **Memory data is kept unless selected** — uninstall never deletes the global store, archive, or migration records by default; only the explicitly checked `memory-data` cleanup item removes the bundle-owned directory.
 

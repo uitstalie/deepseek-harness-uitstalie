@@ -23,7 +23,7 @@ English | [中文](README.zh.md)
 
 ## Use this package
 
-FWK core inserts the `refresh` row beside `doctor` and `store-atom`; disabling or unloading that plugin row withdraws the tool, the built-in item, and the `ctx.refresh` registration service. A profile config reload rebuilds the `dafeiyu` contribution while the item registry and its built-in item stay mounted; only unloading the plugin row disposes the registry. The plugin needs `ctx.dafeiyu` and `ctx.tools`; `ctx.fs` is read per item call and its absence is an explicit failure. The caller session must resolve to a registered workspace; there is no fallback to another workspace.
+FWK core inserts the `refresh` row beside `doctor` and `system-environment`; disabling or unloading that plugin row withdraws the tool, the built-in item, and the `ctx.refresh` registration service. A profile config reload rebuilds the `dafeiyu` contribution while the item registry and its built-in item stay mounted; only unloading the plugin row disposes the registry. The plugin needs `ctx.dafeiyu` and `ctx.tools`; `ctx.fs` is read per item call and its absence is an explicit failure. The caller session must resolve to a registered workspace; there is no fallback to another workspace.
 
 The plugin provides `ctx.refresh` with `register(item)` for owner subplugins. Registration requires a unique non-empty item name, owner, description, and execute function; the returned disposer removes the item. A validation item provides no owned paths, custom renderer, document writing, or arbitrary operations; its execute function returns only `{ status, message }`. Item-defined parameters travel in the `params` field unchanged; the shell does not validate, normalize, or add item parameters. Item calls are not serialized.
 
@@ -31,7 +31,7 @@ The plugin provides `ctx.refresh` with `register(item)` for owner subplugins. Re
 
 ## Understand the implementation
 
-- `src/index.ts` provides the item registration service, registers the built-in `project_overview` item, and registers the shell tool through the `dafeiyu` contribution.
+- `src/index.ts` provides the item registration service, registers the built-in `project_overview` item, and registers the shell tool through the `dafeiyu` contribution. Other plugins register checks through `ctx.refresh.register`. The lint function and message constants are internal.
 - `src/registry.ts` owns item lookup and duplicate-name refusal.
 - `src/tool.ts` defines the shell prompt and `all`/`list`/`help`/`item`/`params` schema, returns the fixed `all` rules and list/help summaries, passes `params` through to the selected item, displays the item's `message` directly, and returns only its `status` and `message` for item calls.
 - `src/project-overview.ts` reads `AGENTS.md` and `.dsh/workspace/index.md` without writing them, reports `needs_changes` naming missing documents or lint violations with file, line, rule, and fix, probes local link targets in the index for existence under `.dsh/workspace/docs/` without reading their bodies, and returns `ok` only when both documents exist and pass all checks; it never reads or writes `.dsh/state.json`.
@@ -62,7 +62,7 @@ The tool schema is stable and contributes to the tool prefix. Results are ordina
 
 - Content and organization rules are agent writing guidance returned by all, help, and validation messages; `all` does not perform a semantic audit, and lint hard-checks only mechanical rules P1-P9.
 - Lint parses Markdown line by line with ATX headings and inline links; setext headings and reference-style links are outside P1-P9.
-- `project_overview` probes link targets for existence only; it does not read linked document bodies, generates no files, updates no index, and archives or deletes no content. Migration of rules into workspace documents, other owner items, retirement of old tools, and real-workspace trials are later design steps.
+- **Workspace documents remain agent-owned** — `project_overview` probes link targets and reports mechanical violations; it does not write documents, update the index, or provide a replacement for removed store tools. The native instruction loader injects `AGENTS.md`, while `.dsh/workspace/index.md` is read only when the agent opens it.
 - An existing `.dsh/state.json` file is ignored and left untouched; the tool neither reads nor deletes it.
 
 <a id="dev-note"></a>

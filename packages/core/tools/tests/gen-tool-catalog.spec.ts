@@ -33,7 +33,6 @@ describe('gen-tool-catalog collectToolCatalog', () => {
       'interrupt_agent', 'job_kill', 'job_list', 'job_output',
       'list_agents', 'list_host', 'list_mcp_resource_templates', 'list_mcp_resources', 'list_session',
       'list_subagent_models', 'list_workspace', 'load_workspace_dependencies', 'lsp',
-      'manage_rules', 'manage_skills',
       'memory_forget', 'memory_search', 'memory_write', 'models_route',
       'plugin_manager', 'plugin_market', 'present', 'pwsh', 'pwsh',
       'read', 'read_image', 'read_mcp_resource', 'refresh', 'refresh_global', 'run_code', 'schedule_create', 'schedule_edit',
@@ -46,6 +45,7 @@ describe('gen-tool-catalog collectToolCatalog', () => {
       'update_goal', 'user_terminal_list', 'user_terminal_read', 'wait_agent', 'web_fetch', 'web_search',
       'write', 'writing_lint',
     ])
+    for (const name of ['manage_rules', 'manage_skills', 'workspace_index']) expect(names).not.toContain(name)
     // Every tool carries a JSON-Schema `parameters` object (what the model sees).
     for (const entry of catalog) {
       for (const schema of entry.schemas) {

@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "FWK core",
-    "description": "Contribution management, diagnostics, workspace refresh, .dsh storage, rules and skills"
+    "description": "Contribution management, diagnostics, workspace document checks, system environment and plugin catalogs"
   }
 }

@@ -15,7 +15,6 @@ const OFFICE_SKILLS = ['office']
 /** The branch switches this distribution ships enabled; see `@deepseek-ai/dsh-feature`. */
 const FEATURE_SWITCHES = [
   'softToolPolicy',
-  'agentInstructions',
   'toolPairRepair',
   'signalDiscipline',
   'workspaceRole',

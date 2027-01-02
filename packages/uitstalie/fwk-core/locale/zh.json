@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "FWK core",
-    "description": "贡献管理、只读诊断、工作区刷新、.dsh 存储、规则与技能"
+    "description": "贡献管理、诊断、工作区文档校验、系统环境与插件目录"
   }
 }

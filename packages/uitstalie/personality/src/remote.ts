@@ -11,6 +11,7 @@
 
 import type { Context } from '@deepseek-ai/cordis'
 import { FsError } from '@deepseek-ai/dsh-fs'
+import { readDocument } from '@deepseek-ai/dsh-refresh-core'
 import { Remote, RemoteError, TypertRemoteService } from '@deepseek-ai/dsh-typert-protocol'
 import {
   DEFAULT_OUTPUT_STYLE,
@@ -110,8 +111,8 @@ function outputStyleStorePath(slot: OutputStyleSlot): string {
 
 /** Build the view of one output-style slot from the store. */
 async function outputStyleView(ctx: Context, slot: OutputStyleSlot, signal: AbortSignal): Promise<PersonalityOutputStyleView> {
-  const raw = await ctx.dshStore.readFile(undefined, outputStyleStorePath(slot), { scope: 'global', signal })
-  const path = outputStylePath(slot)
+  const raw = await readDocument(ctx, undefined, outputStyleStorePath(slot), { scope: 'global', signal })
+  const path = outputStylePath(slot, ctx.systemEnvironment)
   if (raw.text === undefined) {
     return {
       slot,
@@ -138,11 +139,12 @@ async function outputStyleView(ctx: Context, slot: OutputStyleSlot, signal: Abor
 /** Build the writing-rules view from a parsed document. */
 function writingRulesView(
   document: ReturnType<typeof parseWritingRules>,
-  version?: string,
+  version: string | undefined,
+  environment: Context['systemEnvironment'],
 ): PersonalityWritingRulesView {
   const layers = splitWritingRules(document)
   return {
-    path: writingRulesPath(),
+    path: writingRulesPath(environment),
     status: 'ok',
     rules: document.rules,
     ...version === undefined ? {} : { version },
@@ -189,14 +191,13 @@ function writingRuleInputOf(input: PersonalityWritingRuleInput): WritingRuleInpu
  * write is version-fenced and stale writes fail without touching the file.
  */
 export default class PersonalityRemote extends TypertRemoteService {
-  static inject = ['dshStore']
+  static inject = ['fs', 'systemEnvironment']
 
   /**
-   * @param ctx - owning context carrying the global store.
+   * @param ctx - owning context carrying the filesystem and environment services.
    */
   constructor(ctx: Context) {
-    // dshStore is already the base data service; give this Remote its own
-    // service key and use the personality namespace on the wire.
+    // The Remote has its own service key and uses the personality namespace on the wire.
     super(ctx, 'personalityRemote', { namespace: 'personality' })
   }
 
@@ -221,15 +222,15 @@ export default class PersonalityRemote extends TypertRemoteService {
   @Remote
   async saveOutputStyle(request: PersonalityOutputStyleSaveRequest, signal: AbortSignal): Promise<PersonalityOutputStyleView> {
     const slot = assertSlot(request.slot)
-    const raw = await this.ctx.dshStore.readFile(undefined, outputStyleStorePath(slot), { scope: 'global', signal })
+    const raw = await readDocument(this.ctx, undefined, outputStyleStorePath(slot), { scope: 'global', signal })
     if (raw.text !== undefined) {
       try {
         parseOutputStyle(raw.text)
       } catch (error: unknown) {
         throw new RemoteError(
           'personality/file-invalid',
-          `${outputStylePath(slot)} exists but cannot be parsed: ${messageOf(error)}`,
-          { file: outputStylePath(slot) },
+          `${outputStylePath(slot, this.ctx.systemEnvironment)} exists but cannot be parsed: ${messageOf(error)}`,
+          { file: outputStylePath(slot, this.ctx.systemEnvironment) },
           { cause: error },
         )
       }
@@ -237,8 +238,8 @@ export default class PersonalityRemote extends TypertRemoteService {
     if (request.expectedVersion !== raw.version) {
       throw new RemoteError(
         'personality/stale-version',
-        `${outputStylePath(slot)} changed after it was read; reload before saving`,
-        { file: outputStylePath(slot) },
+        `${outputStylePath(slot, this.ctx.systemEnvironment)} changed after it was read; reload before saving`,
+        { file: outputStylePath(slot, this.ctx.systemEnvironment) },
       )
     }
     let config
@@ -258,8 +259,8 @@ export default class PersonalityRemote extends TypertRemoteService {
       if (isStaleConflict(error)) {
         throw new RemoteError(
           'personality/stale-version',
-          `${outputStylePath(slot)} changed while saving; reload before saving`,
-          { file: outputStylePath(slot) },
+          `${outputStylePath(slot, this.ctx.systemEnvironment)} changed while saving; reload before saving`,
+          { file: outputStylePath(slot, this.ctx.systemEnvironment) },
           { cause: error },
         )
       }
@@ -277,10 +278,10 @@ export default class PersonalityRemote extends TypertRemoteService {
   async readWritingRules(signal: AbortSignal): Promise<PersonalityWritingRulesView> {
     try {
       const read = await readWritingRules(this.ctx, signal)
-      return writingRulesView(read.document, read.version)
+      return writingRulesView(read.document, read.version, this.ctx.systemEnvironment)
     } catch (error: unknown) {
       return {
-        path: writingRulesPath(),
+        path: writingRulesPath(this.ctx.systemEnvironment),
         status: 'invalid',
         rules: [],
         error: messageOf(error),
@@ -309,16 +310,16 @@ export default class PersonalityRemote extends TypertRemoteService {
     } catch (error: unknown) {
       throw new RemoteError(
         'personality/file-invalid',
-        `${writingRulesPath()} exists but cannot be parsed: ${messageOf(error)}`,
-        { file: writingRulesPath() },
+        `${writingRulesPath(this.ctx.systemEnvironment)} exists but cannot be parsed: ${messageOf(error)}`,
+        { file: writingRulesPath(this.ctx.systemEnvironment) },
         { cause: error },
       )
     }
     if (request.expectedVersion !== current.version) {
       throw new RemoteError(
         'personality/stale-version',
-        `${writingRulesPath()} changed after it was read; reload before saving`,
-        { file: writingRulesPath() },
+        `${writingRulesPath(this.ctx.systemEnvironment)} changed after it was read; reload before saving`,
+        { file: writingRulesPath(this.ctx.systemEnvironment) },
       )
     }
     let next: ReturnType<typeof mutateWritingRules>
@@ -333,17 +334,17 @@ export default class PersonalityRemote extends TypertRemoteService {
       )
     }
     if (input.action === 'preview') {
-      return writingRulesView(next.document, current.version)
+      return writingRulesView(next.document, current.version, this.ctx.systemEnvironment)
     }
     try {
       const written = await writeWritingRules(this.ctx, next.document, current.version, signal)
-      return writingRulesView(next.document, written.version)
+      return writingRulesView(next.document, written.version, this.ctx.systemEnvironment)
     } catch (error: unknown) {
       if (isStaleConflict(error)) {
         throw new RemoteError(
           'personality/stale-version',
-          `${writingRulesPath()} changed while saving; reload before saving`,
-          { file: writingRulesPath() },
+          `${writingRulesPath(this.ctx.systemEnvironment)} changed while saving; reload before saving`,
+          { file: writingRulesPath(this.ctx.systemEnvironment) },
           { cause: error },
         )
       }

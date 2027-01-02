@@ -11,7 +11,7 @@
 
 import type { Context } from '@deepseek-ai/cordis'
 import type { Session } from '@deepseek-ai/dsh-session'
-import type { StoreObservedWriteOptions } from '@deepseek-ai/dsh-store-atom'
+import { readDocument, writeDocument, type DocumentWriteOptions } from '@deepseek-ai/dsh-refresh-core'
 import {
   MEMORY_ARCHIVE_END,
   MEMORY_ARCHIVE_BEGIN,
@@ -35,7 +35,7 @@ function archiveKey(record: MemoryArchiveRecord): string {
 /**
  * Read every valid archive record. A missing or malformed file yields only the
  * records that parse; a malformed line is skipped rather than failing search.
- * @param ctx - context carrying `dshStore`.
+ * @param ctx - context with `fs` and `systemEnvironment`.
  * @param session - session whose project owns the archive.
  * @param signal - cancellation for the store read.
  * @returns archive records in file order.
@@ -45,7 +45,7 @@ export async function readMemoryArchive(
   session: Session,
   signal?: AbortSignal,
 ): Promise<readonly MemoryArchiveRecord[]> {
-  const read = await ctx.dshStore.readFile(session, MEMORY_ARCHIVE_STORE_PATH, signal === undefined ? {} : { signal })
+  const read = await readDocument(ctx, session, MEMORY_ARCHIVE_STORE_PATH, { signal })
   if (read.text === undefined) return Object.freeze([])
   return Object.freeze(parseMemoryArchiveText(read.text))
 }
@@ -65,7 +65,7 @@ export function parseMemoryArchiveText(text: string): MemoryArchiveRecord[] {
 
 /**
  * Append records to the archive, skipping keys already present.
- * @param ctx - context carrying `dshStore`.
+ * @param ctx - context with `fs` and `systemEnvironment`.
  * @param session - session whose project owns the archive.
  * @param records - full-text records to add, in removal order.
  * @param signal - cancellation for the read and write.
@@ -80,7 +80,7 @@ export async function appendMemoryArchive(
 ): Promise<{ readonly path: string; readonly added: number }> {
   if (records.length === 0) return { path: MEMORY_ARCHIVE_STORE_PATH, added: 0 }
   const append = async (): Promise<{ readonly path: string; readonly added: number }> => {
-    const read = await ctx.dshStore.readFile(session, MEMORY_ARCHIVE_STORE_PATH, signal === undefined ? {} : { signal })
+    const read = await readDocument(ctx, session, MEMORY_ARCHIVE_STORE_PATH, { signal })
     const existing = read.text === undefined ? [] : parseMemoryArchiveText(read.text)
     const seen = new Set(existing.map(archiveKey))
     const added: MemoryArchiveRecord[] = []
@@ -93,11 +93,11 @@ export async function appendMemoryArchive(
     if (added.length === 0) return { path: MEMORY_ARCHIVE_STORE_PATH, added: 0 }
     const combined = [...existing, ...added]
     const text = renderMemoryArchiveText(read.text, combined)
-    const options: StoreObservedWriteOptions = {
-      ...signal === undefined ? {} : { signal },
+    const options: DocumentWriteOptions = {
+      signal,
       ...read.version === undefined ? {} : { expected: read.version },
     }
-    const written = await ctx.dshStore.writeObserved(session, MEMORY_ARCHIVE_STORE_PATH, text, options)
+    const written = await writeDocument(ctx, session, MEMORY_ARCHIVE_STORE_PATH, text, options)
     return { path: written.path, added: added.length }
   }
   try {

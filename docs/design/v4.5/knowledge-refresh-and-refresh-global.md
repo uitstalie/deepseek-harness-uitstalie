@@ -152,7 +152,7 @@ To restore a global entry, record its archived text with `memory_write`.
 
 ### Existing primitives reused
 
-- store-atom exposes `ctx.dshStore` with versioned `readFile`, guarded `createFile`/`writeFile`/`writeObserved`, domain `deleteRule`/`deleteSkill` with expected version, and `scanRules`; the rules and skills domain tools already validate namespace content and serialize per root.
+- The memory provider owns the versioned reads, conditional writes, domain entry removal, and active-entry scans used by `refresh_global`; the FWK `refresh` tool only validates workspace documents. `refresh_global` and memory tools share the memory provider's file policy.
 - memory `global-memory.ts` owns the `GLOBAL.md` and `GLOBAL.archive.md` formats, budget checks, version-guarded document writes, `appendGlobalArchive`, and `forgetGlobalEntries`.
 - session-query exposes `readEvent` for a recorded session event; it is the read path for evidence. No refresh code calls a model.
 - Refresh tools register as ordinary tools on their owning plugin row, like `doctor` on the FWK core row and the memory tools on the memory row.
@@ -171,7 +171,7 @@ The implementation supplies all five primitives; their landing points and verifi
 ## Resolved design points
 
 - Terms are included in the first version: current `terms.md` entries retire per entry (decided).
-- `refresh_global` caller scope matches the existing memory tools (root agents; subagents cannot call it), with candidates bound to the proposing user, session, and workspace (decided).
+- `refresh_global` caller scope matches the existing memory tools (root agents; subagents cannot call it), with candidates bound to the proposing user, the local username supplied by `ctx.systemEnvironment`, session, and workspace (decided).
 
 ## Verification
 

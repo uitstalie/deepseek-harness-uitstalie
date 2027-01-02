@@ -1,5 +1,5 @@
 ---
-description: "The host environment atom: platform facts, path spelling and comparison rules, environment lookup, and the user and Harness home directories, provided as ctx.systemEnvironment."
+description: "统一的宿主环境来源：通过 ctx.systemEnvironment 提供平台事实、路径比较、环境变量、home 目录与本地用户名。"
 kind: "package-reference"
 ---
 
@@ -9,7 +9,7 @@ kind: "package-reference"
 
 ## 概述
 
-`dsh-system-environment` 提供 `ctx.systemEnvironment`：分支插件询问平台、路径拼写与比较、环境变量以及用户 home 与 Harness home 的唯一入口。两套规则（`win32` 与 `posix`）在任意宿主上都可用，因此 Windows 行为可以在 Linux 上测试，反之亦然。它没有模型面，也没有 UI；需要比较路径或展开 `~` 的插件注入这个服务，而不是各自 import `node:path` / `node:os` 再把同一个问题决定第二遍。
+`dsh-system-environment` 提供 `ctx.systemEnvironment`，作为分支包获取平台事实、路径拼写与比较、环境变量、用户 home、Harness home 与本地操作系统用户名的统一来源。两套规则（`win32` 与 `posix`）在任意宿主上都可用，因此 Windows 行为可以在 Linux 上测试，反之亦然。`refresh_global` 使用本服务提供的本地用户名，把候选绑定到本地用户。它没有模型面，也没有 UI；消费者注入此服务，而不是各自 import `node:path` / `node:os` 再独立回答同一个宿主问题。
 
 ## 目录
 
@@ -33,7 +33,7 @@ kind: "package-reference"
 插件声明 `inject: ['systemEnvironment']`，然后问服务，而不是重新推导：
 
 ```ts
-import { createSystemEnvironment } from '@deepseek-ai/dsh-system-environment/src/api.ts'
+import { createSystemEnvironment } from '@deepseek-ai/dsh-system-environment/environment'
 
 const ctx = { systemEnvironment: createSystemEnvironment() }
 const workspaceRoot = '/workspace'
@@ -52,17 +52,17 @@ const same = ctx.systemEnvironment.samePath(left, right)
 
 ## 理解实现
 
-`src/index.ts` 从解析出的平台构造一个冻结值：
+`src/api.ts` 从解析出的平台构造一个冻结值：
 
 - `normalizePath` 是比较拼写：平台方言规范化分隔符、去掉结尾分隔符、Windows 折叠大小写。`samePath` 与 `isUnder` 都定义在它之上，因此同一条路径不会被两种方式比较。`isUnder('/a/b', '/a/bc')` 为 false；`C:\` 这类以分隔符结尾的根也已处理。
 - `env(name)` 在 POSIX 上是精确查找，在 Windows 上不区分大小写，因为操作系统如此。
-- `homeDir()` 取 `HOME`，Windows 上取 `USERPROFILE`（其次 `HOME`）；`dshHome()` 走共享的 `resolveDshHome`（`$DSH_HOME`，否则 OS home 下的 `.dsh`）。
+- `homeDir()` 取 `HOME`，Windows 上取 `USERPROFILE`（其次 `HOME`）；`dshHome()` 走共享的 `resolveDshHome`（`$DSH_HOME`，否则 OS home 下的 `.dsh`）。`username()` 读取系统账户名，供本地用户绑定使用；该服务不会把它作为模型可见值提供。
 - `path`、`separator`、`delimiter` 暴露方言本身，供需要构建而不只是比较的调用方使用。
 
 <a id="model-experience"></a>
 ## 模型体验
 
-无：本服务只为其他插件回答宿主平台、路径与环境问题，不构造提示词、工具 schema 或结果文本。
+无：本服务只为其他插件回答宿主平台、路径、环境、home 目录与本地用户名问题，不构造提示词、工具 schema 或结果文本。
 
 #### KV Cache 影响
 
@@ -73,9 +73,7 @@ const same = ctx.systemEnvironment.samePath(left, right)
 
 <a id="known-limitations-and-deferred-work"></a>
 
-- **不做文件系统操作。** 这里只是查找与比较，不是针对磁盘的解析：需要证明目标存在的消费者仍然自己 stat。
-- **默认 Harness home 跟随 OS home。** 只覆盖 `HOME` 的测试，`dshHome()` 仍会看到真实 OS home，除非固定 `DSH_HOME` 或使用 `env` 缝。
-- **原生包保留自己的规则。** 分支层挂载后，home-backup 与 store-atom 改读本服务，并各自保留宿主原生的兜底，使独立组合的原子仍可工作。sandbox 诊断仍留在原生 sandbox 包：宿主包不能依赖分支原子，因此它的平台规则在那里继续作为可参数的测试 seam，而不是服务读取。
+- **消费者必须使用本服务获取宿主事实。** 本包回答平台、路径、环境、home 目录与本地用户名问题；`refresh_global` 只用用户名把候选绑定到本地用户。本包不执行文件系统操作，也不证明目标存在。
 
 <a id="dev-note"></a>
 

@@ -13,7 +13,7 @@ import type { ToolDefinition } from '@deepseek-ai/dsh-tools'
 
 /** One contribution definition registered with the organizer. */
 export interface ContributionProvider {
-  /** Stable contribution name, for example `memory` or `store.rules`. */
+  /** Stable contribution name, for example `memory` or `refresh`. */
   readonly id: string
   /**
    * Build this contribution. The organizer calls this once per registration

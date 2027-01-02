@@ -247,7 +247,7 @@ export function personalityAnalyzeTool(ctx: Context, store: PersonalityProposalS
 
 /**
  * Build the root-only tool for the server candidate workflow and writing-rule actions.
- * @param ctx - plugin context carrying the global store used for writes.
+ * @param ctx - plugin context carrying the global document service used for writes.
  * @param store - server-owned proposal store; this tool can only prepare or read proposals.
  * @param refresh - reloads the calling agent's prompt after at least one accepted rule write.
  * @returns the merged `personality_apply` tool definition.
@@ -366,7 +366,7 @@ export function personalityApplyTool(
       if ((agent.role ?? 'agent') === 'subagent') throw /* plain-error: legacy */ new Error('personality_apply is unavailable to subagents')
       if (args.candidates !== undefined) {
         if (args.writingRules !== undefined) {
-          return refusal('pass exactly one of candidates or writingRules, not both')
+          return refusal(ctx, 'pass exactly one of candidates or writingRules, not both')
         }
         try {
           const request = args.candidates as CandidateRequest
@@ -374,7 +374,7 @@ export function personalityApplyTool(
           let view: PersonalityProposalView
           if (request.action === 'prepare') {
             if (!Array.isArray(request.candidateIds)) {
-              return refusal('candidates.action "prepare" needs candidateIds from personality_analyze')
+              return refusal(ctx, 'candidates.action "prepare" needs candidateIds from personality_analyze')
             }
             view = store.prepareCandidates({
               userId: PERSONALITY_USER_ID,
@@ -383,14 +383,14 @@ export function personalityApplyTool(
             })
           } else {
             if (typeof request.proposalId !== 'string' || request.proposalId === '') {
-              return refusal('candidates.action "status" needs proposalId from prepare')
+              return refusal(ctx, 'candidates.action "status" needs proposalId from prepare')
             }
             view = store.getForSession(PERSONALITY_USER_ID, sessionId, request.proposalId)
           }
           return {
             applied: [],
             rejected: [],
-            path: globalPersonalityPath(),
+            path: globalPersonalityPath(ctx.systemEnvironment),
             revision: 0,
             proposal: proposalOutput(view),
           }
@@ -398,33 +398,33 @@ export function personalityApplyTool(
           return {
             applied: [],
             rejected: [{ name: '', reason: error instanceof Error ? error.message : String(error) }],
-            path: globalPersonalityPath(),
+            path: globalPersonalityPath(ctx.systemEnvironment),
             revision: 0,
           }
         }
       }
       if (args.writingRules !== undefined) {
         if (!args.confirm) {
-          return writingRulesFailure(args.writingRules, 'confirm must be the literal true; the user must explicitly ask to apply')
+          return writingRulesFailure(ctx, args.writingRules, 'confirm must be the literal true; the user must explicitly ask to apply')
         }
         const result = await runWritingRuleAction(ctx, args.writingRules, exec.signal)
         if (result.ok && WRITING_RULE_WRITE_ACTIONS.has(result.action)) await refresh(agent)
         return {
           applied: [],
           rejected: [],
-          path: writingRulesPath(),
+          path: writingRulesPath(ctx.systemEnvironment),
           revision: 0,
           writingRules: { ...result, rules: [...result.rules] },
         }
       }
-      return refusal('pass candidates or writingRules')
+      return refusal(ctx, 'pass candidates or writingRules')
     },
   })
 }
 
 /** One whole-call refusal for an unusable candidate/writingRules combination. */
-function refusal(reason: string) {
-  return { applied: [], rejected: [{ name: '', reason }], path: globalPersonalityPath(), revision: 0 }
+function refusal(ctx: Context, reason: string) {
+  return { applied: [], rejected: [{ name: '', reason }], path: globalPersonalityPath(ctx.systemEnvironment), revision: 0 }
 }
 
 /** Render a candidate refusal. */
@@ -435,13 +435,13 @@ function renderApplyRefusal(value: { rejected: readonly { name: string; reason: 
 }
 
 /** One writingRules call refused before any read because confirmation was not literal true. */
-function writingRulesFailure(input: WritingRuleInput, reason: string) {
+function writingRulesFailure(ctx: Context, input: WritingRuleInput, reason: string) {
   return {
     applied: [],
     rejected: [],
-    path: writingRulesPath(),
+    path: writingRulesPath(ctx.systemEnvironment),
     revision: 0,
-    writingRules: { action: input.action, ok: false, error: reason, rules: [], path: writingRulesPath() },
+    writingRules: { action: input.action, ok: false, error: reason, rules: [], path: writingRulesPath(ctx.systemEnvironment) },
   }
 }
 

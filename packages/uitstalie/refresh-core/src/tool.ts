@@ -1,5 +1,5 @@
 /**
- * Agent-facing tool builder shared by `refresh` and `refresh_global`.
+ * Agent-facing tool builder for global memory retirement.
  *
  * The tool exposes only `scan`, `propose`, and `apply`. It never accepts a raw
  * path, wildcard, parent segment, or cross-workspace selector.
@@ -9,7 +9,6 @@
 import type { Context } from '@deepseek-ai/cordis'
 import { defineTool, ToolArgsError } from '@deepseek-ai/dsh-tools'
 import type { ToolDefinition } from '@deepseek-ai/dsh-tools'
-import type {} from '@deepseek-ai/dsh-dafeiyu'
 import {
   RefreshError,
   errorMessageOf,

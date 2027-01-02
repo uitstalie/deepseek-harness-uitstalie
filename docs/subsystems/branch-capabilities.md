@@ -2,17 +2,17 @@
 
 English | [中文](branch-capabilities.zh.md)
 
-This page owns the Cordis services the [`uitstalie`](../../packages/uitstalie/README.md) package group adds on top of the upstream harness: the always-on instruction sources, the `.dsh` store, the models.dev catalog, the host environment atom, the capability organizer, and the workspace information toolset's durable task records. Each package README owns the behavior, configuration, and model-visible text of its package; this page records the shared service contracts and their ownership.
+This page lists Cordis services and their consumers in the [`uitstalie`](../../packages/uitstalie/README.md) package group. Each package README describes its configuration and model-visible behavior.
 
 Source: [`packages/uitstalie/README.md`](../../packages/uitstalie/README.md)
 
 ## Instruction sources
 
-[`@deepseek-ai/dsh-agent-instructions`](../../packages/context/agent-instructions/README.md) loads the user-global and project `AGENTS.md`-compatible chain, and [`@deepseek-ai/dsh-agent-instructions-plus`](../../packages/uitstalie/agent-instructions-plus/README.md) appends always-on context sources — starting with `.dsh/rules` — to that baseline. `ctx.agentInstructionsApi` exposes the baseline service; `ctx.agentContextSources` registers one source, whose rendered text and change-detection digest join the same prompt context. Both keep the byte budgets, refresh rules, and omissions on their package READMEs.
+The native [`agent-instructions`](../../packages/context/agent-instructions/README.md) plugin loads user and project instructions. Put standing workspace instructions in `AGENTS.md`.
 
-## The `.dsh` store
+## Workspace document validation
 
-[`@deepseek-ai/dsh-store-atom`](../../packages/uitstalie/store-atom/README.md) provides `ctx.dshStore`: exactly two roots (`$DSH_HOME` as `global` and `<projectRoot>/.dsh` as `workspace`), path confinement, namespace authoring checks for `rules`, `skills`, and `projects`, workspace-rules discovery, and version-guarded reads and writes. It is the code-level common module the domain tools reuse for their own paths. Providers write their own area through this interface instead of assembling paths. The store's domain tools — `manage_rules` under capability id `store.rules`, `manage_skills` under `store.skills`, and `workspace_index` under `store.index` (all enabled by default, `minRole: agent`) — and the sidebar Remote drive the same package; there is no generic cross-namespace `.dsh` model tool. `workspace_index` renders the global `index.md`, current-workspace `structure.md`, and the `AGENTS.md` pointer block under its configured `indexRoot` (default `$DSH_HOME`), using `ctx.fs` and the optional `ctx.workspaceRegistry`.
+[`refresh`](../../packages/uitstalie/refresh/README.md) registers read-only checks through `ctx.refresh`. Edit documents with ordinary file tools, then run `project_overview` to check the workspace instructions and index.
 
 ## The models.dev catalog
 
@@ -24,10 +24,7 @@ Source: [`packages/uitstalie/README.md`](../../packages/uitstalie/README.md)
 
 ## Contribution organizer
 
-[`@deepseek-ai/dsh-dafeiyu`](../../packages/uitstalie/dafeiyu/README.md) provides `ctx.dafeiyu` as a generic contribution organizer. A provider such as memory, personality, the `.dsh` store tools, or the workspace information toolset registers generic contributions (prompt sections, tools, agent and turn hooks, disposal, and scope) while its own plugin row is enabled; the organizer owns the registry, per-agent wiring, host tool registration, completed-turn dispatch, failure isolation, reload cleanup, and disposal. It has no feature gate, feature configuration, or capability list, and no `remote.dafeiyu` face. The [`@deepseek-ai/dsh-doctor`](../../packages/uitstalie/doctor/README.md) package, mounted by the FWK core bundle, reads `ctx.dafeiyu.status()` and `ctx.dafeiyu.legacyConfig()` for its read-only `doctor` tool and `/doctor` command.
-
-## Workspace information toolset
-
+[`@deepseek-ai/dsh-dafeiyu`](../../packages/uitstalie/dafeiyu/README.md) provides `ctx.dafeiyu` as a generic contribution organizer. A provider such as memory, personality, or refresh registers generic contributions (prompt sections, tools, agent and turn hooks, disposal, and scope) while its own plugin row is enabled; the organizer owns the registry, per-agent wiring, host tool registration, completed-turn dispatch, failure isolation, reload cleanup, and disposal. It has no feature gate, feature configuration, or capability list, and no `remote.dafeiyu` face. The [`@deepseek-ai/dsh-doctor`](../../packages/uitstalie/doctor/README.md) package, mounted by the FWK core bundle, reads `ctx.dafeiyu.status()` and `ctx.dafeiyu.legacyConfig()` for its read-only `doctor` tool and `/doctor` command.
 
 <!-- BEGIN GENERATED cordis-surface (gen-cordis-catalog.ts) — do not edit between markers -->
 
@@ -36,37 +33,6 @@ Source: [`packages/uitstalie/README.md`](../../packages/uitstalie/README.md)
 ## Cordis API
 
 Generated from source by `scripts/gen-cordis-catalog.ts` (verified fresh by `pnpm run verify-cordis-catalog` in doc-sync; regenerate with `pnpm run gen-cordis-catalog`) — the language sides differ only in locale-specific paired document paths. Signature blocks use a `ts cordis-catalog` fence and keep the original source JSDoc; dispatch modes are defined in the [primer](../cordis-primer.md#dispatch-modes), and the framework-inherited `ctx` API lives in [cordis-api/inherited.md](../cordis-api/inherited.md).
-
-<a id="ctxagentcontextsources--agentcontextsources"></a>
-
-### `ctx.agentContextSources` — `AgentContextSources`
-
-The source registry provided as `ctx.agentContextSources`.
-
-```ts cordis-catalog
-/**
- * Register one source.
- * @param source - the source to register.
- * @returns the disposer removing it.
- */
-register(source: AgentContextSource): () => void
-
-/**
- * List the registered sources in registration order.
- * @returns a detached list.
- */
-list(): readonly AgentContextSource[]
-```
-
-Source: [`packages/uitstalie/agent-instructions-plus/src/sources.ts`](../../packages/uitstalie/agent-instructions-plus/src/sources.ts)
-
-<a id="ctxagentinstructionsapi--agentinstructionsapi"></a>
-
-### `ctx.agentInstructionsApi` — `AgentInstructionsApi`
-
-Reusable loader operations for the branch's plus loader, which decorates the baseline this service produced without importing its implementation module.
-
-Source: [`packages/context/agent-instructions/src/index.ts`](../../packages/context/agent-instructions/src/index.ts)
 
 <a id="ctxdafeiyu--dafeiyu"></a>
 
@@ -105,260 +71,6 @@ legacyConfig(): readonly string[]
 ```
 
 Source: [`packages/uitstalie/dafeiyu/src/api.ts`](../../packages/uitstalie/dafeiyu/src/api.ts)
-
-<a id="ctxdshstore--dshstore"></a>
-
-### `ctx.dshStore` — `DshStore`
-
-The `.dsh` base interface. Every method addresses one of two roots — the user's `$DSH_HOME` (`global`) or the session workspace's `.dsh` (`workspace`, the default). Every workspace file mutation is conditional: create is `createIfAbsent`, replace requires the observed version and runs `replaceIfVersion`, and file delete requires the observed version.
-
-```ts cordis-catalog
-/**
- * Normalize one store-relative path without touching the filesystem.
- * @param path - the model- or caller-supplied path.
- * @returns the validated display path.
- * @throws {StorePathError} when the path leaves the store root.
- */
-normalizePath(path: string): string
-
-/**
- * Whether a normalized path belongs to the rules namespace.
- * @param path - store-relative display path.
- * @returns `true` for `rules` itself and every path below it.
- */
-isRulesPath(path: string): boolean
-
-/**
- * Whether a normalized path belongs to the memory namespace.
- * @param path - store-relative display path.
- * @returns `true` when the first path segment is `memory`, case-insensitively.
- */
-isMemoryPath(path: string): boolean
-
-/**
- * Scan one workspace root's rules with the loader's own retention and deduplication rules.
- * @param projectRoot - canonical workspace root.
- * @param options - source byte cap and cancellation.
- * @returns the retained rule files and set digest.
- */
-scanRules(projectRoot: string, options: { readonly maxSourceBytes: number; readonly signal?: AbortSignal }): Promise<RulesScan>
-
-/**
- * List every managed rule file under the caller workspace's `.dsh/rules` with
- * observed store versions, exact content SHA-256, and write time. Never writes
- * or creates the store root.
- * @param session - calling session whose project owns the store.
- * @param options - cancellation.
- * @returns managed rules in stable path order.
- */
-listRules(session: Session, options?: StoreCallOptions): Promise<StoreListedEntry[]>
-
-/**
- * List every managed skill document under the caller workspace's `.dsh/skills`
- * with observed store versions, exact content SHA-256, and write time. Never
- * writes or creates the store root.
- * @param session - calling session whose project owns the store.
- * @param options - cancellation.
- * @returns managed skills in stable path order.
- */
-listSkills(session: Session, options?: StoreCallOptions): Promise<StoreListedEntry[]>
-
-/**
- * Query one target below a workspace root's store without a Session.
- * @param projectRoot - canonical workspace root.
- * @param path - store-relative path.
- * @param options - cancellation.
- * @returns the queried target, including file text.
- */
-queryAt(projectRoot: string, path: string, options?: { readonly signal?: AbortSignal }): Promise<StoreQueryResult>
-
-/**
- * Resolve the project root that owns the session's `.dsh` directory.
- * @param session - session whose cwd anchors discovery.
- * @param signal - cancellation for the filesystem probes.
- * @returns the absolute project root.
- */
-projectRootFor(session: Session, signal?: AbortSignal): Promise<string>
-
-/**
- * Resolve one absolute `.dsh` root without creating it.
- * @param scope - `global` for `$DSH_HOME`, `workspace` for the project's `.dsh`.
- * @param session - session whose project owns the workspace root; required for `workspace`.
- * @param signal - cancellation for the filesystem probes.
- * @returns the absolute store root.
- */
-rootFor(scope: StoreScope, session?: Session, signal?: AbortSignal): Promise<string>
-
-/**
- * Resolve and, when writing is allowed, create one store root.
- * @param scope - `global` for `$DSH_HOME`, `workspace` for the project's `.dsh`.
- * @param session - session whose policy gates a workspace root; required for `workspace`.
- * @param signal - cancellation for the filesystem probes.
- * @returns the absolute store root.
- */
-prepare(scope: StoreScope, session?: Session, signal?: AbortSignal): Promise<string>
-
-/**
- * Create one file below the store root with an atomic `createIfAbsent`.
- * An existing target is refused with `FS_ALREADY_EXISTS`; it is never overwritten.
- * Rules and skills pass namespace validation, duplicate refusal, and the
- * per-root domain lock before the guarded create.
- * @param session - session whose policy gates the call; for `global` the root is
- *   `$DSH_HOME` and the session supplies only the mode.
- * @param path - store-relative target path.
- * @param content - complete file text.
- * @param options - scope and cancellation.
- * @returns the created target record with the version after the write.
- * @throws FsError `FS_ALREADY_EXISTS` when the target already exists.
- */
-createFile( session: Session | undefined, path: string, content: string, options?: StoreCallOptions, ): Promise<StoreCreateResult & { version?: string }>
-
-/**
- * Replace one existing file below the store root under an observed version guard.
- * `expected` is required; the write is `replaceIfVersion`. A missing target
- * fails with `FS_NOT_FOUND` and a changed target with `FS_STALE_VERSION`.
- * Rules and skills pass namespace validation, duplicate refusal, and the
- * per-root domain lock before the guarded replace.
- * @param session - session whose policy gates the call; for `global` the root is
- *   `$DSH_HOME` and the session supplies only the mode.
- * @param path - store-relative target path; the root itself is refused.
- * @param content - complete file text.
- * @param options - scope, cancellation, and the required observed version.
- * @returns the written path and the version a later guarded write can expect.
- * @throws Error when `expected` is missing, the path is empty, or `workspace` is requested without a session.
- * @throws StorePathError when the path leaves the store root.
- * @throws FsError `FS_NOT_FOUND` when the target is gone, `FS_STALE_VERSION`
- *   when its version moved, or `FS_SANDBOX_DENIED` for a read-only workspace.
- */
-writeFile(session: Session | undefined, path: string, content: string, options: StoreWriteOptions): Promise<StoreWriteResult>
-
-/**
- * Persist one file from an observation: an observed version replaces it with
- * `replaceIfVersion`; an observed absence creates it with `createIfAbsent`.
- * There is no unconditional overwrite: an omitted `expected` never replaces
- * an existing file. Rules and skills receive the same domain checks as
- * {@link createFile} and {@link writeFile}.
- * @param session - session whose policy gates the call.
- * @param path - store-relative target path.
- * @param content - complete file text.
- * @param options - scope, cancellation, and the version observed by a read.
- * @returns the written path and the version after the write.
- */
-writeObserved(session: Session | undefined, path: string, content: string, options?: StoreObservedWriteOptions): Promise<StoreWriteResult>
-
-/**
- * Create one rule document with full namespace validation, duplicate refusal,
- * domain serialization, and an atomic `createIfAbsent`.
- * @param session - owning session whose project owns the workspace store.
- * @param path - store-relative rule path, for example `rules/api.md`.
- * @param text - complete rule text.
- * @param options - cancellation.
- * @returns the created path and its version.
- */
-createRule(session: Session, path: string, text: string, options?: StoreCallOptions): Promise<StoreWriteResult>
-
-/**
- * Replace one existing rule under the observed version guard, with namespace
- * validation, duplicate refusal, and domain serialization.
- * @param session - owning session whose project owns the workspace store.
- * @param path - store-relative rule path.
- * @param text - complete replacement rule text.
- * @param options - cancellation and the required observed version.
- * @returns the written path and its version.
- */
-replaceRule(session: Session, path: string, text: string, options: StoreWriteOptions): Promise<StoreWriteResult>
-
-/**
- * Delete one rule using the version observed by this call's own read.
- * @param session - owning session.
- * @param path - store-relative rule path.
- * @param options - cancellation and an optional version from the caller's read.
- * @returns the removed path and kind.
- */
-deleteRule(session: Session, path: string, options?: StoreCallOptions & { readonly expected?: string }): Promise<StoreRemoveResult>
-
-/**
- * Create one skill document with namespace/frontmatter/path validation,
- * duplicate-name refusal, domain serialization, and an atomic `createIfAbsent`.
- * @param session - owning session whose project owns the workspace store.
- * @param path - store-relative skill path.
- * @param text - complete skill document.
- * @param options - cancellation.
- * @returns the created path and its version.
- */
-createSkill(session: Session, path: string, text: string, options?: StoreCallOptions): Promise<StoreWriteResult>
-
-/**
- * Replace one existing skill under the observed version guard, with namespace
- * validation, duplicate-name refusal, and domain serialization.
- * @param session - owning session whose project owns the workspace store.
- * @param path - store-relative skill path.
- * @param text - complete replacement skill document.
- * @param options - cancellation and the required observed version.
- * @returns the written path and its version.
- */
-replaceSkill(session: Session, path: string, text: string, options: StoreWriteOptions): Promise<StoreWriteResult>
-
-/**
- * Delete one skill document using the version observed by this call's own read.
- * @param session - owning session.
- * @param path - store-relative skill path.
- * @param options - cancellation and an optional version from the caller's read.
- * @returns the removed path and kind.
- */
-deleteSkill(session: Session, path: string, options?: StoreCallOptions & { readonly expected?: string }): Promise<StoreRemoveResult>
-
-/**
- * Read one store file without the session policy gate, because reading is
- * allowed in every mode.
- *
- * The returned version is the value a later guarded `writeFile` passes as
- * `expected`. A provider reads the file, composes the next text, and writes
- * it back with that version, so a concurrent writer surfaces as
- * `FS_STALE_VERSION` instead of a silent overwrite.
- * @param session - session whose project owns a workspace store; omit for global.
- * @param path - store-relative target path.
- * @param options - scope and cancellation.
- * @returns the target path plus the text and version when it is a regular file.
- * @throws StorePathError when the path leaves the store root.
- */
-readFile(session: Session | undefined, path: string, options?: StoreCallOptions): Promise<StoreReadResult>
-
-/**
- * Create a folder below the store root.
- * @param session - session whose policy gates the call; for `global` the root is
- *   `$DSH_HOME` and the session supplies only the mode.
- * @param path - store-relative target path.
- * @param options - scope and cancellation.
- * @returns the created target record.
- */
-createFolder(session: Session | undefined, path: string, options?: StoreCallOptions): Promise<StoreCreateResult>
-
-/**
- * Inspect one store target.
- * @param session - session whose project owns a workspace store; omit for global.
- * @param path - store-relative target path.
- * @param options - scope and cancellation.
- * @returns the target kind, direct children, and (for a file) its text.
- */
-query(session: Session | undefined, path: string, options?: StoreCallOptions): Promise<StoreQueryResult>
-
-/**
- * Remove one store target. A regular file requires the version observed from
- * an earlier read and is deleted with the guarded `deleteFile`; a directory
- * keeps its recursive cleanup semantics and never rewrites file content.
- * @param session - session whose policy gates the call; for `global` the root is
- *   `$DSH_HOME` and the session supplies only the mode.
- * @param path - store-relative target path.
- * @param options - scope, the observed version for a file, recursive removal, and cancellation.
- * @returns the removed target record.
- */
-remove(session: Session | undefined, path: string, options?: StoreRemoveOptions): Promise<StoreRemoveResult>
-```
-
-Types: [Session](session.md)
-
-Source: [`packages/uitstalie/store-atom/src/service.ts`](../../packages/uitstalie/store-atom/src/service.ts)
 
 <a id="ctxfeature--featureservice"></a>
 
@@ -608,6 +320,13 @@ Every method answers the same question the same way: `normalizePath` produces th
  * @returns the value, or undefined when unset.
  */
 env(name: string): string | undefined
+
+/**
+ * Read the effective OS account independently of the configured environment map.
+ * @returns the account name reported by the host.
+ * @throws the host lookup error when the account cannot be resolved.
+ */
+username(): string
 
 /**
  * The user's home directory (`HOME`, or `USERPROFILE` on Windows).

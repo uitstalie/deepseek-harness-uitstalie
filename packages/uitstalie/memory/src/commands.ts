@@ -13,6 +13,7 @@ import type { Context } from '@deepseek-ai/cordis'
 import { CommandDefinitionId } from '@deepseek-ai/dsh-commands/brand'
 import type { CommandDefinition, CommandInvocation, CommandResult } from '@deepseek-ai/dsh-commands'
 import { FsError } from '@deepseek-ai/dsh-fs'
+import { resolveSessionStorePolicy } from '@deepseek-ai/dsh-refresh-core'
 import {
   GLOBAL_MEMORY_MAX_BYTES,
   GLOBAL_MEMORY_TOPICS,
@@ -37,7 +38,7 @@ const LIST_TEXT_MAX_BYTES = 240
 
 /**
  * Build the one `/memory` command definition.
- * @param ctx - context carrying `dshStore`.
+ * @param ctx - context with `fs` and `systemEnvironment`.
  * @returns the definition to register with the command registry.
  */
 export function memoryCommand(ctx: Context): CommandDefinition {
@@ -52,7 +53,7 @@ export function memoryCommand(ctx: Context): CommandDefinition {
 
 /**
  * Register `/memory` on a context that carries the command registry.
- * @param ctx - context carrying `commands` and `dshStore`.
+ * @param ctx - context with `commands`, `fs`, and `systemEnvironment`.
  * @returns the registration disposer.
  */
 export function registerMemoryCommands(ctx: Context): () => void {
@@ -66,7 +67,10 @@ async function execute(ctx: Context, invocation: CommandInvocation): Promise<Com
     if (input === '' || /^list(?=\s|$)/iu.test(input)) return await listEntries(ctx)
     if (/^stats(?=\s|$)/iu.test(input)) return await showStats(ctx)
     const forget = /^forget(?=\s|$)/iu.exec(input)
-    if (forget !== null) return await forgetEntry(ctx, input.slice(forget[0].length).trim())
+    if (forget !== null) {
+      resolveSessionStorePolicy(ctx, invocation.agent.session)
+      return await forgetEntry(ctx, input.slice(forget[0].length).trim())
+    }
     return { kind: 'error', text: `Unknown /memory form ${JSON.stringify(input)}. ${MEMORY_COMMAND_USAGE}` }
   } catch (error: unknown) {
     if (error instanceof GlobalMemoryError || error instanceof FsError) return { kind: 'error', text: error.message }
@@ -126,7 +130,7 @@ async function forgetEntry(ctx: Context, rest: string): Promise<CommandResult> {
       kind: 'success',
       text: result.removed === 0
         ? `No active entry for ${value}; ${String(result.remaining)} remain.`
-        : `Forgot the ${value} entry; ${String(result.remaining)} remain. The text stays in ${globalMemoryArchivePath()}.`,
+        : `Forgot the ${value} entry; ${String(result.remaining)} remain. The text stays in ${globalMemoryArchivePath(ctx)}.`,
     }
   }
   const id = /^--id\s+(\S+)$/iu.exec(rest)

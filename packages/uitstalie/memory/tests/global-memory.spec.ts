@@ -3,14 +3,14 @@
  * closed topic allowlist, same-topic supersession, search, forget, and the
  * refusal of business, dispatch, and persona text.
  */
-import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import { afterEach, beforeEach, expect, test } from 'vitest'
 import { createHash } from 'node:crypto'
 import { mkdtemp, readFile, rm, stat } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { Context } from '@deepseek-ai/cordis'
 import { LocalFileSystem } from '@deepseek-ai/dsh-fs-local'
-import { createDshStore } from '@deepseek-ai/dsh-store-atom/src/api.ts'
+import * as SystemEnvironment from '@deepseek-ai/dsh-system-environment'
 import {
   GLOBAL_MEMORY_MAX_BYTES,
   GlobalMemoryError,
@@ -36,15 +36,12 @@ let ctx: Context
 
 beforeEach(async () => {
   root = await mkdtemp(join(tmpdir(), 'dsh-global-memory-'))
-  // `$DSH_HOME` is the only store root these tests touch; the workspace is part of the fixture.
-  vi.stubEnv('DSH_HOME', join(root, 'home'))
   ctx = new Context()
   await ctx.plugin(LocalFileSystem, { cwd: root })
-  ctx.provide('dshStore', createDshStore(ctx, false))
+  await ctx.plugin(SystemEnvironment, { env: { DSH_HOME: join(root, 'home') } })
 })
 
 afterEach(async () => {
-  vi.unstubAllEnvs()
   await ctx.fiber.dispose()
   await rm(root, { recursive: true, force: true })
 })
@@ -76,7 +73,7 @@ test('a write goes to $DSH_HOME/memory/GLOBAL.md and reads back', async () => {
     text: 'The harness default model is the routed model.',
     sourceSessionId: 'session-1',
   })
-  expect(written.path).toBe(globalMemoryPath())
+  expect(written.path).toBe(globalMemoryPath(ctx))
   expect(written.revision).toBe(1)
   expect((await stat(written.path)).isFile()).toBe(true)
   const read = await readGlobalMemory(ctx)
@@ -93,7 +90,7 @@ test('a newer entry with the same topic archives the previous one', async () => 
   const archive = await readGlobalMemoryArchive(ctx)
   expect(archive.document?.entries.map(item => item.text)).toEqual(['Server alpha is the shared build host.'])
   expect(archive.document?.entries[0]?.reason).toBe('superseded')
-  expect(parseGlobalArchiveDocument(await readFile(globalMemoryArchivePath(), 'utf8')))
+  expect(parseGlobalArchiveDocument(await readFile(globalMemoryArchivePath(ctx), 'utf8')))
     .toMatchObject({ entries: [{ reason: 'superseded' }] })
 })
 

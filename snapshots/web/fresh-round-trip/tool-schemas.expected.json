@@ -503,82 +503,6 @@
       }
     },
     {
-      "name": "manage_rules",
-      "description": "List, read, write, or delete workspace rule files under `.dsh/rules/`. Writes require `expect` of `create` or `replace`: a rule path must be Markdown under `rules/`, its text must not be empty, and its trimmed text must not repeat another rule. These actions validate rule content; generic file writes do not use this validation. Use `manage_skills` for skills.",
-      "parameters": {
-        "type": "object",
-        "properties": {
-          "action": {
-            "type": "string",
-            "description": "`list` rules, `read` one rule, `write` a rule, or `delete` a rule.",
-            "enum": [
-              "list",
-              "read",
-              "write",
-              "delete"
-            ]
-          },
-          "path": {
-            "type": "string",
-            "description": "Target rule path relative to `.dsh`, for example `rules/api.md`."
-          },
-          "text": {
-            "type": "string",
-            "description": "`write`: complete rule text."
-          },
-          "expect": {
-            "type": "string",
-            "description": "`write`: whether the rule must be new or already exist.",
-            "enum": [
-              "create",
-              "replace"
-            ]
-          }
-        },
-        "required": [
-          "action"
-        ]
-      }
-    },
-    {
-      "name": "manage_skills",
-      "description": "List, read, write, or delete workspace skill documents under `.dsh/skills/` (`skills/<name>.md` or `skills/<name>/SKILL.md`). Writes require `expect` of `create` or `replace` and a YAML frontmatter with `name` and `description`; the path name must match the frontmatter `name`. These actions validate skill content; generic file writes do not use this validation. Use `manage_rules` for rules.",
-      "parameters": {
-        "type": "object",
-        "properties": {
-          "action": {
-            "type": "string",
-            "description": "`list` skills, `read` one skill, `write` a skill, or `delete` a skill.",
-            "enum": [
-              "list",
-              "read",
-              "write",
-              "delete"
-            ]
-          },
-          "path": {
-            "type": "string",
-            "description": "Target skill path relative to `.dsh`, for example `skills/review.md`."
-          },
-          "text": {
-            "type": "string",
-            "description": "`write`: complete skill document text."
-          },
-          "expect": {
-            "type": "string",
-            "description": "`write`: whether the document must be new or already exist.",
-            "enum": [
-              "create",
-              "replace"
-            ]
-          }
-        },
-        "required": [
-          "action"
-        ]
-      }
-    },
-    {
       "name": "memory_forget",
       "description": "Remove a global memory entry by `topic` or `entryId` and record the removal in `GLOBAL.archive.md`. There are no session, turn, kind, tag, or TTL filters: global memory is a small cross-workspace store, and an entry is identified by its topic or its id. Use it to free space or to retire a superseded convention.",
       "parameters": {
@@ -1008,6 +932,10 @@
       "parameters": {
         "type": "object",
         "properties": {
+          "all": {
+            "type": "boolean",
+            "description": "Return the fixed self-review rules. Cannot be combined with list, help, item, or params."
+          },
           "list": {
             "type": "boolean",
             "description": "Return the available validation items with their names, owners, and descriptions."
@@ -1418,44 +1346,6 @@
         },
         "required": [
           "queries"
-        ]
-      }
-    },
-    {
-      "name": "workspace_index",
-      "description": "Inspect, refresh, or check the workspace index: the global `.dsh/projects/index.md` four-column project index and the current workspace's `.dsh/projects/<name>/structure.md` six-section structure snapshot, plus the pointer block in this workspace's `AGENTS.md`. `refresh` is idempotent: it writes only changed files, atomically, and writes nothing when content is unchanged; `status` is read-only; `check` validates entries, counts, commits, and the marker block and returns `ok` plus a `problems` list instead of throwing. `scope` defaults to `all`; there is no `path` parameter. Outputs use the tool's configured `indexRoot` (default `$DSH_HOME`).",
-      "parameters": {
-        "type": "object",
-        "properties": {
-          "action": {
-            "type": "string",
-            "description": "`status` reports freshness, `refresh` regenerates targets, `check` returns check problems.",
-            "enum": [
-              "status",
-              "refresh",
-              "check"
-            ]
-          },
-          "scope": {
-            "type": "string",
-            "description": "Which files to address: `global` index only, `workspace` current structure and AGENTS.md block only, or `all` (default) for both.",
-            "enum": [
-              "global",
-              "workspace",
-              "all"
-            ]
-          },
-          "dryRun": {
-            "type": "boolean",
-            "description": "`refresh`: compute and report the changes without writing any file."
-          },
-          "maxEntries": {
-            "type": "integer",
-            "description": "Maximum entries per list section; changes only truncation lines, never the declared totals or counts."
-          }
-        },
-        "required": [
-          "action"
         ]
       }
     },

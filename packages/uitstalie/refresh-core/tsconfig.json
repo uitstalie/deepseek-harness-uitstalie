@@ -14,9 +14,10 @@
     { "path": "../../fs/fs" },
     { "path": "../../util/error" },
     { "path": "../../llm/llm" },
+    { "path": "../../sandbox/sandbox" },
+    { "path": "../../sandbox/sandbox-policy" },
     { "path": "../../session-query/session-query" },
     { "path": "../../workspace/workspace" },
-    { "path": "../dafeiyu" },
-    { "path": "../store-atom" }
+    { "path": "../system-environment" }
   ]
 }

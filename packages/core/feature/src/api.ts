@@ -21,8 +21,6 @@ import { FEATURES, FEATURE_NAMES, resolveEnabled, type FeatureName } from './fea
 export interface Config {
   /** The soft tool policy check. Defaults to `true`. */
   softToolPolicy?: boolean
-  /** The registered agent-context sources. Defaults to `true`. */
-  agentInstructions?: boolean
   /** The request-local tool-pair repair before provider calls. Defaults to `true`. */
   toolPairRepair?: boolean
   /** The harness-owned hard-boundary and signal-discipline prompt sections. Defaults to `true`. */
@@ -69,7 +67,6 @@ export class FeatureService extends Service {
    */
   static Config = z.object({
     softToolPolicy: z.boolean().default(FEATURES.softToolPolicy.runtimeDefault),
-    agentInstructions: z.boolean().default(FEATURES.agentInstructions.runtimeDefault),
     toolPairRepair: z.boolean().default(FEATURES.toolPairRepair.runtimeDefault),
     signalDiscipline: z.boolean().default(FEATURES.signalDiscipline.runtimeDefault),
     workspaceRole: z.boolean().default(FEATURES.workspaceRole.runtimeDefault),
@@ -123,8 +120,6 @@ export class FeatureService extends Service {
 
   /** The soft tool policy check. */
   get softToolPolicy(): FeatureHandle { return this.handles.softToolPolicy }
-  /** The registered agent-context sources. */
-  get agentInstructions(): FeatureHandle { return this.handles.agentInstructions }
   /** The request-local tool-pair repair before provider calls. */
   get toolPairRepair(): FeatureHandle { return this.handles.toolPairRepair }
   /** The harness-owned hard-boundary and signal-discipline prompt sections. */

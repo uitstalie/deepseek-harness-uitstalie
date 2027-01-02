@@ -9,7 +9,7 @@ import { dirname, join } from 'node:path'
 import { Context } from '@deepseek-ai/cordis'
 import { FsError } from '@deepseek-ai/dsh-fs'
 import { LocalFileSystem } from '@deepseek-ai/dsh-fs-local'
-import { createDshStore } from '@deepseek-ai/dsh-store-atom/src/api.ts'
+import * as SystemEnvironmentPlugin from '@deepseek-ai/dsh-system-environment'
 import { renderWritingRules, readWritingRules, writingRulesPath, WRITING_RULES_PRIORITY_LINE } from '../src/writing-rules.ts'
 import type { WritingRule } from '../src/writing-rules.ts'
 import { renderWritingRulesResult, runWritingRuleAction } from '../src/writing-tool.ts'
@@ -21,14 +21,13 @@ let ctx: Context
 
 beforeEach(async () => {
   project = await mkdtemp(join(tmpdir(), 'dsh-personality-writing-tool-'))
-  vi.stubEnv('DSH_HOME', join(project, 'home'))
   ctx = new Context()
   await ctx.plugin(LocalFileSystem, { cwd: project })
-  ctx.provide('dshStore', createDshStore(ctx, false))
+  await ctx.plugin(SystemEnvironmentPlugin, { env: { DSH_HOME: join(project, 'home') } })
 })
 
 afterEach(async () => {
-  vi.unstubAllEnvs()
+  vi.restoreAllMocks()
   await ctx.fiber.dispose()
   await rm(project, { recursive: true, force: true })
 })
@@ -40,13 +39,13 @@ function rule(id: string, text: string, order: number, enabled = true): WritingR
 
 /** Seed the global file through the real filesystem. */
 async function seed(rules: readonly WritingRule[]): Promise<void> {
-  await mkdir(dirname(writingRulesPath()), { recursive: true })
-  await writeFile(writingRulesPath(), renderWritingRules({ version: 1, rules }), 'utf8')
+  await mkdir(dirname(writingRulesPath(ctx.systemEnvironment)), { recursive: true })
+  await writeFile(writingRulesPath(ctx.systemEnvironment), renderWritingRules({ version: 1, rules }), 'utf8')
 }
 
 test('lists an absent file as empty and an existing file with its rules', async () => {
   const absent = await runWritingRuleAction(ctx, { action: 'list' }, signal)
-  expect(absent).toMatchObject({ action: 'list', ok: true, rules: [], path: writingRulesPath() })
+  expect(absent).toMatchObject({ action: 'list', ok: true, rules: [], path: writingRulesPath(ctx.systemEnvironment) })
   expect(absent.version).toBeUndefined()
   expect(absent.promptSection).toBeUndefined()
 
@@ -142,8 +141,8 @@ test('rejects a write that would exceed the rule limit without changing the file
 })
 
 test('reports invalid YAML as a readable error instead of throwing', async () => {
-  await mkdir(dirname(writingRulesPath()), { recursive: true })
-  await writeFile(writingRulesPath(), 'version: 1\nrules: nope\n', 'utf8')
+  await mkdir(dirname(writingRulesPath(ctx.systemEnvironment)), { recursive: true })
+  await writeFile(writingRulesPath(ctx.systemEnvironment), 'version: 1\nrules: nope\n', 'utf8')
   const listed = await runWritingRuleAction(ctx, { action: 'list' }, signal)
   expect(listed.ok).toBe(false)
   expect(listed.error).toMatch(/rules must be a sequence/u)
@@ -165,8 +164,8 @@ test('rejects a duplicate id and an unknown id', async () => {
 
 test('retries one stale write after a fresh read and then succeeds', async () => {
   await seed([rule('no-em-dash', 'No em dash.', 10)])
-  const original = ctx.dshStore.writeObserved.bind(ctx.dshStore)
-  const write = vi.spyOn(ctx.dshStore, 'writeObserved')
+  const original = ctx.fs.writeText.bind(ctx.fs)
+  const write = vi.spyOn(ctx.fs, 'writeText')
     .mockRejectedValueOnce(new FsError('stale', 'FS_STALE_VERSION'))
     .mockImplementation(original)
 
@@ -179,7 +178,7 @@ test('retries one stale write after a fresh read and then succeeds', async () =>
 
 test('reports a second stale write without overwriting the file', async () => {
   await seed([rule('no-em-dash', 'No em dash.', 10)])
-  const write = vi.spyOn(ctx.dshStore, 'writeObserved')
+  const write = vi.spyOn(ctx.fs, 'writeText')
     .mockRejectedValue(new FsError('stale', 'FS_STALE_VERSION'))
 
   const added = await runWritingRuleAction(ctx, { action: 'add', text: 'Use active voice.' }, signal)
@@ -190,7 +189,7 @@ test('reports a second stale write without overwriting the file', async () => {
 })
 
 test('reports a non-Error write failure as its string form', async () => {
-  vi.spyOn(ctx.dshStore, 'writeObserved').mockRejectedValue('store offline')
+  vi.spyOn(ctx.fs, 'writeText').mockRejectedValue('store offline')
   const added = await runWritingRuleAction(ctx, { action: 'add', text: 'Use active voice.' }, signal)
   expect(added.ok).toBe(false)
   expect(added.error).toBe('store offline')
@@ -198,8 +197,8 @@ test('reports a non-Error write failure as its string form', async () => {
 
 test('retries FS_NOT_OBSERVED once like a stale version', async () => {
   await seed([rule('no-em-dash', 'No em dash.', 10)])
-  const original = ctx.dshStore.writeObserved.bind(ctx.dshStore)
-  const write = vi.spyOn(ctx.dshStore, 'writeObserved')
+  const original = ctx.fs.writeText.bind(ctx.fs)
+  const write = vi.spyOn(ctx.fs, 'writeText')
     .mockRejectedValueOnce(new FsError('not observed', 'FS_NOT_OBSERVED'))
     .mockImplementation(original)
   const added = await runWritingRuleAction(ctx, { action: 'add', text: 'Use active voice.' }, signal)
@@ -208,7 +207,7 @@ test('retries FS_NOT_OBSERVED once like a stale version', async () => {
 })
 
 test('reports a different FsError code without retrying', async () => {
-  const write = vi.spyOn(ctx.dshStore, 'writeObserved').mockRejectedValueOnce(new FsError('missing', 'FS_NOT_FOUND'))
+  const write = vi.spyOn(ctx.fs, 'writeText').mockRejectedValueOnce(new FsError('missing', 'FS_NOT_FOUND'))
   const added = await runWritingRuleAction(ctx, { action: 'add', text: 'Use active voice.' }, signal)
   expect(write).toHaveBeenCalledTimes(1)
   expect(added.ok).toBe(false)
@@ -231,9 +230,9 @@ test('renders success, preview, and failure reports', () => {
     .toContain('21 rule(s) not injected: resident limit is 20.')
 })
 
-test('omits the version when the store reports none after a write', async () => {
-  vi.spyOn(ctx.dshStore, 'writeObserved').mockResolvedValueOnce({ path: 'personality/WRITING_RULES.yaml' })
+test('returns the version of the newly created rules file', async () => {
   const added = await runWritingRuleAction(ctx, { action: 'add', text: 'Use active voice.' }, signal)
   expect(added.ok).toBe(true)
-  expect(added.version).toBeUndefined()
+  expect(added.version).toBeDefined()
+  expect(added.version).toBe((await readWritingRules(ctx)).version)
 })

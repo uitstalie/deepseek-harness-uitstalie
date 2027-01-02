@@ -44,7 +44,7 @@ kind: "package-bundle"
 
 <a id="known-limitations-and-deferred-work"></a>
 
-- **依赖 FWK core bundle** — 能力组织者与 `.dsh` 存储来自 `@deepseek-ai/dsh-uitstalie-fwk-core`；未选中该 bundle 时 memory 行无法加载。
+- **依赖 FWK core bundle** — `@deepseek-ai/dsh-uitstalie-fwk-core` 提供 `dafeiyu` 和 `systemEnvironment`。`memory` 行还需要宿主的文件系统服务 `fs`。
 - **只有七个字段有表单** — 页面通过 `configForms` 编辑 `memory` 行的 volatile 字段；保留、清理与摘要频率字段仍只存在于 profile YAML。
 - **默认保留记忆数据** — 卸载默认不删除全局存储、归档或迁移记录；只有显式勾选的 `memory-data` 清理项会删除 bundle 自有目录。
 
