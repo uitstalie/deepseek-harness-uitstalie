@@ -1,68 +1,112 @@
-/** Stage local-branded DSH packages for unsigned Desktop builds without a publication record. */
+/** Pack the unsigned Desktop runtime in a private workspace, separate from npm releases. */
 
 import { execFileSync } from 'node:child_process'
-import { globSync, readFileSync } from 'node:fs'
-import { dirname, resolve, win32 } from 'node:path'
+import { cpSync, globSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { basename, dirname, join, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
 import {
   readClientBuildRecord,
   repositoryClientBuildEnvironment,
   resolveClientBuildEnvironment,
 } from '../../../scripts/client-build-environment.ts'
-import { releaseFamily } from '../../../scripts/release/families.ts'
-import { packFamilyMembers, parsePackConcurrency } from '../../../scripts/release/pack.ts'
 import { pnpmInvocation } from '../../../scripts/pnpm-invocation.ts'
+import { desktopTargetPlatform, resolveDesktopBuildTarget } from './desktop-build-paths.mjs'
+import { selectDesktopPackageClosure } from './prepare-package-set.ts'
 
-/**
- * Resolve one `packages/<group>/<pkg>/package.json` path to its package directory.
- *
- * `fs.globSync` reports the separators of the running host, so stripping only a
- * POSIX `/package.json` leaves the manifest filename on Windows and pnpm then
- * rejects the file as an importer. Relative input resolves against `root` after
- * separator normalization; Windows drive-letter and UNC input keeps Windows
- * path semantics on any host so the staging arguments stay platform-independent.
- * @param root - repository root relative input resolves against.
- * @param manifestPath - manifest path reported by the glob.
- * @returns the package directory.
- */
-export function packageDirectory(root: string, manifestPath: string): string {
-  if (/^(?:[A-Za-z]:[\\/]|\\\\)/u.test(manifestPath)) return win32.dirname(manifestPath)
-  return dirname(resolve(root, manifestPath.replaceAll('\\', '/')))
+interface LocalPackage {
+  directory: string
+  manifest: Record<string, unknown> & { name: string; version: string }
+}
+
+function stagePayload(source: LocalPackage, destination: string): void {
+  const { directory, manifest } = source
+  if (!Array.isArray(manifest.files) || !manifest.files.length) {
+    throw new Error(`desktop local pack: ${manifest.name} needs an explicit files list`)
+  }
+  // Copy only declared payload roots. pnpm applies the package globs and ignore files inside them.
+  const roots = new Set<string>()
+  for (const pattern of manifest.files) {
+    if (typeof pattern !== 'string') throw new Error(`desktop local pack: invalid files in ${manifest.name}`)
+    if (pattern.startsWith('!')) continue
+    const [first] = pattern.split('/')
+    if (!first || !/^[a-zA-Z0-9_.-]+$/u.test(first) || first === '.' || first === '..' || first === 'node_modules') {
+      throw new Error(`desktop local pack: unsupported payload root ${pattern} in ${manifest.name}`)
+    }
+    roots.add(first)
+  }
+  for (const file of readdirSync(directory)) {
+    if (!roots.has(file) && !/^(?:(?:readme|licen[cs]e|copying)(?:\..*)?|\.(?:npm|git)ignore)$/iu.test(file)) continue
+    cpSync(join(directory, file), join(destination, file), {
+      recursive: true, filter: path => basename(path) !== 'node_modules' && basename(path) !== '.git',
+    })
+  }
 }
 
 /**
- * Build the pnpm arguments that pack one private package from its directory.
- * @param root - repository root.
- * @param manifestPath - the package's manifest path.
- * @param destination - tarball staging directory.
- * @returns pnpm `pack` arguments naming the package directory, never the manifest file.
+ * Stage only runtime inputs as private packages. Other manifests supply versions for workspace ranges.
+ * @param root - Source checkout.
+ * @param stage - Empty temporary directory owned by this build.
+ * @param target - Installer platform and architecture.
+ * @returns Names of packages the packer must produce.
  */
-export function privatePackArguments(root: string, manifestPath: string, destination: string): readonly string[] {
-  return ['--dir', packageDirectory(root, manifestPath), 'pack', '--pack-destination', destination]
+export function stageLocalPackages(root: string, stage: string, target: ReturnType<typeof desktopTargetPlatform>): Set<string> {
+  const patterns = ['packages/*/*', 'apps/*', 'vendor/*', 'vendor/im/*', 'native/system/packages/*']
+  const packages = new Map<string, LocalPackage>()
+  for (const path of globSync(patterns.map(pattern => `${pattern}/package.json`), { cwd: root })) {
+    const manifest = JSON.parse(readFileSync(join(root, path), 'utf8')) as LocalPackage['manifest']
+    if (!manifest.name || !manifest.version || packages.has(manifest.name)) {
+      throw new Error(`desktop local pack: missing or duplicate package identity at ${path}`)
+    }
+    packages.set(manifest.name, { directory: dirname(join(root, path)), manifest })
+  }
+  // Native platform binaries are installed by the runtime preparer, not from the host checkout.
+  const available = new Map([...packages].filter(([, entry]) => dirname(entry.directory) !== join(root, 'native/system/packages')
+    || basename(entry.directory) === 'entry'))
+  const selected = new Set(selectDesktopPackageClosure(available, target).map(entry => entry.manifest.name))
+  writeFileSync(join(stage, 'package.json'), JSON.stringify({ private: true }))
+  writeFileSync(join(stage, 'pnpm-workspace.yaml'), 'packages: ["runtime/*", "versions/*"]\n')
+  let index = 0
+  for (const entry of packages.values()) {
+    const { name, version } = entry.manifest
+    const include = selected.has(name)
+    const directory = join(stage, include ? 'runtime' : 'versions', String(index++))
+    mkdirSync(directory, { recursive: true })
+    if (include) stagePayload(entry, directory)
+    const local = include ? { ...entry.manifest, private: true, publishConfig: undefined } : { name, version, private: true }
+    writeFileSync(join(directory, 'package.json'), JSON.stringify(local))
+  }
+  return selected
 }
 
-async function main(): Promise<void> {
+function main(): void {
   const { values } = parseArgs({
-    options: { out: { type: 'string' }, concurrency: { type: 'string' } },
+    options: { out: { type: 'string' }, concurrency: { type: 'string', default: '1' } },
     allowPositionals: false,
   })
-  if (values.out === undefined) throw new Error('desktop local pack: --out must name the package staging directory')
-  const concurrency = parsePackConcurrency(values.concurrency)
-  const root = process.cwd()
-  const environment = resolveClientBuildEnvironment(repositoryClientBuildEnvironment(root), 'local')
-  readClientBuildRecord(root, environment)
-  const destination = resolve(root, values.out)
-  const packed = await packFamilyMembers(root, releaseFamily('dsh'), destination, concurrency, { verifyVersions: false, requireBuildProducts: false })
-  // Private branch packages (the uitstalie layer) are outside the publish family but are real runtime
-  // dependencies of the bundles; local staging packs them beside the public tarballs.
-  const privateManifests = globSync('packages/*/*/package.json', { cwd: root })
-    .map(path => ({ path, manifest: JSON.parse(readFileSync(resolve(root, path), 'utf8')) as { name?: string; version?: string; private?: boolean } }))
-    .filter(entry => entry.manifest.private === true && entry.manifest.name?.startsWith('@deepseek-ai/') === true && typeof entry.manifest.version === 'string')
-  for (const entry of privateManifests) {
-    const invocation = pnpmInvocation(privatePackArguments(root, entry.path, destination))
-    execFileSync(invocation.command, invocation.args, { cwd: root, stdio: 'inherit' })
+  if (!values.out) throw new Error('desktop local pack: missing --out')
+  const workers = Number(values.concurrency)
+  if (!Number.isSafeInteger(workers) || workers < 1 || String(workers) !== values.concurrency) {
+    throw new Error('desktop local pack: --concurrency must be a positive integer')
   }
-  console.log(`desktop local pack: ${String(packed.length)} public and ${String(privateManifests.length)} private tarball(s) in ${destination}`)
+  const root = process.cwd()
+  readClientBuildRecord(root, resolveClientBuildEnvironment(repositoryClientBuildEnvironment(root), 'local'))
+  execFileSync(process.execPath, ['../../scripts/verify-entry-lib.mjs'], { cwd: join(root, 'native/system/packages/entry'), stdio: 'inherit' })
+  const destination = resolve(root, values.out)
+  const stage = mkdtempSync(join(tmpdir(), 'dsh-desktop-pack-'))
+  try {
+    const selected = stageLocalPackages(root, stage, desktopTargetPlatform(resolveDesktopBuildTarget()))
+    const invocation = pnpmInvocation([
+      'pack', '--recursive', '--filter=./runtime/*', '--ignore-scripts',
+      `--workspace-concurrency=${workers}`, '--pack-destination', destination,
+    ])
+    execFileSync(invocation.command, invocation.args, { cwd: stage, stdio: 'inherit' })
+    const files = readdirSync(destination).filter(file => file.endsWith('.tgz'))
+    if (files.length !== selected.size) throw new Error(`desktop local pack: expected ${selected.size} archives, got ${files.length}`)
+    console.log(`desktop local pack: ${files.length} private runtime packages in ${destination}`)
+  } finally {
+    rmSync(stage, { recursive: true, force: true })
+  }
 }
 
-if (import.meta.main) await main()
+if (import.meta.main) main()

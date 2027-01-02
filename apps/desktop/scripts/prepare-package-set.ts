@@ -68,14 +68,14 @@ function dependencyNames(manifest: Readonly<Record<string, unknown>>, section: s
  * @param target - Platform and architecture of the installer payload.
  * @returns Selected packages sorted by name.
  */
-export function selectDesktopPackageClosure(
-  available: ReadonlyMap<string, PackedDesktopPackage>,
+export function selectDesktopPackageClosure<T extends Pick<PackedDesktopPackage, 'manifest'>>(
+  available: ReadonlyMap<string, T>,
   target: ReturnType<typeof desktopTargetPlatform>,
-): PackedDesktopPackage[] {
+): T[] {
   const workspace = yaml.load(readFileSync(join(REPOSITORY_ROOT, 'pnpm-workspace.yaml'), 'utf8')) as { packages: string[] }
   const workspaceNames = new Set(globSync(workspace.packages.map(pattern => `${pattern}/package.json`), { cwd: REPOSITORY_ROOT })
     .map(path => (JSON.parse(readFileSync(join(REPOSITORY_ROOT, path), 'utf8')) as { name: string }).name))
-  const selected = new Map<string, PackedDesktopPackage>()
+  const selected = new Map<string, T>()
   const visit = (name: string): void => {
     if (selected.has(name)) return
     const packed = available.get(name)
@@ -110,7 +110,7 @@ function packedManifest(tarball: string): Record<string, unknown> {
   return value as Record<string, unknown>
 }
 
-function packedPackages(inputs: readonly string[]): Map<string, PackedDesktopPackage> {
+function packedPackages(inputs: readonly string[], local: boolean): Map<string, PackedDesktopPackage> {
   const available = new Map<string, PackedDesktopPackage>()
   for (const input of inputs) {
     const tarballs = readdirSync(input).filter(file => file.endsWith('.tgz')).sort()
@@ -118,6 +118,9 @@ function packedPackages(inputs: readonly string[]): Map<string, PackedDesktopPac
     for (const file of tarballs) {
       const tarball = join(input, file)
       const manifest = packedManifest(tarball)
+      if (local && (manifest.private !== true || 'publishConfig' in manifest)) {
+        throw new Error(`desktop package set: ${tarball} is not private local input`)
+      }
       const name = manifest.name
       if (typeof name !== 'string' || name === '') throw new Error(`desktop package set: ${tarball} has no package name`)
       if (available.has(name)) throw new Error(`desktop package set: duplicate packed package ${name}`)
@@ -143,15 +146,24 @@ export function assertDesktopHostPackageFiles(files: readonly string[]): void {
 }
 
 /**
- * Prepare a package set from release tarball directories.
- * @param inputs - Release tarball directories.
+ * Prepare a package set from Desktop tarball directories.
+ * @param inputs - Desktop tarball directories.
  * @param output - Destination package-set directory.
  * @param target - Platform and architecture of the installer payload.
+ * @param local - Require every input to be private and free of publication settings.
  */
 export function prepareDesktopPackageSet(
-  inputs: readonly string[], output: string, target: ReturnType<typeof desktopTargetPlatform>,
+  inputs: readonly string[], output: string, target: ReturnType<typeof desktopTargetPlatform>, local = false,
 ): void {
-  const selected = selectDesktopPackageClosure(packedPackages(inputs), target)
+  const selected = selectDesktopPackageClosure(packedPackages(inputs, local), target)
+  if (local) {
+    const cli = selected.find(entry => entry.manifest.name === DSH_PACKAGE)
+    if (!cli) throw new Error(`desktop package set: missing ${DSH_PACKAGE}`)
+    const files = tarballFiles(cli.tarball)
+    if (!files.includes('package/docs/upgrade-guide/README.md') || !files.some(path => /^package\/src\/.*\.ts$/u.test(path))) {
+      throw new Error('desktop package set: local CLI is missing staged docs or source')
+    }
+  }
   const host = selected.find(packed => packed.manifest.name === DESKTOP_HOST_PACKAGE)
   if (host === undefined) throw new Error(`desktop package set: selected closure omits ${DESKTOP_HOST_PACKAGE}`)
   assertDesktopHostPackageFiles(tarballFiles(host.tarball))
@@ -193,7 +205,7 @@ function main(): void {
   })
   const inputs = (values.from ?? defaultInputs).map(path => resolve(REPOSITORY_ROOT, path))
   const output = values.out === undefined ? buildPaths.packageSet : resolve(REPOSITORY_ROOT, values.out)
-  prepareDesktopPackageSet(inputs, output, desktopTargetPlatform(resolveDesktopBuildTarget()))
+  prepareDesktopPackageSet(inputs, output, desktopTargetPlatform(resolveDesktopBuildTarget()), process.env.DSH_DESKTOP_UNSIGNED === '1')
   console.log(`desktop package set: prepared ${output}`)
 }
 

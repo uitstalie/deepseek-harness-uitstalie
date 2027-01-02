@@ -1,32 +1,59 @@
-import { join, resolve, win32 } from 'node:path'
-import { expect, it } from 'vitest'
-import { packageDirectory, privatePackArguments } from '../scripts/pack-local-packages.ts'
+import { globSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { expect, it, onTestFinished } from 'vitest'
+import { stageLocalPackages } from '../scripts/pack-local-packages.ts'
 
-/** Repository root for relative-input cases; the directory arithmetic must not depend on it. */
-const root = resolve('repo')
-
-it('resolves host-glob manifest paths to the package directory with either separator', () => {
-  for (const manifest of ['packages\\uitstalie\\memory\\package.json', 'packages/uitstalie/memory/package.json']) {
-    const directory = packageDirectory(root, manifest)
-    expect(directory.endsWith(join('packages', 'uitstalie', 'memory'))).toBe(true)
-    expect(directory.endsWith('package.json')).toBe(false)
+function fixture() {
+  const root = mkdtempSync(join(tmpdir(), 'desktop-pack-input-'))
+  onTestFinished(() => { rmSync(root, { recursive: true, force: true }) })
+  const stage = join(root, 'staging')
+  mkdirSync(stage)
+  function add(directory: string, name: string, extra: Record<string, unknown> = {}) {
+    const source = join(root, directory)
+    mkdirSync(source, { recursive: true })
+    const file = join(source, 'package.json')
+    writeFileSync(file, JSON.stringify({ name, version: '1.2.3', files: ['index.js'], ...extra }))
+    writeFileSync(join(source, 'index.js'), 'export {}')
+    writeFileSync(join(source, 'not-in-payload.txt'), 'not in files')
+    return file
   }
+  add('apps/desktop-host', '@deepseek-ai/dsh-desktop-host', { private: true })
+  return { add, stage, pack: () => stageLocalPackages(root, stage, { platform: 'linux', arch: 'x64' }) }
+}
+
+it('stages only runtime packages and leaves checkout publication flags untouched', () => {
+  const { add, stage, pack } = fixture()
+  const cli = add('apps/cli', '@deepseek-ai/dsh', {
+    publishConfig: { access: 'public' },
+    dependencies: { '@deepseek-ai/dsh-feature': 'workspace:*' },
+    devDependencies: { '@deepseek-ai/dsh-dev': 'workspace:*' },
+  })
+  add('packages/core/feature', '@deepseek-ai/dsh-feature', { private: true })
+  add('packages/util/dev', '@deepseek-ai/dsh-dev')
+  const original = readFileSync(cli, 'utf8')
+  expect([...pack()]).toEqual(['@deepseek-ai/dsh', '@deepseek-ai/dsh-desktop-host', '@deepseek-ai/dsh-feature'])
+  expect(readFileSync(cli, 'utf8')).toBe(original)
+  const runtime = globSync('runtime/*/package.json', { cwd: stage })
+  expect(runtime).toHaveLength(3)
+  for (const path of runtime) {
+    const manifest = JSON.parse(readFileSync(join(stage, path), 'utf8')) as Record<string, unknown>
+    expect(manifest.private).toBe(true)
+    expect(manifest).not.toHaveProperty('publishConfig')
+  }
+  expect(globSync('runtime/*/index.js', { cwd: stage })).toHaveLength(3)
+  expect(globSync('versions/*/package.json', { cwd: stage })).toHaveLength(1)
+  expect(globSync('**/not-in-payload.txt', { cwd: stage })).toEqual([])
 })
 
-it('keeps Windows drive-letter and UNC input as a directory on any host', () => {
-  const drive = 'D:\\work\\deepseek-harness\\packages\\uitstalie\\memory\\package.json'
-  const unc = '\\\\server\\share\\repo\\packages\\uitstalie\\memory\\package.json'
-  expect(packageDirectory(root, drive)).toBe(win32.dirname(drive))
-  expect(packageDirectory(root, unc)).toBe(win32.dirname(unc))
-  expect(packageDirectory(root, drive)).not.toMatch(/package\.json$/u)
+it('rejects a missing local runtime dependency instead of resolving it from npm', () => {
+  const { add, pack } = fixture()
+  add('apps/cli', '@deepseek-ai/dsh', { dependencies: { '@deepseek-ai/dsh-feature': 'workspace:*' } })
+  expect(pack).toThrow(/requires unpacked package @deepseek-ai\/dsh-feature/u)
 })
 
-it('passes the package directory to pnpm, never the manifest file', () => {
-  for (const manifest of ['packages\\uitstalie\\memory\\package.json', 'D:\\work\\repo\\packages\\uitstalie\\memory\\package.json']) {
-    const args = privatePackArguments(root, manifest, 'out')
-    expect(args[0]).toBe('--dir')
-    expect(args[1]).toBe(packageDirectory(root, manifest))
-    expect(args[1]).not.toMatch(/package\.json$/u)
-    expect(args).toContain('--pack-destination')
-  }
+it('refuses to pack an unrestricted directory', () => {
+  const { add, pack } = fixture()
+  add('apps/cli', '@deepseek-ai/dsh', { files: [] })
+  expect(pack).toThrow(/explicit files list/u)
 })

@@ -574,11 +574,19 @@ export async function packageTarget(
       nativeBuildEnvironment(target.arch, buildEnv), REPOSITORY_ROOT)
     })
   }
+  const localPackages = join(buildPaths.root, 'packed', 'local')
   const pack = async (): Promise<void> => {
+    if (invocation.unsigned) {
+      await executePreparation(['--dir', 'native/system', 'run', 'build:ts'], buildEnv, REPOSITORY_ROOT)
+      rmSync(localPackages, { recursive: true, force: true })
+      mkdirSync(localPackages, { recursive: true })
+      await executePreparation([
+        'exec', 'tsx', 'apps/desktop/scripts/pack-local-packages.ts', '--out', localPackages, ...packArguments,
+      ], targetEnv, REPOSITORY_ROOT)
+      return
+    }
     await executePreparation([
-      ...(invocation.unsigned
-        ? ['exec', 'tsx', 'apps/desktop/scripts/pack-local-packages.ts']
-        : ['run', 'release:pack', '--family', 'dsh']),
+      'run', 'release:pack', '--family', 'dsh',
       '--out', buildPaths.packedDsh, ...packArguments,
     ], buildEnv, REPOSITORY_ROOT)
     await executePreparation([
@@ -610,7 +618,7 @@ export async function packageTarget(
     await prepareRuntime()
   }
   if (signPrimaryRuntime) await execute(['run', 'sign:primary-runtime'], electronBuilderEnv)
-  await execute(['run', 'prepare:packages'], targetEnv)
+  await execute(['run', 'prepare:packages', ...(invocation.unsigned ? ['--from', localPackages] : [])], targetEnv)
   await execute(['run', 'prepare:dsh', ...(signPrimaryRuntime ? ['--defer-runtime-smoke'] : [])], downloadEnv)
   if (signPrimaryRuntime) await execute(['run', 'sign:primary-runtime', '--dsh'], electronBuilderEnv)
   if (invocation.prepareOnly) return

@@ -58,8 +58,11 @@ it.each([false, true])('smokes the local Linux payload after packaging with dir=
   const invocation = parseDesktopPackageInvocation(directory ? ['--dir', '--unsigned'] : ['--unsigned'], 'linux', 'x64')
   await packageTarget(invocation, {}, run)
   expect(stages[0]).toBe('run build --profile local')
+  expect(stages.some(stage => stage.startsWith('run release:'))).toBe(false)
+  const local = resolve(import.meta.dirname, '../.desktop-build/targets/linux-x64/packed/local')
+  expect(stages).toContainEqual(expect.stringContaining(`pack-local-packages.ts --out ${local}`))
   expect(stages.slice(-5)).toEqual([
-    'run prepare:runtime', 'run prepare:packages', 'run prepare:dsh',
+    'run prepare:runtime', `run prepare:packages --from ${local}`, 'run prepare:dsh',
     `exec electron-builder --config electron-builder.config.mjs --linux --x64 --publish never${directory ? ' --dir' : ''}`,
     'exec tsx scripts/smoke-packaged-runtime.ts --unsigned',
   ])
@@ -291,7 +294,7 @@ it.each(['mac-arm64', 'mac-x64', 'win-x64'] as const)('selects branding from the
     const build = stages.find(stage => stage.startsWith('run build'))
     expect(build).toBe(unsigned ? 'run build --profile local' : 'run build:official')
     expect(stages.some(stage => stage.startsWith('exec tsx apps/desktop/scripts/pack-local-packages.ts'))).toBe(unsigned)
-    expect(stages.some(stage => stage.startsWith('run release:pack --family dsh'))).toBe(!unsigned)
+    expect(stages.some(stage => stage.startsWith('run release:'))).toBe(!unsigned)
   }
 })
 
@@ -309,8 +312,10 @@ it.each([
   await expect(packageTarget(invocation, environment, run)).rejects.toThrow('stage refused')
   const failedAt = stages.findIndex(stage => stage.startsWith(failure))
   expect(failedAt).toBeGreaterThanOrEqual(0)
-  expect(stages.slice(failedAt + 1)).toEqual(
-    target === 'win-x64' && failure.startsWith('exec tsx') ? ['run prepare:runtime'] : [])
+  expect(stages.slice(failedAt + 1)).toEqual([])
+  if (target === 'win-x64' && failure.startsWith('exec tsx')) {
+    expect(stages.slice(0, failedAt)).toContain('run prepare:runtime')
+  }
   expect(stages.some(stage => stage.startsWith('--dir apps/desktop-host pack'))).toBe(false)
   expect(writeFileSync).not.toHaveBeenCalled()
 })

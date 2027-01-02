@@ -158,6 +158,8 @@ it('copies no macOS tarball into the Windows package set', () => {
     execFileSync('tar', ['-czf', join(inputs, `${stem}.tgz`), '-C', join(folder, '..'), 'package'])
   }
   const output = join(root, 'output')
+  expect(() => { prepareDesktopPackageSet([inputs], output, { platform: 'win32', arch: 'x64' }, true) })
+    .toThrow(/is not private local input/u)
   prepareDesktopPackageSet([inputs], output, { platform: 'win32', arch: 'x64' })
   expect(readdirSync(join(output, DESKTOP_PACKAGES_DIR))).not.toContain('dsh-cua-macos.tgz')
   prepareDesktopPackageSet([inputs], output, { platform: 'darwin', arch: 'arm64' })
