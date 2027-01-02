@@ -2,15 +2,15 @@
 
 English | [中文](dispatch-control-and-overview.zh.md)
 
-Status: implemented; code and offline test coverage are in source and `origin/cli-desktop`; not included in the currently installed Windows build | 2026-12-25; status synced 2026-12-26 | Source: user instruction to improve dispatch capability and big-picture awareness (“调度能力和大局观现在变得如此之差，dev需要改进。写入v4.5的设计变更去”) and the 2026-12-25 reply on the open points | Open points a–f confirmed as recommended; g keeps the 2026-12-24 audit status; no product decision remains pending. Final isolated-scenario replay and completion-notice noise observation have not been run and require authorization; see section 8.
+Status: historical proposal; the current workspace tools have no dispatch write reservation or per-call write lease. The overview, task and message tools remain, but sections 3 and 6 describe retired lock behavior. The lock-free implementation is in the dev checkout and not installed in production.
 
 > Target-design note (2026-12-31): the `workspace_index` behavior described here, including its `AGENTS.md` pointer block, records the current implementation. Under [FWK refresh tool design](fwk-refresh-design.md), `workspace_index` retires, the agent writes `AGENTS.md` and `.dsh/workspace/index.md` with ordinary file tools, and `refresh` performs read-only validation only without generating or refreshing guidance; update this record together with the implementation.
 
-> Target-design note (2026-12-31): [Decoupling task, messaging, and write coordination from the workspace plugin](coordination-runtime-decoupling.md) extends and supersedes the ownership, lifecycle, and execution-relation parts of the write reservation in sections 3 and 6 of this document, and replaces the rule that a task terminal state releases a reservation. The implementation described here remains the current behavior until migration code lands; the read-only overview stays a consumer of the owners named in the new design.
+> The [lock-free design](coordination-runtime-decoupling.md) supersedes the write reservation proposal. The locking and release rules in sections 3 and 6 are historical.
 
 ## 1. Problem and evidence
 
-The current workspace write lease in `packages/uitstalie/workspace-tools/src/lease.ts` serializes one write-class tool call at a time per canonical workspace root. A call releases the lease when its own tool body settles; `turn/end` and session disposal also release any hold a call left behind. The lease does not own a workspace for the lifetime of a task, and no conflict check exists before a dispatch or a message delivery. In a recent session the super agent started a second write task while a task in this repository was still finishing; the user had to stop one manually.
+Dispatching a task or delivering a message does not reserve the workspace. Sessions can write the same file concurrently, so dispatchers should assign file ownership before delegating work.
 
 Completion and overall delivery have become disconnected. A task can look done while its changes remain only in the worktree or in a local commit. No single call shows the combined uncommitted and unpushed state, so the user has had to repeat the requirement that every completed commit must be pushed.
 

@@ -27,7 +27,6 @@ import { MockAdapter, textResponse, toolCallResponse } from './mock-adapter.ts'
 function independent(name: string, trace: string[], before?: () => Promise<void>): ToolRegistry {
   const sources: Pick<ToolRegistry, 'get'>[] = []
   const transport = defineTool({
-    lease: 'write',
     name, description: `Execute through ${name}.`, parameters: {},
     output: { schema: { type: 'string' }, render: (_args, value) => [{ type: 'text', text: value }] },
     async execute(_args, exec) {
@@ -63,7 +62,6 @@ async function setup(adapter = new MockAdapter([]), maxParallelToolCalls?: numbe
   await ctx.use(AgentLoop, { ...maxParallelToolCalls === undefined ? {} : { maxParallelToolCalls } })
   ctx.llm.registerAdapter(['mock'], adapter)
   ctx.tools.register(defineTool({
-    lease: 'write',
     name: 'echo', description: 'Shared capability.', parameters: {},
     output: { schema: { type: 'string' }, render: (_args, value) => [{ type: 'text', text: value }] },
     execute: async () => 'shared',
@@ -132,7 +130,6 @@ it('shares the registry and selects an independent root through the preset scope
 it('dispatches through the root selected at dispatch, which runs only entries the step declared', async () => {
   const bodies: string[] = []
   const evaluator = (label: string) => defineTool({
-    lease: 'write',
     name: 'first_eval', description: `Evaluate through ${label}.`, parameters: {},
     output: { schema: { type: 'string' }, render: (_args, value) => [{ type: 'text', text: value }] },
     execute: async () => { bodies.push(label); return label },
@@ -297,7 +294,6 @@ it('keeps the foundation usable for registration and requires an explicit root f
   await ctx.use(SystemPrompt)
   await ctx.use(Tools)
   ctx.tools.register(defineTool({
-    lease: 'write',
     name: 'echo', description: 'Registered without a root.', parameters: {},
     output: { schema: { type: 'string' }, render: (_args, value) => [{ type: 'text', text: value }] },
     execute: async () => 'shared',

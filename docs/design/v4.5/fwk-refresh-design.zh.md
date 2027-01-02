@@ -2,23 +2,49 @@
 
 [English](fwk-refresh-design.md) | 中文
 
-状态：v4.5 交付设计，已批准实施，已在 `packages/uitstalie/refresh` 实现｜2026-12-31｜来源：用户要求重写 FWK 的 `refresh` 工具设计并提交为 v4.5 交付设计文档。本文取代 [以工具为中心的 FWK 重设计](fwk-tool-first.zh.md) 与 [refresh project_overview 子命令](refresh-project-overview.zh.md)，并整体作废 [refresh state.json](refresh-state-json.zh.md)：`refresh` 只做只读校验，不读写 `.dsh/state.json`。
+状态：v4.5 交付设计，`refresh` 基础能力与 `all` 扩展已在 `packages/uitstalie/refresh` 实现；`workspace-file` 注册 `project_index`｜2027-01-01｜来源：用户要求先记录 `refresh all` 设计，再实现。本文取代 [以工具为中心的 FWK 重设计](fwk-tool-first.zh.md) 与 [refresh project_overview 子命令](refresh-project-overview.zh.md)，并整体作废 [refresh state.json](refresh-state-json.zh.md)：`refresh` 只做只读校验，不读写 `.dsh/state.json`。
 
 ## 职责
 
 `refresh` 是本工作区文档的只读校验工具，不是维护命令，不保存校验历史，也不为后续刷新记录进度。唯一内置的校验项 `project_overview` 检查 `AGENTS.md` 和 `.dsh/workspace/index.md` 的内容，并探测索引中指向 `.dsh/workspace/docs/` 的本地链接目标是否存在。Agent 用普通文件工具创建和修改这些文档，再调用它检查。
 
-工具不写文档，不创建目录，不修复内容，不保存状态，也不根据上次结果改变本次结论。每次调用都只读取当前磁盘内容并给出本次结果，不读取被链接文档的正文。
+工具不写文档，不创建目录，不修复内容，不保存状态，也不根据上次结果改变本次结论。校验调用读取当前磁盘内容并给出本次结果，不读取被链接文档的正文；`all` 只解析调用者的注册工作区身份并返回固定文本。workspace-file 所有者项复用同一只读校验结果与注册服务。
 
 ## 调用
 
-`refresh` 仍是一个模型工具，支持三种调用。
+`refresh` 仍是一个模型工具，支持四种调用。
 
 - `list`：列出可用的校验项。
 - `help` 加 `item`：说明某个校验项的参数和用途。
 - `item` 加可选的 `params`：执行该校验项。`project_overview` 不定义参数。
+- `all: true`：返回固定的自查规则文本；不能与其他参数组合。
 
 `project_overview` 的调用读取 `AGENTS.md` 与 `.dsh/workspace/index.md` 的内容，并对索引中的本地链接目标做存在性检查（只探测、不读取目标正文）；不接收文件内容、路径或重写参数，也不隐式写入任何文件。
+
+## workspace-file 注册的 `project_index` 项
+
+`workspace-file` 通过既有 `ctx.refresh` 服务注册 `project_index`。该项不接收参数，原样复用现有只读 `workspace_index check` 逻辑，不增加或改变规则。它读取 `.dsh/projects/index.md` 与索引到的 `structure.md` 文件，再把既有检查结果与诊断放入标准 `{ status, message }` 返回值。它不创建、更新或删除文件。
+
+挂载 `workspace-file` 时，`refresh list` 与 `help` 显示该项。缺少 refresh 注册服务时，`workspace-file` 加载失败，不会静默省略该项。此项不改变 `project_overview` 或 `all`。
+
+## all 固定规则响应
+
+顶层布尔参数 `all` 为 `true` 时，`refresh` 原样返回下列固定自查规则文本，指导 Agent 审查并判断是否更新 `.dsh/` 与 `AGENTS.md`；工具不替 Agent 执行文档修改。
+
+`all` 与 `list`、`help`、`item`、`params` 互斥；当 `all` 为 `true` 且调用同时提供其中任一参数时，工具返回参数错误。该调用仍要求调用者属于已注册工作区，并且只做工作区身份解析，不读取或写入工作区文档，也不读写 `.dsh/state.json`。
+
+`all` 不改变既有 `list`、`help` 或 `project_overview` 行为。
+
+```text
+审查所有的面向agent的非结构化文本，包括项目设计文档，AGENTS.md或者CLAUDE.md，.dsh/下面的所有文档，找到那些可以被替换为固定测试项，代码，规范脚本，lint等的内容，然后通过评估证明那些文本是真的必要且符合当前现状的文本，应该被留在相关文档中。
+首先列出当前的所有文档的清单。记录其文字数量（而非token数量），并将按照以下方面进行分类
+1需要被删除的信息，包括错误引导，过期信息，重复信息，不符合现状的描述文档等
+2.可以被转换为测试和脚本的信息，比如代码规范，写作规范，校验规则，固定化动作，等等
+3.不可简化的信息，比如文笔规则，这种就无法转化为具体的脚本或者lint,但是是非常重要的信息，等等
+4.矛盾信息，比如拧巴的记忆文档，历史和现状冲突的信息，等等
+
+对于这些信息，列出你认为的判断和做法，然后以表格的形式交付给用户让用户判断是否进行操作。
+```
 
 ## 返回契约
 
@@ -44,11 +70,11 @@
 
 ## project_overview
 
-`project_overview` 是唯一的 FWK 内置校验项。它检查工作区根目录下的 `AGENTS.md` 和 `.dsh/workspace/index.md`，并检查索引中指向 `.dsh/workspace/docs/` 的本地链接目标是否存在（只探测目标，不读取其正文），然后合并为一个整体状态和一段提示文本。
+`project_overview` 仍是唯一的 FWK 内置校验项。它检查工作区根目录下的 `AGENTS.md` 和 `.dsh/workspace/index.md`，并检查索引中指向 `.dsh/workspace/docs/` 的本地链接目标是否存在（只探测目标，不读取其正文），然后合并为一个整体状态和一段提示文本。其路径与 P1-P9 规则不变。
 
 - 目标缺失时，状态为 `needs_changes`，提示文本点名缺失的文件和应由 Agent 补写的内容。
 - 目标存在时运行机械格式检查；发现违规时，提示文本列出文件、行号、规则和修正办法。
-- 只有两份文档都存在并且全部检查通过，状态才是 `ok`。
+- 只有两份文档都存在并且全部检查通过，状态才是 `ok`。此项不改变独立的 `project_index` 项。
 - 校验不修改或创建任何文件，不读写 `.dsh/state.json`，也不比较上次摘要。
 
 ## 写作规范
@@ -89,7 +115,7 @@
 
 本稿只重写 `refresh`，不再让 `refresh` 承担知识条目的退场操作，也不再使用旧共享 `refresh-core` 内核。按 FWK 总设计已定的方向：
 
-- `workspace_index` 退场：不再生成全局/工作区索引或 `AGENTS.md` 指针块，其职责由 Agent 用普通文件工具编写的 `AGENTS.md` 与 `.dsh/workspace/index.md` 取代。
+- `workspace_index` 模型工具退场，不迁入 `workspace-file`；Agent 用普通文件工具写文档。其既有只读项目索引与结构检查逻辑由 `workspace-file` 以 `project_index` 名称注册到 `refresh`。
 - `manage_rules` 与 `manage_skills` 在普通工作区文档覆盖它们当前服务的规则后退场；原生技能不在本次替换范围。
 - `agent-instructions-plus` 不再把 `.dsh/rules` 或其他规则块注入指令基线；它保留为通用上下文来源切面，其他上下文来源另行处理。
 - `refresh-core` 退场，新 `refresh` 不依赖它；全局记忆的 `refresh_global` 保持自己的工具范围，若仍使用旧内核则在后续实现中解耦。
@@ -97,7 +123,7 @@
 
 ## 实现与文档影响（已批准）
 
-实现时只改 `refresh` 契约和实现：`project_overview` 只返回 `status`/`message` 并去掉状态读写；外壳去掉串行队列、任意结果与自定义渲染；注册接口去掉 `ownedPaths` 与 `render`；`lint.ts` 的机械检查保持不变，只补上链接存在性探测。删除状态文件及仅用于状态的导出和错误，更新相关测试。
+`refresh` 保持现有工具、`list`、`help`、`project_overview` 与 `all` 契约。`workspace-file` 用既有 `ctx.refresh` 服务注册无参数 `project_index`，原样复用 `.dsh/projects/index.md` 与结构文件的 `workspace_index` 检查规则，不写文件；refresh 服务缺失时 `workspace-file` 加载失败。`project_overview` 的路径与 P1-P9 规则不变。
 
 文档同步范围包括 `refresh`、`fwk-core`、`uitstalie` 的 README、包/本地化/工具目录生成项、相关 Web 快照，以及 v4.5 的 `fwk-tool-first`、`refresh-project-overview`、`refresh-state-json` 和索引；`knowledge-refresh-and-refresh-global` 中仍称新 `refresh` 消费 `workspaceTerms` 的文字须改为已不适用。
 

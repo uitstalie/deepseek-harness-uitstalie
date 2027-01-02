@@ -46,7 +46,6 @@ export function apply(ctx: Context, config: Config = {}): void {
   registerListAgents(ctx)
   if (wait) registerWaitAgent(ctx)
   const sendMessage = defineTool({
-    lease: 'exempt',
     name: 'send_message',
     host: 'independent',
     description:
@@ -124,7 +123,6 @@ export function apply(ctx: Context, config: Config = {}): void {
   })
   if (!interrupt) return
   ctx.tools.register(defineTool({
-    lease: 'write',
     name: 'interrupt_agent',
     host: 'independent',
     description:

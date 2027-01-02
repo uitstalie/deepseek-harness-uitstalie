@@ -82,7 +82,6 @@ describe('the first-party Host inspect providers', () => {
     await ctx.use(SystemPrompt)
     await ctx.use(ToolRegistry)
     const tool = (name: string): ToolDefinition => defineTool({
-      lease: 'write',
       name, description: name, parameters: {},
       output: { schema: { type: 'string' }, render: (_args, value) => [{ type: 'text', text: value }] },
       execute: () => Promise.resolve(name),

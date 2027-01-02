@@ -13,55 +13,57 @@ Scope: shipped product tools under `packages/*/tool-*`, each booted with its DEF
 
 This table connects model-visible tool names to the plugin package and service seams behind them. Exact JSON Schemas follow in the package sections below.
 
-| Tool package | Model-visible names | Requires | Writes / affects | Lease classes | Shipped aliases | Deployment note |
-| --- | --- | --- | --- | --- | --- | --- |
-| `@deepseek-ai/dsh-im` | `im_history`, `im_members`, `im_read`, `im_read_file`, `im_read_image`, `im_reply`, `im_send`, `im_send_file` | `ctx.tools`, `ctx.im`, `ctx.systemPrompt`, `ctx.fs + ctx.workingDirectory (im_send_file)` | `tool/call`, `IM send receipts for publication`, `tool/result` | `im_history`: read<br>`im_members`: read<br>`im_read`: read<br>`im_read_file`: write<br>`im_read_image`: read<br>`im_reply`: exempt<br>`im_send`: exempt<br>`im_send_file`: exempt | - | Read messages, history pages, and the media of the chats the caller may use, explicitly publish markdown messages, replies, or files, and read one image or one file of a message. `tools.readOnly` registers only the reads. Assistant output remains private unless the session streams replies; uncertain sends are never automatically repeated. |
-| `@deepseek-ai/dsh-tool-session-control` | `session_send_message` | `ctx.tools`, `ctx.sessionController`, `ctx.workspaceRegistry`, `a calling Agent` | `tool/call`, `agent/inbox/spliced in the recipient`, `tool/result` | `session_send_message`: write | - | The dsh-web-app bundle mounts this package on a disabled row; the Web Session controller activates each target. |
-| `@deepseek-ai/dsh-plugin-manager` | `plugin_manager` | `ctx.tools`, `ctx.pluginManager`, `ctx.sandboxPolicy` | `tool/call`, `tool/result`, `user/message` | `plugin_manager`: write | - | - |
-| `@deepseek-ai/dsh-plugin-market` | `plugin_market` | `ctx.tools`, `ctx.pluginMarket` | `tool/call`, `tool/result` | `plugin_market`: write | - | - |
-| `@deepseek-ai/dsh-mcp-resources` | `list_mcp_resource_templates`, `list_mcp_resources`, `read_mcp_resource` | `ctx.tools`, `ctx.mcpResources` | `tool/call`, `tool/result` | `list_mcp_resource_templates`: read<br>`list_mcp_resources`: read<br>`read_mcp_resource`: read | - | - |
-| `@deepseek-ai/dsh-experimental-browser-use-stagehand-native` | `stagehand_act`, `stagehand_extract`, `stagehand_navigate`, `stagehand_observe`, `stagehand_screenshot`, `stagehand_tabs` | `ctx.browserUse`, `ctx.agents`, `ctx.tools`, `ctx.systemPrompt` | `tool/call`, `tool/result` | `stagehand_act`: write<br>`stagehand_extract`: read<br>`stagehand_navigate`: write<br>`stagehand_observe`: read<br>`stagehand_screenshot`: write<br>`stagehand_tabs`: write | - | - |
-| `@deepseek-ai/dsh-tool-ask-user` | `ask_user_question` | `ctx.tools`, `ctx.userQuestions` | `tool/call`, `tool/result after an answer or timeout`, `late user/message` | `ask_user_question`: read | - | ask_user_question keeps the original blocking behavior by default; set `mode: timed` to opt into a foreground timeout and pending result while the question remains answerable. In timed mode, `timeout: -1` keeps that call blocking indefinitely. |
-| `@deepseek-ai/dsh-tool-registry-ptc` | `run_code` | `ctx.workingDirectory (Agent executions)`, `ctx.tools`, `ctx.ptcRuntime`, `ctx.systemPrompt` | `tool/call`, `one tool/ptc-dispatch-start + tool/ptc-dispatch pair per bridged sub-call`, `tool/result` | `run_code`: write | - | A PTC root registry exposes only run_code to the model and declares the other tools its scope offers in a generated TypeScript SDK. Program bindings enter the shared guarded tool pipeline in submission order; concurrency-safe bodies overlap up to maxParallelSubCalls, and nested results remain linked to the outer program. The resolved timeout and maxSubCallsPerMinute set the total call allowance; exceeding it terminates the program. |
-| `@deepseek-ai/dsh-plan-mode` | `exit_plan_mode` | `ctx.tools`, `ctx.systemPrompt`, `ctx.agents`, `ctx.userQuestions (execution time, opportunistic)` | `tool/call`, `plan/mode inactive on an approved review`, `tool/result` | `exit_plan_mode`: write | - | exit_plan_mode stays in the model-facing schema while planning is inactive so transitions add no tool-catalog churn on top of the plan-policy change. Its execute path rejects calls outside plan mode; in plan mode it presents the plan over the user-questions seam (approve / keep planning with feedback), and approval logs plan mode inactive at the step boundary. |
-| `@deepseek-ai/dsh-tool-bash` | `bash` | `ctx.workingDirectory`, `ctx.tools`, `ctx.shell`, `ctx.systemPrompt`, `ctx.shellEnv`, `ctx.jobs for run_in_background and the job-backed foreground path` | `tool/call`, `tool/result` | `bash`: write | - | The bash tool is the model-facing consumer of the bash executor seam. With a job registry composed every call registers with the generic `ctx.jobs` runtime as it starts, collected/stopped through the `job_*` tools from `@deepseek-ai/dsh-tool-jobs`; without one, or with `enableRunInBackground: false`, the tool registers a foreground-only schema without the `run_in_background` parameter. |
-| `@deepseek-ai/dsh-tool-cua` | `cua_run_code` | `ctx.tools`, `ctx.systemPrompt`, `ctx.cuaTools` | `tool/call`, `tool/ptc-dispatch-start`, `tool/ptc-dispatch`, `tool/result` | `cua_run_code`: write | `cua` | The exposedTool setting defaults to cua_run_code. Select cua for direct calls or tools.cua in PTC. Omit the plugin or set disabled: true on its row to turn off both forms. |
-| `@deepseek-ai/dsh-tool-document` | `document_convert`, `document_recalculate`, `document_render` | `ctx.workingDirectory`, `ctx.tools`, `ctx.fs`, `ctx.agents`, `ctx.officeKit`, `ctx.attachments and ctx.llm for document_render` | `tool/call`, `tool/result with rendered image attachments`, `temporary converted files in the Office kit output store` | `document_convert`: exempt<br>`document_recalculate`: exempt<br>`document_render`: write | - | Declared to an Agent from the step after it successfully loads an Office skill, and kept while the previous request header declares an Office tool. Admitted calls fail with the Office service's unavailable error when LibreOffice Kit is not installed. |
-| `@deepseek-ai/dsh-tool-present` | `present` | `ctx.workingDirectory`, `ctx.tools`, `ctx.fs`, `ctx.agents` | `tool/call`, `deliverables/presented after a successful final result`, `tool/result` | `present`: read | - | Deliveries belong to the calling Session; Web ui-deliverables supplies source-file opening and cards. |
-| `@deepseek-ai/dsh-tool-pwsh` | `pwsh` | `ctx.workingDirectory`, `ctx.tools`, `ctx.shell`, `ctx.systemPrompt`, `ctx.shellEnv`, `ctx.jobs for run_in_background and the job-backed foreground path` | `tool/call`, `tool/result` | `pwsh`: write | - | The pwsh tool is the PowerShell-dialect consumer of the bash executor seam for Windows compositions (a PowerShell executor such as `@deepseek-ai/dsh-pwsh-local` backs `ctx.shell`); it mirrors the bash tool call-for-call minus sandbox controls — `run_in_background` runs register with the generic `ctx.jobs` runtime and are collected/stopped through the `job_*` tools, and the managed `DSH_*` environment comes from `@deepseek-ai/dsh-shell-env`. Each call runs in a fresh process (no persistent PTY session), with native `C:\...` paths and `$env:NAME` variables. |
-| `@deepseek-ai/dsh-tool-cordis` | `cordis_inspect` | `ctx.tools`, `ctx.cordisInspect` | `tool/call`, `tool/result` | `cordis_inspect`: read | - | Agent Mode, Legacy mode and the SDK profile provide one read-only runtime inspection tool. Omit query for the provider directory; pass query to inspect a declared method. The Cordis host runner supplies the inspection registry; Client queries require a connected page. Author persistent changes as bundles and install them with plugin_manager. |
-| `@deepseek-ai/dsh-tool-bash-persistent` | `bash` | `ctx.workingDirectory`, `ctx.tools`, `ctx.terminals`, `an owning Agent at execution time` | `tool/call`, `PTY shell state`, `tool/result` | `bash`: write | - | One owner-isolated persistent bash tool; deployment composition supplies the PTY backend and may override the model-facing environment description. |
-| `@deepseek-ai/dsh-tool-pwsh-persistent` | `pwsh` | `ctx.workingDirectory`, `ctx.tools`, `ctx.terminals`, `an owning Agent at execution time` | `tool/call`, `PTY shell state`, `tool/result` | `pwsh`: write | - | One owner-isolated persistent pwsh tool, the Windows counterpart of the persistent bash tool; deployment composition supplies a pwsh-dialect PTY backend and may override the model-facing environment description. |
-| `@deepseek-ai/dsh-tool-dsh-store` | `manage_rules`, `manage_skills`, `workspace_index` | `ctx.tools`, `ctx.fs`, `ctx.dafeiyu`, `an owning Agent session at execution time`, `ctx.sandboxPolicy in a confining composition` | `tool/call`, `fs/write-intent for writes and deletes`, `fs/observed after query presence/absence or successful mutation`, `tool/result` | `manage_rules`: write<br>`manage_skills`: write<br>`workspace_index`: write | - | - |
-| `@deepseek-ai/dsh-tool-str-replace-editor` | `str_replace_editor` | `ctx.tools`, `ctx.fs` | `tool/call`, `fs/observed after view presence/absence, edit absence, or successful mutation`, `tool/result` | `str_replace_editor`: write | - | Standalone view/create/unique literal replace/line insert tool over the filesystem seam; it composes with any shell or terminal API. |
-| `@deepseek-ai/dsh-tool-fs` | `apply_patch`, `edit`, `read`, `read_image`, `write` | `ctx.workingDirectory`, `ctx.tools`, `ctx.fs`, `ctx.systemPrompt`, `ctx.attachments (image-tool registration)`, `ctx.llm + an image-capable route (image-tool execution)` | `tool/call`, `fs/write-intent, fs/edit-intent, or fs/delete-intent for mutations`, `fs/observed after read presence/absence or successful file operation`, `durable attachment (read_image)`, `tool/result` | `apply_patch`: write<br>`edit`: write<br>`read`: read<br>`read_image`: read<br>`write`: write | - | The read-before-write/edit policy is added by `@deepseek-ai/dsh-fs-observation-policy` (an `fs/*` event-gate plugin, no schema change); the shipped compositions leave its row disabled, so mutations are unconditional unless a deployment enables it. The image tool is not registered without `ctx.attachments`; its schema is route-independent, and execution refuses unless the exact routed model declares image input. `apply_patch` registers when `applyPatch` resolves to true; unset, it follows `edit`, so every shipped composition that keeps `edit` offers it, including the Web `ptc` and `standard` presets. |
-| `@deepseek-ai/dsh-tool-fs-search` | `glob`, `grep` | `ctx.workingDirectory`, `ctx.tools`, `ctx.subprocess`, `ctx.systemPrompt` | `tool/call`, `tool/result` | `glob`: read<br>`grep`: read | - | glob and grep are unconditional discovery tools that spawn the packaged ripgrep binary (`@vscode/ripgrep`) through ctx.subprocess as ordinary foreground calls (never background jobs) — no host `rg` install and no shell layer. The catalog uses `sampleOverCapGlobResults: true`; deployments must choose that behavior explicitly. Capped results save the complete formatted list through the optional ctx.spillStore backend; returned locators are follow-up-readable/searchable when the backend exposes local paths in co-located deployments. |
-| `@deepseek-ai/dsh-exec-host-policy` | `change_host`, `list_host` | `ctx.tools`, `ctx.execHosts`, `ctx.sessionProjections`, `ctx.systemPrompt`, `ctx.workingDirectory`, `ctx.fs`, `a calling Agent (change_host)` | `tool/call`, `workspace-root/change`, `tool/result` | `change_host`: exempt<br>`list_host`: read | - | The switch style registers `list_host` and `change_host`, and offers them only to an Agent whose Session may use more than one machine; a Host plugin records those machines through `ctx.execHostPolicy`. The `parameter` and `prefix` styles register neither tool and add a host parameter or prefixed copies to the tools that support execution hosts. |
-| `@deepseek-ai/dsh-tool-terminal` | `terminal_close`, `terminal_list`, `terminal_open`, `terminal_read`, `terminal_send`, `terminal_signal` | `ctx.workingDirectory`, `ctx.tools`, `ctx.terminals`, `ctx.systemPrompt`, `ctx.jobs at call time for run_in_background` | `tool/call`, `tool/result` | `terminal_close`: write<br>`terminal_list`: read<br>`terminal_open`: write<br>`terminal_read`: read<br>`terminal_send`: write<br>`terminal_signal`: write | - | The six terminal tools are opt-in and complement one-shot shell/filesystem tools. `terminal_send(run_in_background: true)` registers with `ctx.jobs`; TUI, named key sequences, BEL, resize, auto-start, and cross-agent sharing are absent from the schema. |
-| `@deepseek-ai/dsh-terminal-panel` | `user_terminal_list`, `user_terminal_read` | `ctx.tools`, `ctx.systemPrompt`, `ctx.terminals`, `ctx.terminalController`, `ctx.sandboxPolicy`, `a calling Agent` | `tool/call`, `tool/result` | `user_terminal_list`: read<br>`user_terminal_read`: read | - | The package also serves the six `terminal_*` tools from Web sidebar terminals. `user_terminal_list` and `user_terminal_read` only read terminals the user controls; `readUserTerminals: false` removes both. |
-| `@deepseek-ai/dsh-tool-goal` | `create_goal`, `get_goal`, `update_goal` | `ctx.tools`, `ctx.agents`, `ctx.goals`, `ctx.systemPrompt`, `ctx.sessionProjections`, `a calling Agent in an authorized open turn` | `tool/call`, `goal/change for mutations`, `tool/result` | `create_goal`: exempt<br>`get_goal`: read<br>`update_goal`: exempt | - | create, edit, pause, and resume require direct-human root authority; complete and blocked also accept the exact current goal round. The default blocked lower bound is three admitted rounds. |
-| `@deepseek-ai/dsh-tool-schedule` | `schedule_create`, `schedule_edit`, `schedule_list`, `schedule_view` | `ctx.tools`, `ctx.schedule`, `ctx.systemPrompt` | `tool/call`, `Schedule storage domain create, update, or delete`, `tool/result` | `schedule_create`: exempt<br>`schedule_edit`: exempt<br>`schedule_list`: exempt<br>`schedule_view`: exempt | - | A preset or Agent scope mounts this package and decides which agents receive its tools. Management reads and writes Host tasks by id across Sessions. Tasks store an RFC 5545 recurrence and an existing, first-created-and-reused, or per-run-new Session target. Delegated subagents cannot call these tools. |
-| `@deepseek-ai/dsh-tool-lsp` | `lsp` | `ctx.workingDirectory`, `ctx.tools`, `ctx.lsp`, `ctx.systemPrompt` | `tool/call`, `tool/result` | `lsp`: read | - | The lsp tool keeps provider selection and language-server subprocesses behind ctx.lsp, so its model-visible schema stays stable across providers. Requires a registered provider (e.g. `@deepseek-ai/dsh-lsp-stdio`) at runtime; without one, a query returns the structured `LSP_UNAVAILABLE` error rather than changing the schema. |
-| `@deepseek-ai/dsh-tool-skill` | `skill` | `ctx.workingDirectory`, `ctx.tools`, `ctx.agents`, `ctx.skills` | `tool/call`, `tool/result`, `user/message replacement catalogs via agent.inject()` | `skill`: read | - | - |
-| `@deepseek-ai/dsh-tool-session-list` | `list_session`, `list_workspace` | `ctx.tools`, `ctx.sessions`, `ctx.sessionQuery`, `ctx.workspaceRegistry`, `ctx.sessionProjections` | `tool/call`, `tool/result` | `list_session`: read<br>`list_workspace`: read | - | Opt-in access to all Workspace and Session list metadata in the mounted runtime. Cold titles and activity use the optional projection cache; absent values become null titles and creation-time recency. No Agent is activated. |
-| `@deepseek-ai/dsh-tool-session-query` | `session_event_read`, `session_event_search`, `session_event_trace`, `session_search`, `session_trace` | `ctx.tools`, `ctx.systemPrompt`, `ctx.sessionQuery`, `ctx.sessionSearch`, `ctx.agents`, `a calling Agent for workspace authority` | `tool/call`, `tool/result` | `session_event_read`: read<br>`session_event_search`: read<br>`session_event_trace`: read<br>`session_search`: read<br>`session_trace`: read | - | The two search tools call ctx.sessionSearch and the three trace and read tools call ctx.sessionQuery; all five authorize every result from the immutable calling agent session. The package is opt-in; compositions that need enforced deadlines or bounded inline output also mount the generic timeout or spill policies. |
-| `@deepseek-ai/dsh-experimental-tool-subagent-oar` | `subagent_oar` | `ctx.tools`, `ctx.subagents` | `tool/call`, `tool/result`, `parent subagent catalog and completion notices` | `subagent_oar`: write | - | The subagent_oar tool selects among configured aliases for external providers. This catalog shows Codex and Claude Code aliases; each deployment chooses its providers. Native model and permission settings belong to the selected provider configuration. |
-| `@deepseek-ai/dsh-tool-subagent` | `list_subagent_models`, `subagent`, `subagent_fork` | `ctx.tools`, `ctx.subagents`, `ctx.systemPrompt`, `ctx.sessionProjections`, `ctx.llm for model discovery and selected-route validation` | `tool/call`, `tool/result`, `child session events through the chosen provider` | `list_subagent_models`: read<br>`subagent`: exempt<br>`subagent_fork`: exempt | - | The load-time `toolName` selects the delegation name (default `subagent`); `modelSelection` adds optional route fields. `modelDiscovery` defaults off and registers shared discovery on one instance per scope. Web and Desktop presets enable spawn discovery and route fields on `subagent`, and run `subagent_fork` over the fork backend without route fields; this page lists both instances. The Host settings service records authorization for each new top-level Session; child Sessions inherit it. Without a recorded policy, discovery and explicit selection permit only the current parent route. Every delegation returns the child's name promptly; local children accept follow-ups, while external backends report their single execution automatically. |
-| `@deepseek-ai/dsh-tool-subagent-control` | `interrupt_agent`, `list_agents`, `send_message`, `wait_agent` | `ctx.tools`, `ctx.subagents`, `ctx.agents` | `tool/call`, `tool/result`, `child session events through ctx.subagents` | `interrupt_agent`: write<br>`list_agents`: read<br>`send_message`: exempt<br>`wait_agent`: read | - | The shared control tools discover and contact agents in the subagent tree, interrupt owned descendants, and wait for input in the caller’s inbox. Provider-bound `tool-subagent` instances supply delegation tools. |
-| `@deepseek-ai/dsh-tool-jobs` | `job_kill`, `job_list`, `job_output` | `ctx.tools`, `ctx.jobs`, `ctx.systemPrompt` | `tool/call`, `tool/result`, `user/message via agent.inject() for background completion notices` | `job_kill`: exempt<br>`job_list`: read<br>`job_output`: read | - | The kind-agnostic background-job controller: background bash commands and PTY sends are read, listed, and killed through the same three tools. Loading the plugin attaches the controller that arms producers' `ctx.jobs.start()`. |
-| `@deepseek-ai/dsh-tool-agent-team` | `team_task_create`, `team_task_get`, `team_task_list`, `team_task_update` | `ctx.tools`, `ctx.systemPrompt`, `ctx.agentTeams`, `ctx.subagents`, `an exact live Team member Agent` | `tool/call`, `team/task`, `tool/result` | `team_task_create`: write<br>`team_task_get`: write<br>`team_task_list`: write<br>`team_task_update`: write | - | Four task-board tools share the subagent tree’s root Session. Enabling Team mode on the root Session adds task-board guidance alongside standard subagent delegation and control tools. Standard subagent controls provide required identity independently of Team mode; their result report instruction appears only while Team mode is off. |
-| `@deepseek-ai/dsh-tool-todo` | `todo_write` | `ctx.tools`, `owning Agent session` | `tool/call`, `todo/write`, `tool/result` | `todo_write`: read | - | todo_write is session-owned state; UIs render the latest todo/write event as a checklist. `allowParallelInProgress` is required with no default, so the catalog states its choice: `true`, whose description invites several `in_progress` items. A deployment choosing `false` receives the same tool with a description asking for exactly one active task. |
-| `@deepseek-ai/dsh-experimental-tool-worktree` | `enter_worktree`, `exit_worktree` | `ctx.tools`, `ctx.worktrees`, `a calling Agent` | `tool/call`, `Git branch and checkout`, `workspace-root/change`, `tool/result` | `enter_worktree`: write<br>`exit_worktree`: write | - | Enabled through the Change requests & worktrees bundle on Web and Desktop; other profiles can select the standalone bundle. `enter_worktree` moves the Session into the worktree a name selects in the pool of the checkout it works in, creating a new branch and checkout from a pinned local commit under existing write permissions when none has that name. `exit_worktree` returns the Session to the checkout it came from; the branch and checkout remain. |
-| `@deepseek-ai/dsh-tool-workspace-dependencies` | `load_workspace_dependencies` | `ctx.tools` | `tool/call`, `tool/result` | `load_workspace_dependencies`: write | - | - |
-| `@deepseek-ai/dsh-tool-web` | `web_fetch`, `web_search` | `ctx.tools`, `ctx.web`, `ctx.systemPrompt`, `ctx.agents` | `tool/call`, `tool/result` | `web_fetch`: read<br>`web_search`: read | - | web_search and web_fetch keep provider selection behind ctx.web so model-visible schemas stay stable across backend swaps. |
-| `@deepseek-ai/dsh-workspace-tools` | `ask_user_question_plus`, `read_inputs`, `workspace_artifacts`, `workspace_context`, `workspace_judgment`, `workspace_message`, `workspace_message_edit`, `workspace_message_read`, `workspace_message_retract`, `workspace_message_retry`, `workspace_message_send`, `workspace_message_status`, `workspace_overview`, `workspace_records`, `workspace_sessions`, `workspace_sessions_abort`, `workspace_sessions_append`, `workspace_sessions_archive`, `workspace_sessions_compact`, `workspace_sessions_delete`, `workspace_sessions_fork`, `workspace_sessions_get`, `workspace_sessions_job_adopt`, `workspace_sessions_job_kill`, `workspace_sessions_list`, `workspace_sessions_list_workspaces`, `workspace_sessions_prompt`, `workspace_sessions_run`, `workspace_sessions_start`, `workspace_sessions_stop`, `workspace_tasks`, `workspace_tasks_create`, `workspace_tasks_get`, `workspace_tasks_list`, `workspace_tasks_receipt`, `workspace_tasks_update` | `ctx.tools`, `ctx.dafeiyu`, `ctx.dshStore`, `ctx.sessionQuery`, `ctx.workspaceRegistry`, `ctx.fs`, `a calling Agent session` | `tool/call`, `workspace dispatch, roster, task, artifact, and project-record documents`, `tool/result` | `ask_user_question_plus`: read<br>`read_inputs`: read<br>`workspace_artifacts`: exempt<br>`workspace_context`: exempt<br>`workspace_judgment`: exempt<br>`workspace_message`: exempt<br>`workspace_message_edit`: exempt<br>`workspace_message_read`: exempt<br>`workspace_message_retract`: exempt<br>`workspace_message_retry`: exempt<br>`workspace_message_send`: exempt<br>`workspace_message_status`: exempt<br>`workspace_overview`: read<br>`workspace_records`: exempt<br>`workspace_sessions`: write<br>`workspace_sessions_abort`: exempt<br>`workspace_sessions_append`: exempt<br>`workspace_sessions_archive`: exempt<br>`workspace_sessions_compact`: exempt<br>`workspace_sessions_delete`: exempt<br>`workspace_sessions_fork`: exempt<br>`workspace_sessions_get`: exempt<br>`workspace_sessions_job_adopt`: exempt<br>`workspace_sessions_job_kill`: exempt<br>`workspace_sessions_list`: exempt<br>`workspace_sessions_list_workspaces`: exempt<br>`workspace_sessions_prompt`: exempt<br>`workspace_sessions_run`: exempt<br>`workspace_sessions_start`: exempt<br>`workspace_sessions_stop`: exempt<br>`workspace_tasks`: exempt<br>`workspace_tasks_create`: exempt<br>`workspace_tasks_get`: exempt<br>`workspace_tasks_list`: exempt<br>`workspace_tasks_receipt`: exempt<br>`workspace_tasks_update`: exempt | - | The super agent, dispatch, and workspace-governance tools: reads are shared by every agent in a workspace, while dispatch and receipts check the caller role inside the tool. `ask_user_question_plus` refuses inside a turn another agent started. |
-| `@deepseek-ai/dsh-token-calculator` | `count_tokens` | `ctx.tools`, `ctx.dafeiyu` | `tool/call`, `tool/result` | `count_tokens`: read | - | Counting is offline and pure: the tokenizer asset ships with the package and nothing is written. The `/tokens` command is a human surface registered on the same plugin row. |
-| `@deepseek-ai/dsh-doctor` | `doctor` | `ctx.tools`, `ctx.dafeiyu` | `tool/call`, `tool/result` | `doctor`: read | - | Read-only diagnostic: it reports self-developed bundle and generic contribution health, dependency blocks, and stale legacy configuration without writing configuration, repairing anything, or rebuilding contributions. |
-| `@deepseek-ai/dsh-memory` | `memory_forget`, `memory_search`, `memory_write`, `refresh_global` | `ctx.tools`, `ctx.dafeiyu`, `ctx.dshStore` | `tool/call`, ``$DSH_HOME/memory/GLOBAL.md``, `tool/result` | `memory_forget`: exempt<br>`memory_search`: read<br>`memory_write`: exempt<br>`refresh_global`: exempt | - | Four global-only memory tools: write, search, forget, and refresh_global. The organizer wires them onto root agents while the memory plugin row is enabled; the store lives at `$DSH_HOME/memory/GLOBAL.md` and is independent of the caller Workspace; refresh_global shares the neutral refresh kernel and archives with reason refresh before conditional active removal. |
-| `@deepseek-ai/dsh-refresh` | `refresh` | `ctx.tools`, `ctx.dafeiyu`, `ctx.fs` | `tool/call`, `tool/result` | `refresh`: exempt | - | FWK refresh: one read-only agent tool with list (validation items: names, owners, descriptions), help (name, owner, description, parameters, writing rules), and item routing. The built-in project_overview item validates AGENTS.md and .dsh/workspace/index.md with P1-P9 mechanical format lint and link-target existence probes, never generates or modifies documents, and returns only status and message. |
-| `@deepseek-ai/dsh-models-dev` | `models_route` | `ctx.tools`, `ctx.modelsDev`, `ctx.settings and ctx.credentials for save` | `tool/call`, `llm-pi-ai settings namespace on save`, `one-time credential references on save`, `tool/result` | `models_route`: exempt | - | The `models_route` tool exposes the host route service: list catalog providers/models, request a host-owned default draft, validate/preview a draft batch read-only, or save new routes and missing one-time credentials with conditional settings/credential writes and rollback. It never accepts a one-time apiKey through tool arguments and never returns credential values. |
-| `@deepseek-ai/dsh-tool-writing-lint` | `writing_lint` | `ctx.tools` | `tool/call`, `tool/result` | `writing_lint`: read | - | - |
-| `@deepseek-ai/dsh-agent-loop` | `intent_check`, `intent_heuristic` | `ctx.tools`, `ctx.systemPrompt`, `a calling Agent session for intent_check without text` | `tool/call`, ``$DSH_HOME/data/agent-loop/intent-heuristics.json``, `tool/result` | `intent_check`: read<br>`intent_heuristic`: exempt | - | The preset-mounted `@deepseek-ai/dsh-agent-loop/intent-contract` row registers the read-only classifier and the user-level heuristic store editor together with its static `harness:intent-contract` prompt section; a preset that mounts the row must keep both tools visible in its tool face. |
+| Tool package | Model-visible names | Requires | Writes / affects | Shipped aliases | Deployment note |
+| --- | --- | --- | --- | --- | --- |
+| `@deepseek-ai/dsh-im` | `im_history`, `im_members`, `im_read`, `im_read_file`, `im_read_image`, `im_reply`, `im_send`, `im_send_file` | `ctx.tools`, `ctx.im`, `ctx.systemPrompt`, `ctx.fs + ctx.workingDirectory (im_send_file)` | `tool/call`, `IM send receipts for publication`, `tool/result` | - | Read messages, history pages, and the media of the chats the caller may use, explicitly publish markdown messages, replies, or files, and read one image or one file of a message. `tools.readOnly` registers only the reads. Assistant output remains private unless the session streams replies; uncertain sends are never automatically repeated. |
+| `@deepseek-ai/dsh-tool-session-control` | `session_send_message` | `ctx.tools`, `ctx.sessionController`, `ctx.workspaceRegistry`, `a calling Agent` | `tool/call`, `agent/inbox/spliced in the recipient`, `tool/result` | - | The dsh-web-app bundle mounts this package on a disabled row; the Web Session controller activates each target. |
+| `@deepseek-ai/dsh-plugin-manager` | `plugin_manager` | `ctx.tools`, `ctx.pluginManager`, `ctx.sandboxPolicy` | `tool/call`, `tool/result`, `user/message` | - | - |
+| `@deepseek-ai/dsh-plugin-market` | `plugin_market` | `ctx.tools`, `ctx.pluginMarket` | `tool/call`, `tool/result` | - | - |
+| `@deepseek-ai/dsh-mcp-resources` | `list_mcp_resource_templates`, `list_mcp_resources`, `read_mcp_resource` | `ctx.tools`, `ctx.mcpResources` | `tool/call`, `tool/result` | - | - |
+| `@deepseek-ai/dsh-experimental-browser-use-stagehand-native` | `stagehand_act`, `stagehand_extract`, `stagehand_navigate`, `stagehand_observe`, `stagehand_screenshot`, `stagehand_tabs` | `ctx.browserUse`, `ctx.agents`, `ctx.tools`, `ctx.systemPrompt` | `tool/call`, `tool/result` | - | - |
+| `@deepseek-ai/dsh-tool-ask-user` | `ask_user_question` | `ctx.tools`, `ctx.userQuestions` | `tool/call`, `tool/result after an answer or timeout`, `late user/message` | - | ask_user_question keeps the original blocking behavior by default; set `mode: timed` to opt into a foreground timeout and pending result while the question remains answerable. In timed mode, `timeout: -1` keeps that call blocking indefinitely. |
+| `@deepseek-ai/dsh-tool-registry-ptc` | `run_code` | `ctx.workingDirectory (Agent executions)`, `ctx.tools`, `ctx.ptcRuntime`, `ctx.systemPrompt` | `tool/call`, `one tool/ptc-dispatch-start + tool/ptc-dispatch pair per bridged sub-call`, `tool/result` | - | A PTC root registry exposes only run_code to the model and declares the other tools its scope offers in a generated TypeScript SDK. Program bindings enter the shared guarded tool pipeline in submission order; concurrency-safe bodies overlap up to maxParallelSubCalls, and nested results remain linked to the outer program. The resolved timeout and maxSubCallsPerMinute set the total call allowance; exceeding it terminates the program. |
+| `@deepseek-ai/dsh-plan-mode` | `exit_plan_mode` | `ctx.tools`, `ctx.systemPrompt`, `ctx.agents`, `ctx.userQuestions (execution time, opportunistic)` | `tool/call`, `plan/mode inactive on an approved review`, `tool/result` | - | exit_plan_mode stays in the model-facing schema while planning is inactive so transitions add no tool-catalog churn on top of the plan-policy change. Its execute path rejects calls outside plan mode; in plan mode it presents the plan over the user-questions seam (approve / keep planning with feedback), and approval logs plan mode inactive at the step boundary. |
+| `@deepseek-ai/dsh-tool-bash` | `bash` | `ctx.workingDirectory`, `ctx.tools`, `ctx.shell`, `ctx.systemPrompt`, `ctx.shellEnv`, `ctx.jobs for run_in_background and the job-backed foreground path` | `tool/call`, `tool/result` | - | The bash tool is the model-facing consumer of the bash executor seam. With a job registry composed every call registers with the generic `ctx.jobs` runtime as it starts, collected/stopped through the `job_*` tools from `@deepseek-ai/dsh-tool-jobs`; without one, or with `enableRunInBackground: false`, the tool registers a foreground-only schema without the `run_in_background` parameter. |
+| `@deepseek-ai/dsh-tool-cua` | `cua_run_code` | `ctx.tools`, `ctx.systemPrompt`, `ctx.cuaTools` | `tool/call`, `tool/ptc-dispatch-start`, `tool/ptc-dispatch`, `tool/result` | `cua` | The exposedTool setting defaults to cua_run_code. Select cua for direct calls or tools.cua in PTC. Omit the plugin or set disabled: true on its row to turn off both forms. |
+| `@deepseek-ai/dsh-tool-document` | `document_convert`, `document_recalculate`, `document_render` | `ctx.workingDirectory`, `ctx.tools`, `ctx.fs`, `ctx.agents`, `ctx.officeKit`, `ctx.attachments and ctx.llm for document_render` | `tool/call`, `tool/result with rendered image attachments`, `temporary converted files in the Office kit output store` | - | Declared to an Agent from the step after it successfully loads an Office skill, and kept while the previous request header declares an Office tool. Admitted calls fail with the Office service's unavailable error when LibreOffice Kit is not installed. |
+| `@deepseek-ai/dsh-tool-present` | `present` | `ctx.workingDirectory`, `ctx.tools`, `ctx.fs`, `ctx.agents` | `tool/call`, `deliverables/presented after a successful final result`, `tool/result` | - | Deliveries belong to the calling Session; Web ui-deliverables supplies source-file opening and cards. |
+| `@deepseek-ai/dsh-tool-pwsh` | `pwsh` | `ctx.workingDirectory`, `ctx.tools`, `ctx.shell`, `ctx.systemPrompt`, `ctx.shellEnv`, `ctx.jobs for run_in_background and the job-backed foreground path` | `tool/call`, `tool/result` | - | The pwsh tool is the PowerShell-dialect consumer of the bash executor seam for Windows compositions (a PowerShell executor such as `@deepseek-ai/dsh-pwsh-local` backs `ctx.shell`); it mirrors the bash tool call-for-call minus sandbox controls — `run_in_background` runs register with the generic `ctx.jobs` runtime and are collected/stopped through the `job_*` tools, and the managed `DSH_*` environment comes from `@deepseek-ai/dsh-shell-env`. Each call runs in a fresh process (no persistent PTY session), with native `C:\...` paths and `$env:NAME` variables. |
+| `@deepseek-ai/dsh-tool-cordis` | `cordis_inspect` | `ctx.tools`, `ctx.cordisInspect` | `tool/call`, `tool/result` | - | Agent Mode, Legacy mode and the SDK profile provide one read-only runtime inspection tool. Omit query for the provider directory; pass query to inspect a declared method. The Cordis host runner supplies the inspection registry; Client queries require a connected page. Author persistent changes as bundles and install them with plugin_manager. |
+| `@deepseek-ai/dsh-tool-bash-persistent` | `bash` | `ctx.workingDirectory`, `ctx.tools`, `ctx.terminals`, `an owning Agent at execution time` | `tool/call`, `PTY shell state`, `tool/result` | - | One owner-isolated persistent bash tool; deployment composition supplies the PTY backend and may override the model-facing environment description. |
+| `@deepseek-ai/dsh-tool-pwsh-persistent` | `pwsh` | `ctx.workingDirectory`, `ctx.tools`, `ctx.terminals`, `an owning Agent at execution time` | `tool/call`, `PTY shell state`, `tool/result` | - | One owner-isolated persistent pwsh tool, the Windows counterpart of the persistent bash tool; deployment composition supplies a pwsh-dialect PTY backend and may override the model-facing environment description. |
+| `@deepseek-ai/dsh-tool-dsh-store` | `manage_rules`, `manage_skills` | `ctx.tools`, `ctx.fs`, `ctx.dafeiyu`, `an owning Agent session at execution time`, `ctx.sandboxPolicy in a confining composition` | `tool/call`, `fs/write-intent for writes and deletes`, `fs/observed after query presence/absence or successful mutation`, `tool/result` | - | - |
+| `@deepseek-ai/dsh-tool-str-replace-editor` | `str_replace_editor` | `ctx.tools`, `ctx.fs` | `tool/call`, `fs/observed after view presence/absence, edit absence, or successful mutation`, `tool/result` | - | Standalone view/create/unique literal replace/line insert tool over the filesystem seam; it composes with any shell or terminal API. |
+| `@deepseek-ai/dsh-tool-fs` | `apply_patch`, `edit`, `read`, `read_image`, `write` | `ctx.workingDirectory`, `ctx.tools`, `ctx.fs`, `ctx.systemPrompt`, `ctx.attachments (image-tool registration)`, `ctx.llm + an image-capable route (image-tool execution)` | `tool/call`, `fs/write-intent, fs/edit-intent, or fs/delete-intent for mutations`, `fs/observed after read presence/absence or successful file operation`, `durable attachment (read_image)`, `tool/result` | - | The read-before-write/edit policy is added by `@deepseek-ai/dsh-fs-observation-policy` (an `fs/*` event-gate plugin, no schema change); the shipped compositions leave its row disabled, so mutations are unconditional unless a deployment enables it. The image tool is not registered without `ctx.attachments`; its schema is route-independent, and execution refuses unless the exact routed model declares image input. `apply_patch` registers when `applyPatch` resolves to true; unset, it follows `edit`, so every shipped composition that keeps `edit` offers it, including the Web `ptc` and `standard` presets. |
+| `@deepseek-ai/dsh-tool-fs-search` | `glob`, `grep` | `ctx.workingDirectory`, `ctx.tools`, `ctx.subprocess`, `ctx.systemPrompt` | `tool/call`, `tool/result` | - | glob and grep are unconditional discovery tools that spawn the packaged ripgrep binary (`@vscode/ripgrep`) through ctx.subprocess as ordinary foreground calls (never background jobs) — no host `rg` install and no shell layer. The catalog uses `sampleOverCapGlobResults: true`; deployments must choose that behavior explicitly. Capped results save the complete formatted list through the optional ctx.spillStore backend; returned locators are follow-up-readable/searchable when the backend exposes local paths in co-located deployments. |
+| `@deepseek-ai/dsh-exec-host-policy` | `change_host`, `list_host` | `ctx.tools`, `ctx.execHosts`, `ctx.sessionProjections`, `ctx.systemPrompt`, `ctx.workingDirectory`, `ctx.fs`, `a calling Agent (change_host)` | `tool/call`, `workspace-root/change`, `tool/result` | - | The switch style registers `list_host` and `change_host`, and offers them only to an Agent whose Session may use more than one machine; a Host plugin records those machines through `ctx.execHostPolicy`. The `parameter` and `prefix` styles register neither tool and add a host parameter or prefixed copies to the tools that support execution hosts. |
+| `@deepseek-ai/dsh-tool-terminal` | `terminal_close`, `terminal_list`, `terminal_open`, `terminal_read`, `terminal_send`, `terminal_signal` | `ctx.workingDirectory`, `ctx.tools`, `ctx.terminals`, `ctx.systemPrompt`, `ctx.jobs at call time for run_in_background` | `tool/call`, `tool/result` | - | The six terminal tools are opt-in and complement one-shot shell/filesystem tools. `terminal_send(run_in_background: true)` registers with `ctx.jobs`; TUI, named key sequences, BEL, resize, auto-start, and cross-agent sharing are absent from the schema. |
+| `@deepseek-ai/dsh-terminal-panel` | `user_terminal_list`, `user_terminal_read` | `ctx.tools`, `ctx.systemPrompt`, `ctx.terminals`, `ctx.terminalController`, `ctx.sandboxPolicy`, `a calling Agent` | `tool/call`, `tool/result` | - | The package also serves the six `terminal_*` tools from Web sidebar terminals. `user_terminal_list` and `user_terminal_read` only read terminals the user controls; `readUserTerminals: false` removes both. |
+| `@deepseek-ai/dsh-tool-goal` | `create_goal`, `get_goal`, `update_goal` | `ctx.tools`, `ctx.agents`, `ctx.goals`, `ctx.systemPrompt`, `ctx.sessionProjections`, `a calling Agent in an authorized open turn` | `tool/call`, `goal/change for mutations`, `tool/result` | - | create, edit, pause, and resume require direct-human root authority; complete and blocked also accept the exact current goal round. The default blocked lower bound is three admitted rounds. |
+| `@deepseek-ai/dsh-tool-schedule` | `schedule_create`, `schedule_edit`, `schedule_list`, `schedule_view` | `ctx.tools`, `ctx.schedule`, `ctx.systemPrompt` | `tool/call`, `Schedule storage domain create, update, or delete`, `tool/result` | - | A preset or Agent scope mounts this package and decides which agents receive its tools. Management reads and writes Host tasks by id across Sessions. Tasks store an RFC 5545 recurrence and an existing, first-created-and-reused, or per-run-new Session target. Delegated subagents cannot call these tools. |
+| `@deepseek-ai/dsh-tool-lsp` | `lsp` | `ctx.workingDirectory`, `ctx.tools`, `ctx.lsp`, `ctx.systemPrompt` | `tool/call`, `tool/result` | - | The lsp tool keeps provider selection and language-server subprocesses behind ctx.lsp, so its model-visible schema stays stable across providers. Requires a registered provider (e.g. `@deepseek-ai/dsh-lsp-stdio`) at runtime; without one, a query returns the structured `LSP_UNAVAILABLE` error rather than changing the schema. |
+| `@deepseek-ai/dsh-tool-skill` | `skill` | `ctx.workingDirectory`, `ctx.tools`, `ctx.agents`, `ctx.skills` | `tool/call`, `tool/result`, `user/message replacement catalogs via agent.inject()` | - | - |
+| `@deepseek-ai/dsh-tool-session-list` | `list_session`, `list_workspace` | `ctx.tools`, `ctx.sessions`, `ctx.sessionQuery`, `ctx.workspaceRegistry`, `ctx.sessionProjections` | `tool/call`, `tool/result` | - | Opt-in access to all Workspace and Session list metadata in the mounted runtime. Cold titles and activity use the optional projection cache; absent values become null titles and creation-time recency. No Agent is activated. |
+| `@deepseek-ai/dsh-tool-session-query` | `session_event_read`, `session_event_search`, `session_event_trace`, `session_search`, `session_trace` | `ctx.tools`, `ctx.systemPrompt`, `ctx.sessionQuery`, `ctx.sessionSearch`, `ctx.agents`, `a calling Agent for workspace authority` | `tool/call`, `tool/result` | - | The two search tools call ctx.sessionSearch and the three trace and read tools call ctx.sessionQuery; all five authorize every result from the immutable calling agent session. The package is opt-in; compositions that need enforced deadlines or bounded inline output also mount the generic timeout or spill policies. |
+| `@deepseek-ai/dsh-experimental-tool-subagent-oar` | `subagent_oar` | `ctx.tools`, `ctx.subagents` | `tool/call`, `tool/result`, `parent subagent catalog and completion notices` | - | The subagent_oar tool selects among configured aliases for external providers. This catalog shows Codex and Claude Code aliases; each deployment chooses its providers. Native model and permission settings belong to the selected provider configuration. |
+| `@deepseek-ai/dsh-tool-subagent` | `list_subagent_models`, `subagent`, `subagent_fork` | `ctx.tools`, `ctx.subagents`, `ctx.systemPrompt`, `ctx.sessionProjections`, `ctx.llm for model discovery and selected-route validation` | `tool/call`, `tool/result`, `child session events through the chosen provider` | - | The load-time `toolName` selects the delegation name (default `subagent`); `modelSelection` adds optional route fields. `modelDiscovery` defaults off and registers shared discovery on one instance per scope. Web and Desktop presets enable spawn discovery and route fields on `subagent`, and run `subagent_fork` over the fork backend without route fields; this page lists both instances. The Host settings service records authorization for each new top-level Session; child Sessions inherit it. Without a recorded policy, discovery and explicit selection permit only the current parent route. Every delegation returns the child's name promptly; local children accept follow-ups, while external backends report their single execution automatically. |
+| `@deepseek-ai/dsh-tool-subagent-control` | `interrupt_agent`, `list_agents`, `send_message`, `wait_agent` | `ctx.tools`, `ctx.subagents`, `ctx.agents` | `tool/call`, `tool/result`, `child session events through ctx.subagents` | - | The shared control tools discover and contact agents in the subagent tree, interrupt owned descendants, and wait for input in the caller’s inbox. Provider-bound `tool-subagent` instances supply delegation tools. |
+| `@deepseek-ai/dsh-tool-jobs` | `job_kill`, `job_list`, `job_output` | `ctx.tools`, `ctx.jobs`, `ctx.systemPrompt` | `tool/call`, `tool/result`, `user/message via agent.inject() for background completion notices` | - | The kind-agnostic background-job controller: background bash commands and PTY sends are read, listed, and killed through the same three tools. Loading the plugin attaches the controller that arms producers' `ctx.jobs.start()`. |
+| `@deepseek-ai/dsh-tool-agent-team` | `team_task_create`, `team_task_get`, `team_task_list`, `team_task_update` | `ctx.tools`, `ctx.systemPrompt`, `ctx.agentTeams`, `ctx.subagents`, `an exact live Team member Agent` | `tool/call`, `team/task`, `tool/result` | - | Four task-board tools share the subagent tree’s root Session. Enabling Team mode on the root Session adds task-board guidance alongside standard subagent delegation and control tools. Standard subagent controls provide required identity independently of Team mode; their result report instruction appears only while Team mode is off. |
+| `@deepseek-ai/dsh-tool-todo` | `todo_write` | `ctx.tools`, `owning Agent session` | `tool/call`, `todo/write`, `tool/result` | - | todo_write is session-owned state; UIs render the latest todo/write event as a checklist. `allowParallelInProgress` is required with no default, so the catalog states its choice: `true`, whose description invites several `in_progress` items. A deployment choosing `false` receives the same tool with a description asking for exactly one active task. |
+| `@deepseek-ai/dsh-experimental-tool-worktree` | `enter_worktree`, `exit_worktree` | `ctx.tools`, `ctx.worktrees`, `a calling Agent` | `tool/call`, `Git branch and checkout`, `workspace-root/change`, `tool/result` | - | Enabled through the Change requests & worktrees bundle on Web and Desktop; other profiles can select the standalone bundle. `enter_worktree` moves the Session into the worktree a name selects in the pool of the checkout it works in, creating a new branch and checkout from a pinned local commit under existing write permissions when none has that name. `exit_worktree` returns the Session to the checkout it came from; the branch and checkout remain. |
+| `@deepseek-ai/dsh-tool-workspace-dependencies` | `load_workspace_dependencies` | `ctx.tools` | `tool/call`, `tool/result` | - | - |
+| `@deepseek-ai/dsh-tool-web` | `web_fetch`, `web_search` | `ctx.tools`, `ctx.web`, `ctx.systemPrompt`, `ctx.agents` | `tool/call`, `tool/result` | - | web_search and web_fetch keep provider selection behind ctx.web so model-visible schemas stay stable across backend swaps. |
+| `@deepseek-ai/dsh-workspace-taskmanager` | `workspace_artifacts`, `workspace_context`, `workspace_judgment`, `workspace_message`, `workspace_message_edit`, `workspace_message_read`, `workspace_message_retract`, `workspace_message_retry`, `workspace_message_send`, `workspace_message_status`, `workspace_overview`, `workspace_sessions`, `workspace_sessions_abort`, `workspace_sessions_append`, `workspace_sessions_archive`, `workspace_sessions_compact`, `workspace_sessions_delete`, `workspace_sessions_fork`, `workspace_sessions_get`, `workspace_sessions_job_adopt`, `workspace_sessions_job_kill`, `workspace_sessions_list`, `workspace_sessions_list_workspaces`, `workspace_sessions_prompt`, `workspace_sessions_run`, `workspace_sessions_start`, `workspace_sessions_stop`, `workspace_tasks`, `workspace_tasks_create`, `workspace_tasks_get`, `workspace_tasks_list`, `workspace_tasks_receipt`, `workspace_tasks_update` | `ctx.tools`, `ctx.dafeiyu`, `ctx.dshStore`, `ctx.sessionQuery`, `ctx.workspaceRegistry`, `ctx.fs`, `a calling Agent session` | `tool/call`, `workspace dispatch, roster, task, artifact, and message inbox records`, `tool/result` | - | Task and message tools: task receipts are the only path to done; durable messages use at-least-once transport and Session inbox/log deduplication. |
+| `@deepseek-ai/dsh-workspace-file` | `read_inputs` | `ctx.tools`, `ctx.dafeiyu`, `ctx.dshStore`, `ctx.workspaceRegistry`, `ctx.fs`, `ctx.refresh`, `a calling super Agent session` | `tool/call`, `bounded workspace project reads`, `tool/result` | - | The super-agent read_inputs advisor for workspace project facts. |
+| `@deepseek-ai/dsh-workspace-tools` | `ask_user_question_plus`, `workspace_records` | `ctx.tools`, `ctx.dafeiyu`, `ctx.dshStore`, `ctx.workspaceRegistry`, `ctx.fs`, `a calling Agent session` | `tool/call`, `legacy workspace project-record documents`, `tool/result` | - | workspace_records and ask_user_question_plus; task, message, session, and read_inputs tools belong to the split plugins. |
+| `@deepseek-ai/dsh-token-calculator` | `count_tokens` | `ctx.tools`, `ctx.dafeiyu` | `tool/call`, `tool/result` | - | Counting is offline and pure: the tokenizer asset ships with the package and nothing is written. The `/tokens` command is a human surface registered on the same plugin row. |
+| `@deepseek-ai/dsh-doctor` | `doctor` | `ctx.tools`, `ctx.dafeiyu` | `tool/call`, `tool/result` | - | Read-only diagnostic: it reports self-developed bundle and generic contribution health, dependency blocks, and stale legacy configuration without writing configuration, repairing anything, or rebuilding contributions. |
+| `@deepseek-ai/dsh-memory` | `memory_forget`, `memory_search`, `memory_write`, `refresh_global` | `ctx.tools`, `ctx.dafeiyu`, `ctx.dshStore` | `tool/call`, ``$DSH_HOME/memory/GLOBAL.md``, `tool/result` | - | Four global-only memory tools: write, search, forget, and refresh_global. The organizer wires them onto root agents while the memory plugin row is enabled; the store lives at `$DSH_HOME/memory/GLOBAL.md` and is independent of the caller Workspace; refresh_global shares the neutral refresh kernel and archives with reason refresh before conditional active removal. |
+| `@deepseek-ai/dsh-refresh` | `refresh` | `ctx.tools`, `ctx.dafeiyu`, `ctx.fs` | `tool/call`, `tool/result` | - | FWK refresh: one read-only agent tool with all (fixed self-review rules), list (validation-item names, owners, descriptions), help (item parameters and writing rules), and item routing. The all response does not read or modify workspace documents. The built-in project_overview item validates AGENTS.md and .dsh/workspace/index.md with P1-P9 mechanical format lint and link-target existence probes, never generates or modifies documents, and returns only status and message. |
+| `@deepseek-ai/dsh-models-dev` | `models_route` | `ctx.tools`, `ctx.modelsDev`, `ctx.settings and ctx.credentials for save` | `tool/call`, `llm-pi-ai settings namespace on save`, `one-time credential references on save`, `tool/result` | - | The `models_route` tool exposes the host route service: list catalog providers/models, request a host-owned default draft, validate/preview a draft batch read-only, or save new routes and missing one-time credentials with conditional settings/credential writes and rollback. It never accepts a one-time apiKey through tool arguments and never returns credential values. |
+| `@deepseek-ai/dsh-tool-writing-lint` | `writing_lint` | `ctx.tools` | `tool/call`, `tool/result` | - | - |
+| `@deepseek-ai/dsh-agent-loop` | `intent_check`, `intent_heuristic` | `ctx.tools`, `ctx.systemPrompt`, `a calling Agent session for intent_check without text` | `tool/call`, ``$DSH_HOME/data/agent-loop/intent-heuristics.json``, `tool/result` | - | The preset-mounted `@deepseek-ai/dsh-agent-loop/intent-contract` row registers the read-only classifier and the user-level heuristic store editor together with its static `harness:intent-contract` prompt section; a preset that mounts the row must keep both tools visible in its tool face. |
 
 <a id="deepseek-aidsh-im"></a>
 
@@ -1327,7 +1329,7 @@ One owner-isolated persistent pwsh tool, the Windows counterpart of the persiste
 
 ### `manage_rules`
 
-List, read, write, or delete workspace rule files under `.dsh/rules/`. Writes require `expect` of `create` or `replace`: a rule path must be Markdown under `rules/`, its text must not be empty, and its trimmed text must not repeat another rule. Use this tool instead of generic file tools for `.dsh/rules` content; use `manage_skills` for skills and `workspace_records` for project records.
+List, read, write, or delete workspace rule files under `.dsh/rules/`. Writes require `expect` of `create` or `replace`: a rule path must be Markdown under `rules/`, its text must not be empty, and its trimmed text must not repeat another rule. These actions validate rule content; generic file writes do not use this validation. Use `manage_skills` for skills and `workspace_records` for project records.
 
 ```json
 {
@@ -1370,7 +1372,7 @@ Source: [`packages/uitstalie/tool-dsh-store/src/rules.ts`](../packages/uitstalie
 
 ### `manage_skills`
 
-List, read, write, or delete workspace skill documents under `.dsh/skills/` (`skills/<name>.md` or `skills/<name>/SKILL.md`). Writes require `expect` of `create` or `replace` and a YAML frontmatter with `name` and `description`; the path name must match the frontmatter `name`. Use this tool instead of generic file tools for `.dsh/skills` content; use `manage_rules` for rules and `workspace_records` for project records.
+List, read, write, or delete workspace skill documents under `.dsh/skills/` (`skills/<name>.md` or `skills/<name>/SKILL.md`). Writes require `expect` of `create` or `replace` and a YAML frontmatter with `name` and `description`; the path name must match the frontmatter `name`. These actions validate skill content; generic file writes do not use this validation. Use `manage_rules` for rules and `workspace_records` for project records.
 
 ```json
 {
@@ -1410,49 +1412,6 @@ List, read, write, or delete workspace skill documents under `.dsh/skills/` (`sk
 ```
 
 Source: [`packages/uitstalie/tool-dsh-store/src/skills.ts`](../packages/uitstalie/tool-dsh-store/src/skills.ts)
-
-### `workspace_index`
-
-Inspect, refresh, or check the workspace index: the global `.dsh/projects/index.md` four-column project index and the current workspace's `.dsh/projects/<name>/structure.md` six-section structure snapshot, plus the pointer block in this workspace's `AGENTS.md`. `refresh` is idempotent: it writes only changed files, atomically, and writes nothing when content is unchanged; `status` is read-only; `check` validates entries, counts, commits, and the marker block and returns `ok` plus a `problems` list instead of throwing. `scope` defaults to `all`; there is no `path` parameter. Outputs use the tool's configured `indexRoot` (default `$DSH_HOME`).
-
-```json
-{
-  "type": "object",
-  "properties": {
-    "action": {
-      "type": "string",
-      "description": "`status` reports freshness, `refresh` regenerates targets, `check` returns check problems.",
-      "enum": [
-        "status",
-        "refresh",
-        "check"
-      ]
-    },
-    "scope": {
-      "type": "string",
-      "description": "Which files to address: `global` index only, `workspace` current structure and AGENTS.md block only, or `all` (default) for both.",
-      "enum": [
-        "global",
-        "workspace",
-        "all"
-      ]
-    },
-    "dryRun": {
-      "type": "boolean",
-      "description": "`refresh`: compute and report the changes without writing any file."
-    },
-    "maxEntries": {
-      "type": "integer",
-      "description": "Maximum entries per list section; changes only truncation lines, never the declared totals or counts."
-    }
-  },
-  "required": [
-    "action"
-  ]
-}
-```
-
-Source: [`packages/uitstalie/tool-dsh-store/src/index-tool.ts`](../packages/uitstalie/tool-dsh-store/src/index-tool.ts)
 
 <a id="deepseek-aidsh-tool-str-replace-editor"></a>
 
@@ -3231,114 +3190,9 @@ Source: [`packages/web/tool-web/src/index.ts`](../packages/web/tool-web/src/inde
 
 web_search and web_fetch keep provider selection behind ctx.web so model-visible schemas stay stable across backend swaps.
 
-<a id="deepseek-aidsh-workspace-tools"></a>
+<a id="deepseek-aidsh-workspace-taskmanager"></a>
 
-## `@deepseek-ai/dsh-workspace-tools`
-
-### `ask_user_question_plus`
-
-Ask the user a concise question when you need confirmation, a choice, or missing information before proceeding. When a non-super turn was started by another agent (a `[workspace_message]` or `[workspace_session]` header), this tool refuses: send the question to that Session with `workspace_message_send` instead, because the super agent is the only party that talks to the person. A super-agent turn always reaches the person.
-
-```json
-{
-  "type": "object",
-  "properties": {
-    "questions": {
-      "type": "array",
-      "description": "Questions to ask the user before continuing.",
-      "items": {
-        "type": "object",
-        "additionalProperties": true,
-        "properties": {
-          "id": {
-            "type": "string",
-            "description": "Stable id for this question; echoed in the answer."
-          },
-          "question": {
-            "type": "string",
-            "description": "The specific question to ask the user."
-          },
-          "header": {
-            "type": "string",
-            "description": "Optional short heading for the question, such as \"Confirm\" or \"Choose Mode\"."
-          },
-          "options": {
-            "type": "array",
-            "description": "Optional choices to show the user. If you recommend one, put it first and append \"(Recommended)\" to that label.",
-            "items": {
-              "type": "object",
-              "additionalProperties": true,
-              "properties": {
-                "label": {
-                  "type": "string",
-                  "description": "Short user-facing option label."
-                },
-                "description": {
-                  "type": "string",
-                  "description": "One sentence explaining the tradeoff or impact."
-                }
-              },
-              "required": [
-                "label"
-              ]
-            }
-          },
-          "multi_select": {
-            "type": "boolean",
-            "description": "Whether the user may select more than one option. Defaults to false."
-          }
-        },
-        "required": [
-          "id",
-          "question"
-        ]
-      }
-    }
-  },
-  "required": [
-    "questions"
-  ]
-}
-```
-
-Source: [`packages/uitstalie/workspace-tools/src/ask.ts`](../packages/uitstalie/workspace-tools/src/ask.ts)
-
-### `read_inputs`
-
-Before any irreversible, production, or cross-session action, call this read-only tool to judge whether the user input is confirmed. Two rules govern the signal: silence never means agreement (a missing reply, a default option, or following your suggestion is unconfirmed), and strong pushback is the strongest negative signal (stop immediately, withdraw earlier confirmation, ask what was misunderstood). Clicking an option only authorizes; it never proves understanding. For irreversible work, only a restatement in the user's own words or independent evidence consistent with the plan counts as confirmation. The tool writes no state, changes no file, and blocks no other tool.
-
-```json
-{
-  "type": "object",
-  "properties": {
-    "user_text": {
-      "type": "string",
-      "description": "The user message verbatim; do not paraphrase it."
-    },
-    "planned_action": {
-      "type": "string",
-      "description": "One line naming the heaviest action you plan (for example: change production service.py:172)."
-    },
-    "workspace": {
-      "type": "string",
-      "description": "Workspace id used for rules, records, and history; defaults to the caller's."
-    },
-    "history_hint": {
-      "type": "array",
-      "description": "Related session ids or document paths you already know.",
-      "items": {
-        "type": "string"
-      }
-    }
-  },
-  "required": [
-    "user_text",
-    "planned_action"
-  ]
-}
-```
-
-Source: [`packages/uitstalie/workspace-tools/src/read-inputs.ts`](../packages/uitstalie/workspace-tools/src/read-inputs.ts)
+## `@deepseek-ai/dsh-workspace-taskmanager`
 
 ### `workspace_artifacts`
 
@@ -3432,7 +3286,7 @@ Publish, reference, request, grant, and read artifact references in a workspace.
 }
 ```
 
-Source: [`packages/uitstalie/workspace-tools/src/artifacts.ts`](../packages/uitstalie/workspace-tools/src/artifacts.ts)
+Source: [`packages/uitstalie/workspace-taskmanager/src/artifacts.ts`](../packages/uitstalie/workspace-taskmanager/src/artifacts.ts)
 
 ### `workspace_context`
 
@@ -3498,7 +3352,7 @@ Read or write the state card of one dispatch task. `read` returns the card and i
 }
 ```
 
-Source: [`packages/uitstalie/workspace-tools/src/context.ts`](../packages/uitstalie/workspace-tools/src/context.ts)
+Source: [`packages/uitstalie/workspace-taskmanager/src/context.ts`](../packages/uitstalie/workspace-taskmanager/src/context.ts)
 
 ### `workspace_judgment`
 
@@ -3533,11 +3387,11 @@ Record a judgment you made without dispatching: you started on your own without 
 }
 ```
 
-Source: [`packages/uitstalie/workspace-tools/src/judgment.ts`](../packages/uitstalie/workspace-tools/src/judgment.ts)
+Source: [`packages/uitstalie/workspace-taskmanager/src/judgment.ts`](../packages/uitstalie/workspace-taskmanager/src/judgment.ts)
 
 ### `workspace_message`
 
-Send a message or follow-up to one Session, retry a failed delivery, edit or retract your own pending next-turn queued message, inspect one message's delivery status, or read messages a workspace delivered and their receipts. `send` requires `targetSessionId` and `text` (at most 600 characters; a conclusion, the evidence, and the next step are suggested); `requestId` is optional — omit it to send a new message, supply it so a retry returns the first result. A normal message is admitted at the target's next turn boundary, so the recipient sees it after its current turn ends. After sending a request or a question, end your turn: the reply is queued for your next turn and opens it; do not sleep or poll for it. Three routes for a busy target: `workspace_sessions_abort` cancels the target's running turn and then delivers new text; `mode: "steer"` cancels the target's current step and delivers the text at the next step; `mode: "queue"` (the default) adds the text for the target's next turn boundary without changing the current step. `edit` rewrites the body of your own still-pending next-turn queued message, keeping its messageId, queue position, and sender header; it requires `messageId` and non-empty `text` (at most 600 characters). `retract` withdraws your own still-pending next-turn queued message: it removes the pending item from the target's next-turn inbox or workspace queue and marks the ledger record `retracted` while keeping the record for audit. Only the original sender Session may edit or retract, and a cross-workspace edit or retract follows the same authorization rules as `send`. A message that has already started or been consumed, was steered into the next step, was a steer fallback to the queue, was merged into a digest, expired, or was already retracted is refused without changing state. Same-workspace sends are allowed, and `targetSessionId` alone is enough to reply across workspaces. A cross-workspace send is allowed when a task binds it (the caller is the task's `targetSessionId`, the target is the task's `dispatcherSessionId`, and the task lives in the caller's workspace), when the caller is the super agent, or as a reply: every cross-workspace delivery is recorded, so a Session that received one may answer its sender without a task. `retry` applies the same rules. A delivery the host rejects is recorded as `failed` with its reason and attempt count instead of being lost. `status` returns one message by `messageId` (or the newest message for `targetSessionId`) with its delivery state, failure reason, attempts, receipts, and references. `retry` re-delivers one `failed` message under its original identity; retrying a message that is not failed returns its current state without delivering again. `priority: "urgent"` is limited to an urgentReason: a wrong conclusion being acted on, a stop order for a dangerous operation, or a user instruction change. Attach files with `references` (artifact ids), never pasted content. A delivered message starts with a `[workspace_message]` header naming the sender's role, Session, workspace, and task, so the receiver replies to that Session with `workspace_message_send`; a dispatched Session never asks the user directly. To declare that no reply is required, begin the body with a line `reply-required: no`. `read` returns one message by id or a page filtered by target session. `mode: "steer"` interrupts a running target: its current step is cancelled and the text is delivered next, reported as `used: "interrupt"`; on an idle target it falls back to `mode: "queue"` with `fallback: true`. Steered messages and steer fallbacks cannot be edited or retracted. Queued messages are held per target up to the configured limit and merged into one `[workspace_message digest]` beyond it (originals go to spill); a queued message that ages past its TTL while the target is idle degrades to a non-waking inbox record. A third acknowledgement-only message in one replyTo thread is recorded without waking the target unless the body declares `reply-required: yes`. The caller's workspace is the default scope.
+Send a message or follow-up to one Session, retry a failed delivery, edit or retract your own pending next-turn queued message, inspect one message's delivery status, or read messages a workspace delivered and their receipts. `send` requires `targetSessionId` and `text` (at most 600 characters; a conclusion, the evidence, and the next step are suggested); `requestId` is optional — omit it to send a new message, supply it so a retry returns the first result. `channel` is optional: `final` never merges or expires, `progress` is coalesced within the configured target queue limit, and `control` is an urgent steer. A normal message is admitted at the target's next turn boundary, so the recipient sees it after its current turn ends. After sending a request or a question, end your turn: the reply is queued for your next turn and opens it; do not sleep or poll for it. Three routes for a busy target: `workspace_sessions_abort` cancels the target's running turn and then delivers new text; `mode: "steer"` cancels the target's current step and delivers the text at the next step; `mode: "queue"` (the default) adds the text for the target's next turn boundary without changing the current step. `edit` rewrites the body of your own still-pending next-turn queued message, keeping its messageId, queue position, and sender header; it requires `messageId` and non-empty `text` (at most 600 characters). `retract` withdraws your own still-pending next-turn queued message: it removes the pending item from the target's next-turn inbox or workspace queue and marks the ledger record `retracted` while keeping the record for audit. Only the original sender Session may edit or retract, and a cross-workspace edit or retract follows the same authorization rules as `send`. A message that has already started or been consumed, was steered into the next step, was a steer fallback to the queue, was merged into a digest, expired, or was already retracted is refused without changing state. Same-workspace sends are allowed, and `targetSessionId` alone is enough to reply across workspaces. A cross-workspace send is allowed when a task binds it (the caller is the task's `targetSessionId`, the target is the task's `dispatcherSessionId`, and the task lives in the caller's workspace), when the caller is the super agent, or as a reply: every cross-workspace delivery is recorded, so a Session that received one may answer its sender without a task. `retry` applies the same rules. A delivery the host rejects is recorded as `failed` with its reason and attempt count instead of being lost. `status` returns one message by `messageId` (or the newest message for `targetSessionId`) with its delivery state, failure reason, attempts, receipts, and references. `retry` re-delivers one `failed` message under its original identity; retrying a message that is not failed returns its current state without delivering again. `priority: "urgent"` is limited to an urgentReason: a wrong conclusion being acted on, a stop order for a dangerous operation, or a user instruction change. Attach files with `references` (artifact ids), never pasted content. A delivered message starts with a `[workspace_message]` header naming the sender's role, Session, workspace, and task, so the receiver replies to that Session with `workspace_message_send`; a dispatched Session never asks the user directly. To declare that no reply is required, begin the body with a line `reply-required: no`. `read` returns one message by id or a page filtered by target session. `mode: "steer"` interrupts a running target: its current step is cancelled and the text is delivered next, reported as `used: "interrupt"`; on an idle target it falls back to `mode: "queue"` with `fallback: true`. Steered messages and steer fallbacks cannot be edited or retracted. Queued messages are held per target up to the configured limit and merged into one `[workspace_message digest]` beyond it (originals go to spill); a queued message that ages past its TTL while the target is idle degrades to a non-waking inbox record. A third acknowledgement-only message in one replyTo thread is recorded without waking the target unless the body declares `reply-required: yes`. The caller's workspace is the default scope.
 
 ```json
 {
@@ -3579,6 +3433,15 @@ Send a message or follow-up to one Session, retry a failed delivery, edit or ret
         "followup"
       ]
     },
+    "channel": {
+      "type": "string",
+      "description": "`final` never expires or coalesces; `progress` is coalesced and bounded; `control` requires urgent priority. Defaults to `progress`.",
+      "enum": [
+        "final",
+        "progress",
+        "control"
+      ]
+    },
     "priority": {
       "type": "string",
       "description": "`normal` (default) queues for the target's next turn boundary; `urgent` steers the target's running step.",
@@ -3653,7 +3516,7 @@ Send a message or follow-up to one Session, retry a failed delivery, edit or ret
 }
 ```
 
-Source: [`packages/uitstalie/workspace-tools/src/messages.ts`](../packages/uitstalie/workspace-tools/src/messages.ts)
+Source: [`packages/uitstalie/workspace-taskmanager/src/messages.ts`](../packages/uitstalie/workspace-taskmanager/src/messages.ts)
 
 ### `workspace_message_edit`
 
@@ -3679,7 +3542,7 @@ Rewrite the body of your own still-pending next-turn queued message, keeping its
 }
 ```
 
-Source: [`packages/uitstalie/workspace-tools/src/messages.ts`](../packages/uitstalie/workspace-tools/src/messages.ts)
+Source: [`packages/uitstalie/workspace-taskmanager/src/messages.ts`](../packages/uitstalie/workspace-taskmanager/src/messages.ts)
 
 ### `workspace_message_read`
 
@@ -3713,7 +3576,7 @@ Read one message or a page of a session inbox.
 }
 ```
 
-Source: [`packages/uitstalie/workspace-tools/src/messages.ts`](../packages/uitstalie/workspace-tools/src/messages.ts)
+Source: [`packages/uitstalie/workspace-taskmanager/src/messages.ts`](../packages/uitstalie/workspace-taskmanager/src/messages.ts)
 
 ### `workspace_message_retract`
 
@@ -3735,7 +3598,7 @@ Withdraw your own still-pending next-turn queued message and mark its ledger rec
 }
 ```
 
-Source: [`packages/uitstalie/workspace-tools/src/messages.ts`](../packages/uitstalie/workspace-tools/src/messages.ts)
+Source: [`packages/uitstalie/workspace-taskmanager/src/messages.ts`](../packages/uitstalie/workspace-taskmanager/src/messages.ts)
 
 ### `workspace_message_retry`
 
@@ -3757,7 +3620,7 @@ Re-deliver one failed message under its original identity.
 }
 ```
 
-Source: [`packages/uitstalie/workspace-tools/src/messages.ts`](../packages/uitstalie/workspace-tools/src/messages.ts)
+Source: [`packages/uitstalie/workspace-taskmanager/src/messages.ts`](../packages/uitstalie/workspace-taskmanager/src/messages.ts)
 
 ### `workspace_message_send`
 
@@ -3785,6 +3648,15 @@ Send one message to a session.
       "enum": [
         "message",
         "followup"
+      ]
+    },
+    "channel": {
+      "type": "string",
+      "description": "`final` never expires or coalesces; `progress` is coalesced and bounded; `control` requires urgent priority. Defaults to `progress`.",
+      "enum": [
+        "final",
+        "progress",
+        "control"
       ]
     },
     "priority": {
@@ -3850,7 +3722,7 @@ Send one message to a session.
 }
 ```
 
-Source: [`packages/uitstalie/workspace-tools/src/messages.ts`](../packages/uitstalie/workspace-tools/src/messages.ts)
+Source: [`packages/uitstalie/workspace-taskmanager/src/messages.ts`](../packages/uitstalie/workspace-taskmanager/src/messages.ts)
 
 ### `workspace_message_status`
 
@@ -3876,11 +3748,11 @@ Read one message delivery status and receipts.
 }
 ```
 
-Source: [`packages/uitstalie/workspace-tools/src/messages.ts`](../packages/uitstalie/workspace-tools/src/messages.ts)
+Source: [`packages/uitstalie/workspace-taskmanager/src/messages.ts`](../packages/uitstalie/workspace-taskmanager/src/messages.ts)
 
 ### `workspace_overview`
 
-Read-only operating overview aggregated on demand from active stores: registered workspaces, active sessions, open tasks, write reservations, deterministic attention items, and optional read-only delivery facts. The super agent sees every registered workspace by default; any other agent sees only its own workspace. It writes nothing, calls no model, writes no memory, and neither reads nor redraws `.dsh` workspace indexes or records. Missing or unknown delivery facts read `unknown`, never `clean`; the overview never commits or pushes. Results use stable ordering and bounded per-section pages; pass `since` from a previous result to receive only changed items, or a full snapshot with `reset: true` when a reliable difference cannot be computed.
+Read-only operating overview aggregated on demand from active stores: registered workspaces, active sessions, open tasks, deterministic attention items, and optional read-only delivery facts. The super agent sees every registered workspace by default; any other agent sees only its own workspace. It writes nothing, calls no model, writes no memory, and neither reads nor redraws `.dsh` workspace indexes or records. Missing or unknown delivery facts read `unknown`, never `clean`; the overview never commits or pushes. Results use stable ordering and bounded per-section pages; pass `since` from a previous result to receive only changed items, or a full snapshot with `reset: true` when a reliable difference cannot be computed.
 
 ```json
 {
@@ -3906,68 +3778,11 @@ Read-only operating overview aggregated on demand from active stores: registered
 }
 ```
 
-Source: [`packages/uitstalie/workspace-tools/src/overview.ts`](../packages/uitstalie/workspace-tools/src/overview.ts)
-
-### `workspace_records`
-
-Read or maintain the workspace project records under `.dsh/projects/`: `terms.md` (the workspace terminology source, one `- term → target｜证据：evidence｜确认：YYYY-MM-DD` line each) and three generated projections (`decisions.md`, `state.md`, `outputs.md`). `read` returns one document or reports it absent; `append`/`upsert` writes one term; `sync` explicitly rebuilds the three projections from their true sources (the decision ledger, state cards, task receipts, artifacts), overwriting hand edits and reporting drift. True-source writes never refresh projections automatically. Files stay out of version control through `.dsh/.gitignore`.
-
-```json
-{
-  "type": "object",
-  "properties": {
-    "action": {
-      "type": "string",
-      "description": "`read` a document, `append`/`upsert` a term, or `sync` the projections.",
-      "enum": [
-        "read",
-        "append",
-        "upsert",
-        "sync"
-      ]
-    },
-    "file": {
-      "type": "string",
-      "description": "`read`: which project document to read; defaults to `terms`.",
-      "enum": [
-        "terms",
-        "decisions",
-        "state",
-        "outputs"
-      ]
-    },
-    "term": {
-      "type": "string",
-      "description": "`append`/`upsert`: the settled term."
-    },
-    "target": {
-      "type": "string",
-      "description": "`append`/`upsert`: the object the term points at."
-    },
-    "evidence": {
-      "type": "string",
-      "description": "`append`/`upsert`: the evidence locating the object."
-    },
-    "confirmed": {
-      "type": "string",
-      "description": "`append`/`upsert`: the confirmation date `YYYY-MM-DD`, optionally a session/seq."
-    },
-    "workspace": {
-      "type": "string",
-      "description": "Workspace id; defaults to the caller's."
-    }
-  },
-  "required": [
-    "action"
-  ]
-}
-```
-
-Source: [`packages/uitstalie/workspace-tools/src/projects.ts`](../packages/uitstalie/workspace-tools/src/projects.ts)
+Source: [`packages/uitstalie/workspace-taskmanager/src/overview.ts`](../packages/uitstalie/workspace-taskmanager/src/overview.ts)
 
 ### `workspace_sessions`
 
-List the sessions of a workspace and report what each is doing, read one session, or manage the lifecycle of a real Session in a registered workspace. `list` and `get` are open to every agent and return the caller's workspace by default; a cross-workspace read needs the registered workspace id. The lifecycle actions are open to an agent in the Session's workspace, and a cross-workspace action requires the super agent. `run` is the one-call dispatch: it starts a new Session by default, and an explicit `sessionId` reuses that Session instead (`new_session: true` states the same new-Session default). `agentPreset` names the preset the new Session runs; a reused Session keeps its recorded preset. `run` and `start` accept a structured `handover` object (`oldSessionId`, `whatToCheck`, `completed`, `state`, `keyPaths`, `nextStep`) that generates the first task of a new Session; both report `scope: { requested, resolved, defaulted }`, and a dispatch that names a `taskId` must cover the task's acceptance points. `run`, `start`, `append`, and `prompt` require an explicit `access`: `"write"` acquires the workspace-root dispatch write reservation before delivery and fails with `WORKSPACE_WRITE_RESERVED` plus the holder facts when another Session holds it (nothing is sent or changed), while `"read"` takes no reservation and binds the dispatched work read-only so its write-class tools fail with `WORKSPACE_DISPATCH_READ_ONLY`. There is no default for `access`; omitting it is a call error. `task` and `title` are optional for that new Session, and the title is derived from the task when omitted. A Session started here inherits the dispatcher's permission policy as delegation events on its own log: the Auto or Full-access preset, the effective sandbox mode, and the `never` approval policy (a dispatched Session asks the person nothing directly; the dispatcher relays questions). `run` and `start` also append one decision row to the workspace ledger; `taskId` links that row to a task and refreshes its state card, and a dispatch that finds the task's state version behind the card reports `stale`. `start` forces a new Session with a first `task` and an optional `title`; `append` continues `sessionId`, or the latest Session when omitted; `prompt` sends text to an explicit sessionId; `stop` cancels with `scope`: `turn` (default) cancels only the running turn and leaves owned jobs/subagents as `boundWork` (kill with `job_kill` or keep with `job_adopt` inside the bound-work window), `work` cancels the turn and the subagents/jobs its Session owns, and `all` also terminates token-scanned processes that escaped the managed range; every scope reports what it left alive; `abort` cancels the turn and then sends `text`; `fork` branches a Session at an optional `atSeq`; `archive` hides it; `compact` compresses its history; `delete` erases a stored Session only when the host exposes a real delete API — otherwise it refuses, because an archive is not a deletion. `delivery` is queue (default) or interrupt for `run`, `append`, and `prompt`; trust `get` before addressing a Session. A normal delivery is admitted at the target's next turn boundary, and `get` reports a snapshot rather than waiting. A delivery into a Session at or above 30% context occupancy is compacted first when idle and then reused; when the target is running the delivery is refused before admission (`WORKSPACE_SESSION_CONTEXT_GATE`) with a remedy to stop it first and retry. A reused Session with more than 30 turns is refused before admission (`WORKSPACE_SESSION_TURN_LIMIT`); its remedy starts a new Session with `new_session: true` and a handover that names the old sessionId and what to check there. A compact that reports `compacted: false` or is rejected with `code=summary` (`WORKSPACE_SESSION_COMPACT_NO_REDUCTION`) cannot shrink the target, so the remedy is a new Session with `new_session: true` and a handover naming the old sessionId and what to check; a target the host cannot measure is delivered and marked `unmeasured`. After dispatching, end your turn: a reply is queued for your next turn and opens it; do not sleep or poll for it.
+List the sessions of a workspace and report what each is doing, read one session, or manage the lifecycle of a real Session in a registered workspace. `list` and `get` are open to every agent and return the caller's workspace by default; a cross-workspace read needs the registered workspace id. The lifecycle actions are open to an agent in the Session's workspace, and a cross-workspace action requires the super agent. `run` is the one-call dispatch: it starts a new Session by default, and an explicit `sessionId` reuses that Session instead (`new_session: true` states the same new-Session default). `agentPreset` names the preset the new Session runs; a reused Session keeps its recorded preset. `run` and `start` accept a structured `handover` object (`oldSessionId`, `whatToCheck`, `completed`, `state`, `keyPaths`, `nextStep`) that generates the first task of a new Session; both report `scope: { requested, resolved, defaulted }`, and a dispatch that names a `taskId` must cover the task's acceptance points. Dispatches do not reserve the workspace root; concurrent writes may race on shared files. Task and title are optional for that new Session, and the title is derived from the task when omitted. A Session started here inherits the dispatcher's permission policy as delegation events on its own log: the Auto or Full-access preset, the effective sandbox mode, and the `never` approval policy (a dispatched Session asks the person nothing directly; the dispatcher relays questions). `run` and `start` also append one decision row to the workspace ledger; `taskId` links that row to a task and refreshes its state card, and a dispatch that finds the task's state version behind the card reports `stale`. `start` forces a new Session with a first `task` and an optional `title`; `append` continues `sessionId`, or the latest Session when omitted; `prompt` sends text to an explicit sessionId; `stop` cancels with `scope`: `turn` (default) cancels only the running turn and leaves owned jobs/subagents as `boundWork` (kill with `job_kill` or keep with `job_adopt` inside the bound-work window), `work` cancels the turn and the subagents/jobs its Session owns, and `all` also terminates token-scanned processes that escaped the managed range; every scope reports what it left alive; `abort` cancels the turn and then sends `text`; `fork` branches a Session at an optional `atSeq`; `archive` hides it; `compact` compresses its history; `delete` erases a stored Session only when the host exposes a real delete API — otherwise it refuses, because an archive is not a deletion. `delivery` is queue (default) or interrupt for `run`, `append`, and `prompt`; trust `get` before addressing a Session. A normal delivery is admitted at the target's next turn boundary, and `get` reports a snapshot rather than waiting. A delivery into a Session at or above 30% context occupancy is compacted first when idle and then reused; when the target is running the delivery is refused before admission (`WORKSPACE_SESSION_CONTEXT_GATE`) with a remedy to stop it first and retry. A reused Session with more than 30 turns is refused before admission (`WORKSPACE_SESSION_TURN_LIMIT`); its remedy starts a new Session with `new_session: true` and a handover that names the old sessionId and what to check there. A compact that reports `compacted: false` or is rejected with `code=summary` (`WORKSPACE_SESSION_COMPACT_NO_REDUCTION`) cannot shrink the target, so the remedy is a new Session with `new_session: true` and a handover naming the old sessionId and what to check; a target the host cannot measure is delivered and marked `unmeasured`. After dispatching, end your turn: a reply is queued for your next turn and opens it; do not sleep or poll for it.
 
 ```json
 {
@@ -3992,14 +3807,6 @@ List the sessions of a workspace and report what each is doing, read one session
         "delete",
         "job_kill",
         "job_adopt"
-      ]
-    },
-    "access": {
-      "type": "string",
-      "description": "Required by `run`, `start`, `append`, and `prompt`; no default. `write` acquires the workspace-root dispatch write reservation before delivery and refuses with `WORKSPACE_WRITE_RESERVED` when another Session holds it; `read` takes no reservation and binds the work read-only (`WORKSPACE_DISPATCH_READ_ONLY` for write-class tools).",
-      "enum": [
-        "read",
-        "write"
       ]
     },
     "workspace": {
@@ -4140,7 +3947,7 @@ List the sessions of a workspace and report what each is doing, read one session
 }
 ```
 
-Source: [`packages/uitstalie/workspace-tools/src/sessions.ts`](../packages/uitstalie/workspace-tools/src/sessions.ts)
+Source: [`packages/uitstalie/workspace-taskmanager/src/sessions.ts`](../packages/uitstalie/workspace-taskmanager/src/sessions.ts)
 
 ### `workspace_sessions_abort`
 
@@ -4166,11 +3973,11 @@ Stop the running turn of a session, then deliver text.
 }
 ```
 
-Source: [`packages/uitstalie/workspace-tools/src/sessions.ts`](../packages/uitstalie/workspace-tools/src/sessions.ts)
+Source: [`packages/uitstalie/workspace-taskmanager/src/sessions.ts`](../packages/uitstalie/workspace-taskmanager/src/sessions.ts)
 
 ### `workspace_sessions_append`
 
-Continue an existing session with new text; requires access read or write.
+Continue an existing session with new text.
 
 ```json
 {
@@ -4207,20 +4014,12 @@ Continue an existing session with new text; requires access read or write.
     "reasoning_effort": {
       "type": "string",
       "description": "`start`/`append`/`prompt`: optional adapter-owned reasoning effort; requires `provider` and `model`."
-    },
-    "access": {
-      "type": "string",
-      "description": "Required by `run`, `start`, `append`, and `prompt`; no default. `write` acquires the workspace-root dispatch write reservation before delivery and refuses with `WORKSPACE_WRITE_RESERVED` when another Session holds it; `read` takes no reservation and binds the work read-only (`WORKSPACE_DISPATCH_READ_ONLY` for write-class tools).",
-      "enum": [
-        "read",
-        "write"
-      ]
     }
   }
 }
 ```
 
-Source: [`packages/uitstalie/workspace-tools/src/sessions.ts`](../packages/uitstalie/workspace-tools/src/sessions.ts)
+Source: [`packages/uitstalie/workspace-taskmanager/src/sessions.ts`](../packages/uitstalie/workspace-taskmanager/src/sessions.ts)
 
 ### `workspace_sessions_archive`
 
@@ -4242,7 +4041,7 @@ Archive a stored session.
 }
 ```
 
-Source: [`packages/uitstalie/workspace-tools/src/sessions.ts`](../packages/uitstalie/workspace-tools/src/sessions.ts)
+Source: [`packages/uitstalie/workspace-taskmanager/src/sessions.ts`](../packages/uitstalie/workspace-taskmanager/src/sessions.ts)
 
 ### `workspace_sessions_compact`
 
@@ -4264,7 +4063,7 @@ Compact a session history.
 }
 ```
 
-Source: [`packages/uitstalie/workspace-tools/src/sessions.ts`](../packages/uitstalie/workspace-tools/src/sessions.ts)
+Source: [`packages/uitstalie/workspace-taskmanager/src/sessions.ts`](../packages/uitstalie/workspace-taskmanager/src/sessions.ts)
 
 ### `workspace_sessions_delete`
 
@@ -4290,7 +4089,7 @@ Delete a stored session when the host exposes deletion.
 }
 ```
 
-Source: [`packages/uitstalie/workspace-tools/src/sessions.ts`](../packages/uitstalie/workspace-tools/src/sessions.ts)
+Source: [`packages/uitstalie/workspace-taskmanager/src/sessions.ts`](../packages/uitstalie/workspace-taskmanager/src/sessions.ts)
 
 ### `workspace_sessions_fork`
 
@@ -4316,7 +4115,7 @@ Fork a session at a recorded event sequence.
 }
 ```
 
-Source: [`packages/uitstalie/workspace-tools/src/sessions.ts`](../packages/uitstalie/workspace-tools/src/sessions.ts)
+Source: [`packages/uitstalie/workspace-taskmanager/src/sessions.ts`](../packages/uitstalie/workspace-taskmanager/src/sessions.ts)
 
 ### `workspace_sessions_get`
 
@@ -4338,7 +4137,7 @@ Read one workspace session: status, composition, and recent progress.
 }
 ```
 
-Source: [`packages/uitstalie/workspace-tools/src/sessions.ts`](../packages/uitstalie/workspace-tools/src/sessions.ts)
+Source: [`packages/uitstalie/workspace-taskmanager/src/sessions.ts`](../packages/uitstalie/workspace-taskmanager/src/sessions.ts)
 
 ### `workspace_sessions_job_adopt`
 
@@ -4364,7 +4163,7 @@ Adopt a background job bound to a stopped turn so the bound-work window no longe
 }
 ```
 
-Source: [`packages/uitstalie/workspace-tools/src/sessions.ts`](../packages/uitstalie/workspace-tools/src/sessions.ts)
+Source: [`packages/uitstalie/workspace-taskmanager/src/sessions.ts`](../packages/uitstalie/workspace-taskmanager/src/sessions.ts)
 
 ### `workspace_sessions_job_kill`
 
@@ -4390,7 +4189,7 @@ Kill a background job bound to a stopped turn of a session.
 }
 ```
 
-Source: [`packages/uitstalie/workspace-tools/src/sessions.ts`](../packages/uitstalie/workspace-tools/src/sessions.ts)
+Source: [`packages/uitstalie/workspace-taskmanager/src/sessions.ts`](../packages/uitstalie/workspace-taskmanager/src/sessions.ts)
 
 ### `workspace_sessions_list`
 
@@ -4426,7 +4225,7 @@ List the sessions of a workspace with status, activity, and recent progress.
 }
 ```
 
-Source: [`packages/uitstalie/workspace-tools/src/sessions.ts`](../packages/uitstalie/workspace-tools/src/sessions.ts)
+Source: [`packages/uitstalie/workspace-taskmanager/src/sessions.ts`](../packages/uitstalie/workspace-taskmanager/src/sessions.ts)
 
 ### `workspace_sessions_list_workspaces`
 
@@ -4439,11 +4238,11 @@ List the registered workspaces with id, title, role, and session count.
 }
 ```
 
-Source: [`packages/uitstalie/workspace-tools/src/sessions.ts`](../packages/uitstalie/workspace-tools/src/sessions.ts)
+Source: [`packages/uitstalie/workspace-taskmanager/src/sessions.ts`](../packages/uitstalie/workspace-taskmanager/src/sessions.ts)
 
 ### `workspace_sessions_prompt`
 
-Send text to an explicit session; requires access read or write.
+Send text to an explicit session.
 
 ```json
 {
@@ -4480,24 +4279,16 @@ Send text to an explicit session; requires access read or write.
     "reasoning_effort": {
       "type": "string",
       "description": "`start`/`append`/`prompt`: optional adapter-owned reasoning effort; requires `provider` and `model`."
-    },
-    "access": {
-      "type": "string",
-      "description": "Required by `run`, `start`, `append`, and `prompt`; no default. `write` acquires the workspace-root dispatch write reservation before delivery and refuses with `WORKSPACE_WRITE_RESERVED` when another Session holds it; `read` takes no reservation and binds the work read-only (`WORKSPACE_DISPATCH_READ_ONLY` for write-class tools).",
-      "enum": [
-        "read",
-        "write"
-      ]
     }
   }
 }
 ```
 
-Source: [`packages/uitstalie/workspace-tools/src/sessions.ts`](../packages/uitstalie/workspace-tools/src/sessions.ts)
+Source: [`packages/uitstalie/workspace-taskmanager/src/sessions.ts`](../packages/uitstalie/workspace-taskmanager/src/sessions.ts)
 
 ### `workspace_sessions_run`
 
-Start a new session by default (optionally from a structured handover), or reuse the session named by sessionId; requires access read or write.
+Start a new session by default (optionally from a structured handover), or reuse the session named by sessionId.
 
 ```json
 {
@@ -4594,24 +4385,16 @@ Start a new session by default (optionally from a structured handover), or reuse
     "reasoning_effort": {
       "type": "string",
       "description": "`start`/`append`/`prompt`: optional adapter-owned reasoning effort; requires `provider` and `model`."
-    },
-    "access": {
-      "type": "string",
-      "description": "Required by `run`, `start`, `append`, and `prompt`; no default. `write` acquires the workspace-root dispatch write reservation before delivery and refuses with `WORKSPACE_WRITE_RESERVED` when another Session holds it; `read` takes no reservation and binds the work read-only (`WORKSPACE_DISPATCH_READ_ONLY` for write-class tools).",
-      "enum": [
-        "read",
-        "write"
-      ]
     }
   }
 }
 ```
 
-Source: [`packages/uitstalie/workspace-tools/src/sessions.ts`](../packages/uitstalie/workspace-tools/src/sessions.ts)
+Source: [`packages/uitstalie/workspace-taskmanager/src/sessions.ts`](../packages/uitstalie/workspace-taskmanager/src/sessions.ts)
 
 ### `workspace_sessions_start`
 
-Start a new session in a workspace with a first task or a structured handover; requires access read or write.
+Start a new session in a workspace with a first task or a structured handover.
 
 ```json
 {
@@ -4688,20 +4471,12 @@ Start a new session in a workspace with a first task or a structured handover; r
     "reasoning_effort": {
       "type": "string",
       "description": "`start`/`append`/`prompt`: optional adapter-owned reasoning effort; requires `provider` and `model`."
-    },
-    "access": {
-      "type": "string",
-      "description": "Required by `run`, `start`, `append`, and `prompt`; no default. `write` acquires the workspace-root dispatch write reservation before delivery and refuses with `WORKSPACE_WRITE_RESERVED` when another Session holds it; `read` takes no reservation and binds the work read-only (`WORKSPACE_DISPATCH_READ_ONLY` for write-class tools).",
-      "enum": [
-        "read",
-        "write"
-      ]
     }
   }
 }
 ```
 
-Source: [`packages/uitstalie/workspace-tools/src/sessions.ts`](../packages/uitstalie/workspace-tools/src/sessions.ts)
+Source: [`packages/uitstalie/workspace-taskmanager/src/sessions.ts`](../packages/uitstalie/workspace-taskmanager/src/sessions.ts)
 
 ### `workspace_sessions_stop`
 
@@ -4732,7 +4507,7 @@ Stop a session with a scope (turn, work, all) without admitting new input.
 }
 ```
 
-Source: [`packages/uitstalie/workspace-tools/src/sessions.ts`](../packages/uitstalie/workspace-tools/src/sessions.ts)
+Source: [`packages/uitstalie/workspace-taskmanager/src/sessions.ts`](../packages/uitstalie/workspace-taskmanager/src/sessions.ts)
 
 ### `workspace_tasks`
 
@@ -4887,7 +4662,7 @@ Create, read, and update dispatch tasks and their receipts. `create` needs only 
 }
 ```
 
-Source: [`packages/uitstalie/workspace-tools/src/tasks.ts`](../packages/uitstalie/workspace-tools/src/tasks.ts)
+Source: [`packages/uitstalie/workspace-taskmanager/src/tasks.ts`](../packages/uitstalie/workspace-taskmanager/src/tasks.ts)
 
 ### `workspace_tasks_create`
 
@@ -4978,7 +4753,7 @@ Create a dispatch task from its brief.
 }
 ```
 
-Source: [`packages/uitstalie/workspace-tools/src/tasks.ts`](../packages/uitstalie/workspace-tools/src/tasks.ts)
+Source: [`packages/uitstalie/workspace-taskmanager/src/tasks.ts`](../packages/uitstalie/workspace-taskmanager/src/tasks.ts)
 
 ### `workspace_tasks_get`
 
@@ -5000,7 +4775,7 @@ Read one dispatch task with its receipts.
 }
 ```
 
-Source: [`packages/uitstalie/workspace-tools/src/tasks.ts`](../packages/uitstalie/workspace-tools/src/tasks.ts)
+Source: [`packages/uitstalie/workspace-taskmanager/src/tasks.ts`](../packages/uitstalie/workspace-taskmanager/src/tasks.ts)
 
 ### `workspace_tasks_list`
 
@@ -5042,7 +4817,7 @@ List the dispatch tasks of a workspace.
 }
 ```
 
-Source: [`packages/uitstalie/workspace-tools/src/tasks.ts`](../packages/uitstalie/workspace-tools/src/tasks.ts)
+Source: [`packages/uitstalie/workspace-taskmanager/src/tasks.ts`](../packages/uitstalie/workspace-taskmanager/src/tasks.ts)
 
 ### `workspace_tasks_receipt`
 
@@ -5105,7 +4880,7 @@ Append the executor receipt; cite the stateVersion or taskUpdatedAt a done recei
 }
 ```
 
-Source: [`packages/uitstalie/workspace-tools/src/tasks.ts`](../packages/uitstalie/workspace-tools/src/tasks.ts)
+Source: [`packages/uitstalie/workspace-taskmanager/src/tasks.ts`](../packages/uitstalie/workspace-taskmanager/src/tasks.ts)
 
 ### `workspace_tasks_update`
 
@@ -5151,9 +4926,183 @@ Move a dispatch task to another state or assignee.
 }
 ```
 
-Source: [`packages/uitstalie/workspace-tools/src/tasks.ts`](../packages/uitstalie/workspace-tools/src/tasks.ts)
+Source: [`packages/uitstalie/workspace-taskmanager/src/tasks.ts`](../packages/uitstalie/workspace-taskmanager/src/tasks.ts)
 
-The super agent, dispatch, and workspace-governance tools: reads are shared by every agent in a workspace, while dispatch and receipts check the caller role inside the tool. `ask_user_question_plus` refuses inside a turn another agent started.
+Task and message tools: task receipts are the only path to done; durable messages use at-least-once transport and Session inbox/log deduplication.
+
+<a id="deepseek-aidsh-workspace-file"></a>
+
+## `@deepseek-ai/dsh-workspace-file`
+
+### `read_inputs`
+
+Before any irreversible, production, or cross-session action, call this read-only tool to judge whether the user input is confirmed. Two rules govern the signal: silence never means agreement (a missing reply, a default option, or following your suggestion is unconfirmed), and strong pushback is the strongest negative signal (stop immediately, withdraw earlier confirmation, ask what was misunderstood). Clicking an option only authorizes; it never proves understanding. For irreversible work, only a restatement in the user's own words or independent evidence consistent with the plan counts as confirmation. The tool writes no state, changes no file, and blocks no other tool.
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "user_text": {
+      "type": "string",
+      "description": "The user message verbatim; do not paraphrase it."
+    },
+    "planned_action": {
+      "type": "string",
+      "description": "One line naming the heaviest action you plan (for example: change production service.py:172)."
+    },
+    "workspace": {
+      "type": "string",
+      "description": "Workspace id used for rules, records, and history; defaults to the caller's."
+    },
+    "history_hint": {
+      "type": "array",
+      "description": "Related session ids or document paths you already know.",
+      "items": {
+        "type": "string"
+      }
+    }
+  },
+  "required": [
+    "user_text",
+    "planned_action"
+  ]
+}
+```
+
+Source: [`packages/uitstalie/workspace-file/src/read-inputs.ts`](../packages/uitstalie/workspace-file/src/read-inputs.ts)
+
+The super-agent read_inputs advisor for workspace project facts.
+
+<a id="deepseek-aidsh-workspace-tools"></a>
+
+## `@deepseek-ai/dsh-workspace-tools`
+
+### `ask_user_question_plus`
+
+Ask the user a concise question when you need confirmation, a choice, or missing information before proceeding. When a non-super turn was started by another agent (a `[workspace_message]` or `[workspace_session]` header), this tool refuses: send the question to that Session with `workspace_message_send` instead, because the super agent is the only party that talks to the person. A super-agent turn always reaches the person.
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "questions": {
+      "type": "array",
+      "description": "Questions to ask the user before continuing.",
+      "items": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Stable id for this question; echoed in the answer."
+          },
+          "question": {
+            "type": "string",
+            "description": "The specific question to ask the user."
+          },
+          "header": {
+            "type": "string",
+            "description": "Optional short heading for the question, such as \"Confirm\" or \"Choose Mode\"."
+          },
+          "options": {
+            "type": "array",
+            "description": "Optional choices to show the user. If you recommend one, put it first and append \"(Recommended)\" to that label.",
+            "items": {
+              "type": "object",
+              "additionalProperties": true,
+              "properties": {
+                "label": {
+                  "type": "string",
+                  "description": "Short user-facing option label."
+                },
+                "description": {
+                  "type": "string",
+                  "description": "One sentence explaining the tradeoff or impact."
+                }
+              },
+              "required": [
+                "label"
+              ]
+            }
+          },
+          "multi_select": {
+            "type": "boolean",
+            "description": "Whether the user may select more than one option. Defaults to false."
+          }
+        },
+        "required": [
+          "id",
+          "question"
+        ]
+      }
+    }
+  },
+  "required": [
+    "questions"
+  ]
+}
+```
+
+Source: [`packages/uitstalie/workspace-tools/src/ask.ts`](../packages/uitstalie/workspace-tools/src/ask.ts)
+
+### `workspace_records`
+
+Read or maintain the workspace project records under `.dsh/projects/`: `terms.md` (the workspace terminology source, one `- term → target｜证据：evidence｜确认：YYYY-MM-DD` line each) and three generated projections (`decisions.md`, `state.md`, `outputs.md`). `read` returns one document or reports it absent; `append`/`upsert` writes one term; `sync` explicitly rebuilds the three projections from their true sources (the decision ledger, state cards, task receipts, artifacts), overwriting hand edits and reporting drift. True-source writes never refresh projections automatically. Files stay out of version control through `.dsh/.gitignore`.
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "action": {
+      "type": "string",
+      "description": "`read` a document, `append`/`upsert` a term, or `sync` the projections.",
+      "enum": [
+        "read",
+        "append",
+        "upsert",
+        "sync"
+      ]
+    },
+    "file": {
+      "type": "string",
+      "description": "`read`: which project document to read; defaults to `terms`.",
+      "enum": [
+        "terms",
+        "decisions",
+        "state",
+        "outputs"
+      ]
+    },
+    "term": {
+      "type": "string",
+      "description": "`append`/`upsert`: the settled term."
+    },
+    "target": {
+      "type": "string",
+      "description": "`append`/`upsert`: the object the term points at."
+    },
+    "evidence": {
+      "type": "string",
+      "description": "`append`/`upsert`: the evidence locating the object."
+    },
+    "confirmed": {
+      "type": "string",
+      "description": "`append`/`upsert`: the confirmation date `YYYY-MM-DD`, optionally a session/seq."
+    },
+    "workspace": {
+      "type": "string",
+      "description": "Workspace id; defaults to the caller's."
+    }
+  },
+  "required": [
+    "action"
+  ]
+}
+```
+
+Source: [`packages/uitstalie/workspace-tools/src/projects.ts`](../packages/uitstalie/workspace-tools/src/projects.ts)
+
+workspace_records and ask_user_question_plus; task, message, session, and read_inputs tools belong to the split plugins.
 
 <a id="deepseek-aidsh-token-calculator"></a>
 
@@ -5401,6 +5350,10 @@ When you need to add, adjust, or modify content in AGENTS.md or .dsh/, use this 
 {
   "type": "object",
   "properties": {
+    "all": {
+      "type": "boolean",
+      "description": "Return the fixed self-review rules. Cannot be combined with list, help, item, or params."
+    },
     "list": {
       "type": "boolean",
       "description": "Return the available validation items with their names, owners, and descriptions."
@@ -5422,7 +5375,7 @@ When you need to add, adjust, or modify content in AGENTS.md or .dsh/, use this 
 
 Source: [`packages/uitstalie/refresh/src/index.ts`](../packages/uitstalie/refresh/src/index.ts)
 
-FWK refresh: one read-only agent tool with list (validation items: names, owners, descriptions), help (name, owner, description, parameters, writing rules), and item routing. The built-in project_overview item validates AGENTS.md and .dsh/workspace/index.md with P1-P9 mechanical format lint and link-target existence probes, never generates or modifies documents, and returns only status and message.
+FWK refresh: one read-only agent tool with all (fixed self-review rules), list (validation-item names, owners, descriptions), help (item parameters and writing rules), and item routing. The all response does not read or modify workspace documents. The built-in project_overview item validates AGENTS.md and .dsh/workspace/index.md with P1-P9 mechanical format lint and link-target existence probes, never generates or modifies documents, and returns only status and message.
 
 <a id="deepseek-aidsh-models-dev"></a>
 

@@ -60,7 +60,6 @@ interface Seen { args: unknown[]; hosts: (ToolHostTarget | undefined)[] }
 function probe(ctx: Context, name: string, host?: 'bound' | 'explicit'): Seen & { callbacks: [string, unknown][] } {
   const seen = { args: [] as unknown[], hosts: [] as (ToolHostTarget | undefined)[], callbacks: [] as [string, unknown][] }
   ctx.tools.register(defineTool({
-    lease: 'exempt',
     name, description: name, parameters: { path: { type: 'string' } }, ...host === undefined ? {} : { host },
     output: {
       schema: { type: 'string' },
@@ -85,7 +84,6 @@ function probe(ctx: Context, name: string, host?: 'bound' | 'explicit'): Seen & 
 function raw(name: string, parameters: Record<string, unknown>, host?: 'bound'): ToolDefinition & { args: unknown[] } {
   const args: unknown[] = []
   const base: ToolDefinition = {
-    lease: 'exempt',
     name, description: name, parameters, ...host === undefined ? {} : { host },
     output: { schema: { type: 'null' }, render: () => [] },
     execute: (value: unknown) => { args.push(value); return Promise.resolve(null) },

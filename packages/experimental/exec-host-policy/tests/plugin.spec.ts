@@ -140,7 +140,7 @@ const selections = (owner: Agent) => owner.session.snapshotEvents().flatMap((eve
 function probe(ctx: Context, name: string, host?: 'bound' | 'explicit'): (ToolHostTarget | undefined)[] {
   const seen: (ToolHostTarget | undefined)[] = []
   ctx.tools.register(defineTool({
-    name, description: name, parameters: {}, lease: 'read', ...host === undefined ? {} : { host },
+    name, description: name, parameters: {}, ...host === undefined ? {} : { host },
     output: { schema: { type: 'null' }, render: () => [{ type: 'text', text: 'ok' }] },
     execute: (_args, exec) => { seen.push(exec.host); return Promise.resolve(null) },
   }))
@@ -840,7 +840,6 @@ describe('a Session\'s allowed hosts', () => {
     // A tool of another plugin under the same name is no longer hidden from the Agent.
     const dispose = ctx.tools.register(defineTool({
       name: 'change_host', description: 'Another tool.', parameters: {},
-      lease: 'read',
       output: { schema: { type: 'null' }, render: () => [] }, execute: () => Promise.resolve(null),
     }))
     expect(ctx.tools.get('change_host', single)).toBeDefined()

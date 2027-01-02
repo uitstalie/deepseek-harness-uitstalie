@@ -47,6 +47,17 @@ const INDEX_VALID = [
   '',
 ].join('\n')
 
+const ALL_RULES_TEXT = [
+  '审查所有的面向agent的非结构化文本，包括项目设计文档，AGENTS.md或者CLAUDE.md，.dsh/下面的所有文档，找到那些可以被替换为固定测试项，代码，规范脚本，lint等的内容，然后通过评估证明那些文本是真的必要且符合当前现状的文本，应该被留在相关文档中。',
+  '首先列出当前的所有文档的清单。记录其文字数量（而非token数量），并将按照以下方面进行分类',
+  '1需要被删除的信息，包括错误引导，过期信息，重复信息，不符合现状的描述文档等',
+  '2.可以被转换为测试和脚本的信息，比如代码规范，写作规范，校验规则，固定化动作，等等',
+  '3.不可简化的信息，比如文笔规则，这种就无法转化为具体的脚本或者lint,但是是非常重要的信息，等等',
+  '4.矛盾信息，比如拧巴的记忆文档，历史和现状冲突的信息，等等',
+  '',
+  '对于这些信息，列出你认为的判断和做法，然后以表格的形式交付给用户让用户判断是否进行操作。',
+].join('\n')
+
 class TestWorkspace {
   readonly createdAt = new Date().toISOString()
   readonly defaultEnvironmentId: EnvironmentId
@@ -217,11 +228,36 @@ async function snapshot(rootDir: string): Promise<string[]> {
 }
 
 describe('refresh shell', () => {
+  test('subagents can inspect and validate only their own workspace without writes', async () => {
+    await writeValidDocs()
+    await mount()
+    const child = await ctx!.agents.create({
+      sessionId: SessionId('refresh-child'),
+      meta: { parentSession: root.id, origin: 'subagent', delegationDepth: 1, cwd: projectB },
+    })
+    try {
+      expect(root.role).toBe('agent')
+      expect(child.agent.role).toBe('subagent')
+      expect(ctx!.tools.schemas(child.agent).map(tool => tool.name)).toContain('refresh')
+      const before = await Promise.all([snapshot(project), snapshot(projectB)])
+      expect(text(await call({ all: true }, child.agent))).toBe(ALL_RULES_TEXT)
+      const item = 'project_overview'
+      expect(valueOf(await call({ list: true }, child.agent))).toMatchObject({ kind: 'list' })
+      expect(valueOf(await call({ help: true, item }, child.agent))).toMatchObject({ kind: 'help', item: { name: item } })
+      expect(valueOf(await call({ item }, child.agent))).toMatchObject({ status: 'needs_changes' })
+      expect(valueOf(await call({ item }))).toMatchObject({ status: 'ok' })
+      expect(await Promise.all([snapshot(project), snapshot(projectB)])).toEqual(before)
+    } finally {
+      await child.dispose()
+    }
+  })
+
   test('list and help report validation items without reading or writing state', async () => {
     await mount()
     const before = await snapshot(project)
     const list = valueOf<Record<string, unknown>>(await call({ list: true }))
     expect(list['kind']).toBe('list')
+    expect(valueOf<Record<string, unknown>>(await call({ all: false, list: true }))['kind']).toBe('list')
     expect(list['total']).toBe(1)
     const items = asArray(list['items']).map(asRecord)
     expect(items).toEqual([expect.objectContaining({ name: 'project_overview', owner: 'FWK' })])
@@ -242,6 +278,43 @@ describe('refresh shell', () => {
     expect((await call({ help: true, item: 'missing_item' })).isError).toBe(true)
     expect((await call({ list: true, item: 'project_overview' })).isError).toBe(true)
     expect((await call({})).isError).toBe(true)
+  })
+
+  test('all returns the fixed rules verbatim without reading or writing workspace files', async () => {
+    const stateText = '{ not json\n'
+    await write('.dsh/state.json', stateText)
+    await mount()
+    const before = await snapshot(project)
+    const readBytes = vi.spyOn(ctx!.fs, 'readBytes')
+    const readText = vi.spyOn(ctx!.fs, 'readText')
+    const writeText = vi.spyOn(ctx!.fs, 'writeText')
+
+    const result = await call({ all: true })
+    expect(result.isError).toBe(false)
+    expect(text(result)).toBe(ALL_RULES_TEXT)
+    expect(valueOf<Record<string, unknown>>(result)).toEqual({ kind: 'all', message: ALL_RULES_TEXT })
+    expect(readBytes).not.toHaveBeenCalled()
+    expect(readText).not.toHaveBeenCalled()
+    expect(writeText).not.toHaveBeenCalled()
+    expect(await snapshot(project)).toEqual(before)
+    expect(await readFile(join(project, '.dsh/state.json'), 'utf8')).toBe(stateText)
+  })
+
+  test('all rejects every other refresh parameter', async () => {
+    await mount()
+    const conflicts: Record<string, unknown>[] = [
+      { list: false },
+      { list: true },
+      { help: true },
+      { item: 'project_overview' },
+      { params: { files: [] } },
+    ]
+    for (const conflict of conflicts) {
+      const result = await call({ all: true, ...conflict })
+      expect(result.isError).toBe(true)
+      expect(result.isError && result.error.info).toMatchObject({ name: 'ToolArgsError', code: 'INVALID_ARGS' })
+      expect(text(result)).toContain('all cannot be combined')
+    }
   })
 
   test('missing documents report needs_changes with each missing target named', async () => {

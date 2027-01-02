@@ -53,7 +53,6 @@ async function mount(handles: string[], separator = '_'): Promise<Context> {
 function probe(ctx: Context, name: string, host?: 'bound' | 'explicit'): (ToolHostTarget | undefined)[] {
   const seen: (ToolHostTarget | undefined)[] = []
   ctx.tools.register(defineTool({
-    lease: 'exempt',
     name, description: `Tool ${name}.`, parameters: { path: { type: 'string' } }, ...host === undefined ? {} : { host },
     output: { schema: { type: 'null' }, render: () => [] },
     execute: (_args, exec) => { seen.push(exec.host); return Promise.resolve(null) },

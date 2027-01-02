@@ -43,6 +43,8 @@
 - definition: deepseek-v4-flash
 - term: Tool calls
 - definition: "1"
+- term: Subtool calls
+- definition: "2"
 - term: Result
 - definition:
   - button "Assistant Message"

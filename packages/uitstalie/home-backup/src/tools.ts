@@ -37,7 +37,6 @@ export interface HomeBackupToolSettings {
  */
 export function homeBackupTool(settings: HomeBackupToolSettings): ToolDefinition {
   return defineTool({
-    lease: 'exempt',
     name: HOME_BACKUP_TOOL_NAME,
     description:
       'Inspect and operate the Harness home backup destination configured for this host. Actions: '

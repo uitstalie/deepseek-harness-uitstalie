@@ -4,7 +4,6 @@
  */
 
 export { apply, Config, inject, name } from './api.ts'
-export type { LeaseClass, LeaseGuardOptions, WorkspaceLeaseGuard } from './lease.ts'
 export type * from './api.ts'
 export type * from './records.ts'
 export type { CancelDispatchTaskInput, WorkspaceTasksService } from './service.ts'

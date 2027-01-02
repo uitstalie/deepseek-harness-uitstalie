@@ -3,8 +3,8 @@
 # After editing either side, bring the other along and re-record with:
 #   pnpm run verify-translation-pairing --write docs/design/v4.5/README.md
 /v4-5-design:
-  en: 981a7da6c62ad12d
-  zh: 5446bca6445934b8
+  en: d27724cd8cf636e9
+  zh: 193ec9e50f1facf7
 /v4-5-design/optimization-items:
   en: 841086cc60dc0367
   zh: 7e3b3691d4c7e525
@@ -30,17 +30,17 @@
   en: e925f836218de211
   zh: 09cfc10ef9745f3f
 /v4-5-design/design-evaluations/dispatch-control-and-operating-overview:
-  en: f275bb10c6aebb29
-  zh: 922d2ad0185eef0b
+  en: 4755af968fe7e664
+  zh: 719b596f65e48c06
 /v4-5-design/design-evaluations/workspace-file-and-workspace-taskmanager-split:
-  en: 3d966516b821b1b6
-  zh: 7bb2e5bb9aca0171
+  en: 80b4d55ba8b33237
+  zh: bb59aa238991bb50
 /v4-5-design/design-evaluations/code-lint-rules-and-tool:
   en: 498e26886fe28cd0
   zh: a3563cb70d32c53d
 /v4-5-design/design-evaluations/fwk-refresh-tool-design:
-  en: 7c283fc7074fae39
-  zh: 7e719075af7a1b6b
+  en: fd0730bfbf70fd24
+  zh: c8d36a3bf8bb021b
 /v4-5-design/design-evaluations/tool-first-fwk-redesign:
   en: fc9807b21dd8547a
   zh: 1be6890d86cfdbaf

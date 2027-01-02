@@ -278,7 +278,6 @@ export function presentGrepResult(
 export function applyGrepTool(ctx: Context, caps: GrepToolCaps): void {
   const searchExecHost = createExecHostSearch(ctx)
   const tool = defineTool({
-    lease: 'read',
     name: 'grep',
     guidance: {
       order: 'TOOL_GREP',

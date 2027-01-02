@@ -433,7 +433,6 @@ function presentEditorCall(args: {
 function registerStrReplaceEditor(ctx: Context, config: ResolvedConfig): void {
   const policy = new MutationPolicy(ctx)
   ctx.tools.register(defineTool({
-    lease: 'write',
     name: 'str_replace_editor',
     description: config.description,
     parameters: {

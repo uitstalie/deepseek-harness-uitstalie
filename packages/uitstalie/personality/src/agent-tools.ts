@@ -167,7 +167,6 @@ interface CandidateRequest {
  */
 export function personalityAnalyzeTool(ctx: Context, store: PersonalityProposalStore): ToolDefinition {
   return defineTool({
-    lease: 'read',
     name: 'personality_analyze',
     description:
       'Read session records and return evidence-backed personality candidates. Read-only: it never writes '
@@ -259,7 +258,6 @@ export function personalityApplyTool(
   refresh: (agent: Agent) => Promise<void>,
 ): ToolDefinition {
   return defineTool({
-    lease: 'exempt',
     name: 'personality_apply',
     description:
       'Work on the global PERSONALITY.md or WRITING_RULES.yaml. Pass exactly one of candidates or writingRules. '

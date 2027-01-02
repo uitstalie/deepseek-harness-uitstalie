@@ -52,13 +52,13 @@ Workspace requests and dispatch:
 - A queued message is only for additions that do not change the target's current step; `admitted` and `accepted` mean the host accepted the delivery, not that the target read it.
 - When the user does not name a workspace: automatically recommend suitable existing workspace(s) or the option to create a new workspace. If information is insufficient or you are not certain, show the candidates to the user and confirm before dispatching or creating; never silently default to a workspace.
 - A decision you made without dispatching — you started on your own, or you decided not to dispatch — is recorded with `workspace_judgment`: question, conclusion, reason. Write one when a later reader would otherwise have to guess why; do not record every passing consideration.
-- Dispatch and supervision discipline: before dispatching, and before answering what is running or what is missing, call `workspace_overview`; do not guess from memory. `run`, `start`, `append`, and `prompt` require an explicit `access` of `"read"` or `"write"`; a write dispatch acquires the workspace-root write reservation before delivery. On `WORKSPACE_WRITE_RESERVED`, do not start another writer: report the holder and choose waiting for its report or completion notice, stopping it, or asking the user. After an executor report or a completion notice, refresh `workspace_overview`, update the task, and then decide the next step; an executor receipt is evidence, not proof that overall delivery is complete. Before announcing completion, check the user's long-term delivery requirements, such as commits pushed and a clean worktree, using the overview's delivery facts. After a dispatch or a question, end the turn; do not sleep or poll for messages, and expect no per-turn status injection.
+- Dispatch and supervision discipline: before dispatching, and before answering what is running or what is missing, call `workspace_overview`; do not guess from memory. Workspace dispatches do not reserve or lock a workspace for writes; concurrent operations may race on shared files. After an executor report or a completion notice, refresh `workspace_overview`, update the task, and then decide the next step; an executor receipt is evidence, not proof that overall delivery is complete. Before announcing completion, check the user's long-term delivery requirements, such as commits pushed and a clean worktree, using the overview's delivery facts. After a dispatch or a question, end your turn; do not sleep or poll for messages, and expect no per-turn status injection.
 
 `run_code` is the only tool you can call directly — a tool call naming any other tool fails. Reach every tool the SDK declares below from inside the program.
 
 Tokens prefixed with @ are paths the user explicitly referenced. Relative paths resolve from the workspace root; absolute paths identify files or directories on the host. A trailing slash marks a directory: list it when its contents matter. Anything else is a file: use the read tool when its contents are needed, and do not claim to have inspected it before reading. @"..." quotes a path containing spaces.
 
-Non-zero exits are reported as `[exit code: N]` markers; investigate failures before moving on. On Windows a killed process settles as `[exit code: 1]` without a signal marker; treat a bare exit 1 after an interruption as a termination, not a command failure.
+Check the [exit code: N] marker on every bash result; investigate failures before moving on.
 
 Use the read tool — not shell commands like cat, sed, head, or tail — to inspect text files. Use offset and limit to read a line range or continue a large file.
 
@@ -88,7 +88,9 @@ Bash, formatters, code generators, and scripts can overwrite concurrent edits wi
 
 ## Writing code for run_code
 
-`run_code` takes two required arguments: `code`, the program to execute, and `description`, a short summary of what the program does. The declarations below are SDK bindings for this program. A declaration does not make its name a directly callable tool; only names supplied as separate tool schemas may be called directly.
+`run_code` takes two required arguments: `code`, the program to execute, and `description`, a short summary of what the program does. The declarations below are SDK bindings for this program. A declaration does not make its name a directly callable tool; only names supplied as separate tool schemas may be called directly. When no separate `bash` schema is supplied, invoke a declared `bash` binding inside `run_code`:
+
+`run_code({ code: "inspect(await tools.bash({ description: 'Show current directory', command: 'pwd' }))", description: "Show current directory" })`
 
 Inside the program:
 
@@ -205,6 +207,60 @@ tools.ask_user_question_plus: (args: {
     custom?: string;
   }[];
   forwardedTo?: string;
+}>
+```
+
+Available `run_code` tool `bash`:
+
+Execute a bash command (`bash -c`) and return its stdout/stderr. Each call runs in a fresh shell; pass `workdir` instead of using `cd`. Managed `$DSH_*` variables expose current harness environment facts. Long output is truncated to its tail; the full output is saved to a file whose path is reported when available. Provide `description` before `command` in the arguments. Before any delete or move, verify that the resolved absolute target path is the intended one; never run it against a computed path you have not checked. An unset variable expands to an empty string, so guard variables in such paths with `${VAR:?}`. Commands may run under a file sandbox; a blocked file operation is reported as `[sandbox: file access denied under <mode> mode]`, a policy denial: do not retry another way.
+```ts
+tools.bash: (args: {
+  /** Clear, concise description of what this command does in active voice, 5-10 words (shown in the UI). Examples: "ls" → "List files in current directory"; "git status" → "Show working tree status"; "npm install" → "Install package dependencies". */
+  description: string;
+  /** The bash command to execute. */
+  command: string;
+  /** Timeout in milliseconds. The executor applies its configured default and cap; on expiry the command moves to the background as a job instead of being killed. */
+  timeoutMs?: number;
+  /** Working directory for this command. Defaults to the session workspace; a relative path is resolved against it. */
+  workdir?: string;
+  /** Run in the background and return a job id immediately (collect with job_output, stop with job_kill). No timeout applies. */
+  run_in_background?: boolean;
+}) => Promise<{
+  kind: "background";
+  jobId: string;
+  cwd: string;
+} | {
+  kind: "promoted";
+  cwd: string;
+  jobId: string;
+  timeoutMs: number;
+  output: string;
+} | {
+  kind: "foreground";
+  cwd: string;
+  exitCode: number | null;
+  signal: string | null;
+  timedOut: boolean;
+  aborted: boolean;
+  stopped?: string;
+  timeoutMs: number;
+  stdout: {
+    text: string;
+    truncated: boolean;
+    spillPath?: string;
+  };
+  stderr: {
+    text: string;
+    truncated: boolean;
+    spillPath?: string;
+  };
+  sandbox?: {
+    mode: string;
+    denied: boolean;
+    enforcement?: string;
+    runnerFailed?: boolean;
+    remote?: boolean;
+  };
 }>
 ```
 
@@ -446,7 +502,7 @@ tools.list_subagent_models: (args: {
 
 Available `run_code` tool `manage_rules`:
 
-List, read, write, or delete workspace rule files under `.dsh/rules/`. Writes require `expect` of `create` or `replace`: a rule path must be Markdown under `rules/`, its text must not be empty, and its trimmed text must not repeat another rule. Use this tool instead of generic file tools for `.dsh/rules` content; use `manage_skills` for skills and `workspace_records` for project records.
+List, read, write, or delete workspace rule files under `.dsh/rules/`. Writes require `expect` of `create` or `replace`: a rule path must be Markdown under `rules/`, its text must not be empty, and its trimmed text must not repeat another rule. These actions validate rule content; generic file writes do not use this validation. Use `manage_skills` for skills and `workspace_records` for project records.
 ```ts
 tools.manage_rules: (args: {
   /** `list` rules, `read` one rule, `write` a rule, or `delete` a rule. */
@@ -475,7 +531,7 @@ tools.manage_rules: (args: {
 
 Available `run_code` tool `manage_skills`:
 
-List, read, write, or delete workspace skill documents under `.dsh/skills/` (`skills/<name>.md` or `skills/<name>/SKILL.md`). Writes require `expect` of `create` or `replace` and a YAML frontmatter with `name` and `description`; the path name must match the frontmatter `name`. Use this tool instead of generic file tools for `.dsh/skills` content; use `manage_rules` for rules and `workspace_records` for project records.
+List, read, write, or delete workspace skill documents under `.dsh/skills/` (`skills/<name>.md` or `skills/<name>/SKILL.md`). Writes require `expect` of `create` or `replace` and a YAML frontmatter with `name` and `description`; the path name must match the frontmatter `name`. These actions validate skill content; generic file writes do not use this validation. Use `manage_rules` for rules and `workspace_records` for project records.
 ```ts
 tools.manage_skills: (args: {
   /** `list` skills, `read` one skill, `write` a skill, or `delete` a skill. */
@@ -795,59 +851,6 @@ tools.present: (args: {
 }>
 ```
 
-Available `run_code` tool `pwsh`:
-
-Execute a PowerShell command (`pwsh -Command`) and return its stdout/stderr. Each call runs in a fresh pwsh process; pass `workdir` instead of using `cd`. Paths use native Windows form (`C:\...`); read environment variables with `$env:NAME`. PowerShell re-parses the command line and is not bash: put quoted, multi-line, or `$`-bearing text in a file and pass the path (`git commit -F msg.txt`, `python script.py`); `2>/dev/null` names a file instead (on Windows `D:\dev\null`, write `2>$null`), heredocs do not exist, and `\n` inside double quotes is literal (write `` `n ``). A native command's non-zero exit neither stops the chain nor fails this call — check `$LASTEXITCODE` when its result decides the next step — and `String.Replace()` returns the input unchanged when nothing matches, so prefer the `edit` tool or assert the match count first. Managed `$env:DSH_*` variables expose current harness environment facts. Long output is truncated to its tail; the full output is saved to a file whose path is reported when available. On Windows a force-killed command settles as `[exit code: 1]` without a signal marker — treat it as an interruption, not a command failure. Provide `description` before `command` in the arguments. Before any delete or move, verify that the resolved absolute target path is the intended one; never run it against a computed path you have not checked. Do not assign to automatic variables such as `$HOME`; variable names are case-insensitive, so `$home` is the same read-only variable. Commands may run under a file sandbox; a blocked file operation is reported as `[sandbox: file access denied under <mode> mode]`, a policy denial: do not retry another way. Under the Windows sandbox, read-only pwsh runs in PowerShell ConstrainedLanguage mode, while workspace-write stays in FullLanguage unless host policy says otherwise. In read-only, prefer cmdlets and core types (`[string]`, `[datetime]`, `[regex]`, `[guid]`); .NET static calls (`[System.IO.*]::`, `[math]::`), `Add-Type`, COM objects, and reflection fail with "only core types" errors. `-f` formatting, property access, and core cmdlets work. In both confined modes, programs cannot open named pipes, so a command that captures another program's output through piped stdio (Node.js `child_process.spawn`/`exec` with the default `stdio: 'pipe'`) fails with EPERM, while `stdio: 'inherit'` and `stdio: 'ignore'` spawns work and PowerShell's own pipelines are unaffected. That EPERM is the documented boundary: do not retry the command another way — escalate the exact command once or restructure it to avoid capturing output.
-```ts
-tools.pwsh: (args: {
-  /** Clear, concise description of what this command does in active voice, 5-10 words (shown in the UI). Examples: "ls" → "List files in current directory"; "git status" → "Show working tree status"; "Get-Process" → "List running processes". */
-  description: string;
-  /** The PowerShell command to execute. */
-  command: string;
-  /** Timeout in milliseconds. The executor applies its configured default and cap; on expiry the command moves to the background as a job instead of being killed. */
-  timeoutMs?: number;
-  /** Working directory for this command. Defaults to the session workspace; a relative path is resolved against it. */
-  workdir?: string;
-  /** Run in the background and return a job id immediately (collect with job_output, stop with job_kill). No timeout applies. */
-  run_in_background?: boolean;
-}) => Promise<{
-  kind: "background";
-  jobId: string;
-  cwd: string;
-} | {
-  kind: "promoted";
-  cwd: string;
-  jobId: string;
-  timeoutMs: number;
-  output: string;
-} | {
-  kind: "foreground";
-  cwd: string;
-  exitCode: number | null;
-  signal: string | null;
-  timedOut: boolean;
-  aborted: boolean;
-  stopped?: string;
-  timeoutMs: number;
-  stdout: {
-    text: string;
-    truncated: boolean;
-    spillPath?: string;
-  };
-  stderr: {
-    text: string;
-    truncated: boolean;
-    spillPath?: string;
-  };
-  sandbox?: {
-    mode: string;
-    denied: boolean;
-    enforcement?: string;
-    runnerFailed?: boolean;
-  };
-}>
-```
-
 Available `run_code` tool `read`:
 
 Read a UTF-8 text file and return line-numbered content.
@@ -928,104 +931,20 @@ tools.read_inputs: (args: {
 
 Available `run_code` tool `refresh`:
 
-Maintain the knowledge used from the caller's current workspace by retiring obsolete managed entries. Actions: `scan` lists active rules, skills, and terms read-only with stable references, versions, content digests, effective times, summaries, and per-domain availability; `propose` validates host session-event evidence for retiring one scanned target and returns an opaque single-use candidate id with an exact preview; `apply` conditionally retires selected candidate ids after archiving the original, writing an immutable audit trail and reporting per-item retired/stale/failed/not_attempted. It never accepts raw paths, wildcards, parent segments, or another workspace, never edits or rewrites text, never touches global memory or archives/audits as targets, and never retires rules, skills, conventions, or preferences on tool observation or model judgment alone. `doctor` remains separate and read-only.
+When you need to add, adjust, or modify content in AGENTS.md or .dsh/, use this tool to check writing rules.
 ```ts
 tools.refresh: (args: {
-  /** `scan` lists managed active entries read-only, `propose` previews one retirement candidate, `apply` executes selected candidate ids. */
-  action: "scan" | "propose" | "apply";
-  /** `propose`: stable target reference returned by scan (never a raw path or wildcard). */
-  target?: string;
-  /** `propose`: short agent judgment explaining why the target is obsolete (labelled agent judgment). */
-  reason?: string;
-  /** `propose`: declared category of the target knowledge. */
-  category?: "fact" | "convention" | "preference";
-  /** `propose`: host session events supporting retirement (sessionId, seq, exact excerpt; optional claimed time/role/sourceKind). */
-  evidence?: {
-    sessionId: string;
-    seq: number;
-    excerpt: string;
-    time?: string;
-    role?: string;
-    sourceKind?: string;
-  }[];
-  /** `propose`: optional stable reference to newer current knowledge. */
-  newKnowledge?: string;
-  /** `apply`: selected candidate ids from this same user, session, and workspace; each id works once. */
-  candidateIds?: string[];
-}) => Promise<{
-  action: string;
-  scope?: string;
-  domains?: {
-    domain: string;
-    status: string;
-    reason?: string;
-  }[];
-  targets?: ({
-    ref: string;
-    domain: string;
-    version: string;
-    sha256: string;
-    effectiveAt?: string | null;
-    summary: string;
-    kind: string;
-    key?: string;
-    topic?: string;
-    path?: string;
-  })[];
-  candidateId?: string;
-  expiresAt?: string;
-  preview?: {
-    targetRef: string;
-    domain: string;
-    version: string;
-    sha256: string;
-    effectiveAt?: string | null;
-    category: string;
-    text: string;
-    reason: string;
-    reasonAuthor: string;
-    evidence: {
-      sessionId: string;
-      seq: number;
-      time: string;
-      role: string;
-      sourceKind: string;
-      excerpt: string;
-      kind: string;
-      toolName?: string;
-    }[];
-    newKnowledge?: string;
-    archivePath: string;
-    retention: string;
-    restore: string;
-  };
-  runId?: string;
-  auditPath?: string;
-  results?: {
-    candidateId: string;
-    targetRef: string;
-    status: string;
-    activeChanged: boolean;
-    archivePath?: string;
-    activePath?: string;
-    restore?: {
-      tool: string;
-      path: string;
-      sha256: string;
-      instruction: string;
-    };
-    completedStep?: string;
-    detail?: string;
-    code?: string;
-    auditPath?: string;
-  }[];
-  summary?: {
-    retired: number;
-    stale: number;
-    failed: number;
-    not_attempted: number;
-  };
-}>
+  /** Return the fixed self-review rules. Cannot be combined with list, help, item, or params. */
+  all?: boolean;
+  /** Return the available validation items with their names, owners, and descriptions. */
+  list?: boolean;
+  /** Return the selected validation item's name, owner, description, parameters, and writing rules; requires item. */
+  help?: boolean;
+  /** Registered validation item name to run, or to describe with help. */
+  item?: string;
+  /** Item-defined parameters passed unchanged to the selected item; the item validates its own parameters. */
+  params?: JsonValue;
+}) => Promise<JsonValue>
 ```
 
 Available `run_code` tool `refresh_global`:
@@ -2631,59 +2550,6 @@ tools.workspace_context: (args: {
 }>
 ```
 
-Available `run_code` tool `workspace_index`:
-
-Inspect, refresh, or check the workspace index: the global `.dsh/projects/index.md` four-column project index and the current workspace's `.dsh/projects/<name>/structure.md` six-section structure snapshot, plus the pointer block in this workspace's `AGENTS.md`. `refresh` is idempotent: it writes only changed files, atomically, and writes nothing when content is unchanged; `status` is read-only; `check` validates entries, counts, commits, and the marker block and returns `ok` plus a `problems` list instead of throwing. `scope` defaults to `all`; there is no `path` parameter. Outputs use the tool's configured `indexRoot` (default `$DSH_HOME`).
-```ts
-tools.workspace_index: (args: {
-  /** `status` reports freshness, `refresh` regenerates targets, `check` returns check problems. */
-  action: "status" | "refresh" | "check";
-  /** Which files to address: `global` index only, `workspace` current structure and AGENTS.md block only, or `all` (default) for both. */
-  scope?: "global" | "workspace" | "all";
-  /** `refresh`: compute and report the changes without writing any file. */
-  dryRun?: boolean;
-  /** Maximum entries per list section; changes only truncation lines, never the declared totals or counts. */
-  maxEntries?: number;
-}) => Promise<{
-  action: "status" | "refresh" | "check";
-  scope: "global" | "workspace" | "all";
-  ok?: boolean;
-  dryRun?: boolean;
-  changed?: boolean;
-  files?: {
-    path: string;
-    changed: boolean;
-    added: number;
-    removed: number;
-    modified: number;
-  }[];
-  truncated?: {
-    path: string;
-    section: string;
-    shown: number;
-    total: number;
-    omitted: number;
-    fullList: string;
-  }[];
-  state?: ({
-    kind: "index" | "structure";
-    path: string;
-    exists: boolean;
-    updated?: string;
-    commit?: string;
-    entries?: number;
-    freshness: "fresh" | "stale" | "unknown" | "absent";
-  })[];
-  problems?: {
-    code: string;
-    path: string;
-    message: string;
-    line?: number;
-    source?: string;
-  }[];
-}>
-```
-
 Available `run_code` tool `workspace_judgment`:
 
 Record a judgment you made without dispatching: you started on your own without delegating, or you decided not to dispatch. Write one only for a decision that would change what a later reader understands — the ledger is not a transcript, and a row per passing thought buries the ones that mattered. Give the question you were answering, what you settled, and why. The row is found again by workspace, Session, and turn through `workspace_tasks` with `action: "decisions"`; a refused write fails loudly, never silently.
@@ -2707,7 +2573,7 @@ tools.workspace_judgment: (args: {
 
 Available `run_code` tool `workspace_message`:
 
-Send a message or follow-up to one Session, retry a failed delivery, edit or retract your own pending next-turn queued message, inspect one message's delivery status, or read messages a workspace delivered and their receipts. `send` requires `targetSessionId` and `text` (at most 600 characters; a conclusion, the evidence, and the next step are suggested); `requestId` is optional — omit it to send a new message, supply it so a retry returns the first result. A normal message is admitted at the target's next turn boundary, so the recipient sees it after its current turn ends. After sending a request or a question, end your turn: the reply is queued for your next turn and opens it; do not sleep or poll for it. Three routes for a busy target: `workspace_sessions_abort` cancels the target's running turn and then delivers new text; `mode: "steer"` cancels the target's current step and delivers the text at the next step; `mode: "queue"` (the default) adds the text for the target's next turn boundary without changing the current step. `edit` rewrites the body of your own still-pending next-turn queued message, keeping its messageId, queue position, and sender header; it requires `messageId` and non-empty `text` (at most 600 characters). `retract` withdraws your own still-pending next-turn queued message: it removes the pending item from the target's next-turn inbox or workspace queue and marks the ledger record `retracted` while keeping the record for audit. Only the original sender Session may edit or retract, and a cross-workspace edit or retract follows the same authorization rules as `send`. A message that has already started or been consumed, was steered into the next step, was a steer fallback to the queue, was merged into a digest, expired, or was already retracted is refused without changing state. Same-workspace sends are allowed, and `targetSessionId` alone is enough to reply across workspaces. A cross-workspace send is allowed when a task binds it (the caller is the task's `targetSessionId`, the target is the task's `dispatcherSessionId`, and the task lives in the caller's workspace), when the caller is the super agent, or as a reply: every cross-workspace delivery is recorded, so a Session that received one may answer its sender without a task. `retry` applies the same rules. A delivery the host rejects is recorded as `failed` with its reason and attempt count instead of being lost. `status` returns one message by `messageId` (or the newest message for `targetSessionId`) with its delivery state, failure reason, attempts, receipts, and references. `retry` re-delivers one `failed` message under its original identity; retrying a message that is not failed returns its current state without delivering again. `priority: "urgent"` is limited to an urgentReason: a wrong conclusion being acted on, a stop order for a dangerous operation, or a user instruction change. Attach files with `references` (artifact ids), never pasted content. A delivered message starts with a `[workspace_message]` header naming the sender's role, Session, workspace, and task, so the receiver replies to that Session with `workspace_message_send`; a dispatched Session never asks the user directly. To declare that no reply is required, begin the body with a line `reply-required: no`. `read` returns one message by id or a page filtered by target session. `mode: "steer"` interrupts a running target: its current step is cancelled and the text is delivered next, reported as `used: "interrupt"`; on an idle target it falls back to `mode: "queue"` with `fallback: true`. Steered messages and steer fallbacks cannot be edited or retracted. Queued messages are held per target up to the configured limit and merged into one `[workspace_message digest]` beyond it (originals go to spill); a queued message that ages past its TTL while the target is idle degrades to a non-waking inbox record. A third acknowledgement-only message in one replyTo thread is recorded without waking the target unless the body declares `reply-required: yes`. The caller's workspace is the default scope.
+Send a message or follow-up to one Session, retry a failed delivery, edit or retract your own pending next-turn queued message, inspect one message's delivery status, or read messages a workspace delivered and their receipts. `send` requires `targetSessionId` and `text` (at most 600 characters; a conclusion, the evidence, and the next step are suggested); `requestId` is optional — omit it to send a new message, supply it so a retry returns the first result. `channel` is optional: `final` never merges or expires, `progress` is coalesced within the configured target queue limit, and `control` is an urgent steer. A normal message is admitted at the target's next turn boundary, so the recipient sees it after its current turn ends. After sending a request or a question, end your turn: the reply is queued for your next turn and opens it; do not sleep or poll for it. Three routes for a busy target: `workspace_sessions_abort` cancels the target's running turn and then delivers new text; `mode: "steer"` cancels the target's current step and delivers the text at the next step; `mode: "queue"` (the default) adds the text for the target's next turn boundary without changing the current step. `edit` rewrites the body of your own still-pending next-turn queued message, keeping its messageId, queue position, and sender header; it requires `messageId` and non-empty `text` (at most 600 characters). `retract` withdraws your own still-pending next-turn queued message: it removes the pending item from the target's next-turn inbox or workspace queue and marks the ledger record `retracted` while keeping the record for audit. Only the original sender Session may edit or retract, and a cross-workspace edit or retract follows the same authorization rules as `send`. A message that has already started or been consumed, was steered into the next step, was a steer fallback to the queue, was merged into a digest, expired, or was already retracted is refused without changing state. Same-workspace sends are allowed, and `targetSessionId` alone is enough to reply across workspaces. A cross-workspace send is allowed when a task binds it (the caller is the task's `targetSessionId`, the target is the task's `dispatcherSessionId`, and the task lives in the caller's workspace), when the caller is the super agent, or as a reply: every cross-workspace delivery is recorded, so a Session that received one may answer its sender without a task. `retry` applies the same rules. A delivery the host rejects is recorded as `failed` with its reason and attempt count instead of being lost. `status` returns one message by `messageId` (or the newest message for `targetSessionId`) with its delivery state, failure reason, attempts, receipts, and references. `retry` re-delivers one `failed` message under its original identity; retrying a message that is not failed returns its current state without delivering again. `priority: "urgent"` is limited to an urgentReason: a wrong conclusion being acted on, a stop order for a dangerous operation, or a user instruction change. Attach files with `references` (artifact ids), never pasted content. A delivered message starts with a `[workspace_message]` header naming the sender's role, Session, workspace, and task, so the receiver replies to that Session with `workspace_message_send`; a dispatched Session never asks the user directly. To declare that no reply is required, begin the body with a line `reply-required: no`. `read` returns one message by id or a page filtered by target session. `mode: "steer"` interrupts a running target: its current step is cancelled and the text is delivered next, reported as `used: "interrupt"`; on an idle target it falls back to `mode: "queue"` with `fallback: true`. Steered messages and steer fallbacks cannot be edited or retracted. Queued messages are held per target up to the configured limit and merged into one `[workspace_message digest]` beyond it (originals go to spill); a queued message that ages past its TTL while the target is idle degrades to a non-waking inbox record. A third acknowledgement-only message in one replyTo thread is recorded without waking the target unless the body declares `reply-required: yes`. The caller's workspace is the default scope.
 ```ts
 tools.workspace_message: (args: {
   /** `send` delivers one message; `read` returns messages and receipts; `status` returns one message's delivery status, failure reason, attempts, and references; `retry` re-delivers one failed message; `edit` rewrites one of your own still-pending next-turn queued messages; `retract` withdraws one and marks its ledger record retracted. */
@@ -2722,6 +2588,8 @@ tools.workspace_message: (args: {
   text?: string;
   /** `message` (default) or `followup` for a later check on the same work. */
   kind?: "message" | "followup";
+  /** `final` never expires or coalesces; `progress` is coalesced and bounded; `control` requires urgent priority. Defaults to `progress`. */
+  channel?: "final" | "progress" | "control";
   /** `normal` (default) queues for the target's next turn boundary; `urgent` steers the target's running step. */
   priority?: "normal" | "urgent";
   /** `queue` (default) admits at the target's next turn boundary; `steer` cancels the target's current step and delivers the text next when it is running, and falls back to queue with `fallback: true` when it is idle. */
@@ -2754,6 +2622,7 @@ tools.workspace_message: (args: {
     text: string;
     kind: "message" | "followup";
     priority: "normal" | "urgent";
+    channel?: "final" | "progress" | "control";
     urgentReason?: "wrong-conclusion" | "stop-order" | "instruction-change";
     status: "queued" | "delivered" | "interrupted" | "target_archived" | "failed" | "retracted";
     createdAt: string;
@@ -2790,6 +2659,7 @@ tools.workspace_message: (args: {
     text: string;
     kind: "message" | "followup";
     priority: "normal" | "urgent";
+    channel?: "final" | "progress" | "control";
     urgentReason?: "wrong-conclusion" | "stop-order" | "instruction-change";
     status: "queued" | "delivered" | "interrupted" | "target_archived" | "failed" | "retracted";
     createdAt: string;
@@ -2822,6 +2692,7 @@ tools.workspace_message: (args: {
     messageId: string;
     targetSessionId: string;
     status: "queued" | "delivered" | "interrupted" | "target_archived" | "failed" | "retracted";
+    channel?: "final" | "progress" | "control";
     deliveredAt?: string;
     error?: string;
     attempts?: number;
@@ -2864,6 +2735,7 @@ tools.workspace_message_edit: (args: {
     text: string;
     kind: "message" | "followup";
     priority: "normal" | "urgent";
+    channel?: "final" | "progress" | "control";
     urgentReason?: "wrong-conclusion" | "stop-order" | "instruction-change";
     status: "queued" | "delivered" | "interrupted" | "target_archived" | "failed" | "retracted";
     createdAt: string;
@@ -2900,6 +2772,7 @@ tools.workspace_message_edit: (args: {
     text: string;
     kind: "message" | "followup";
     priority: "normal" | "urgent";
+    channel?: "final" | "progress" | "control";
     urgentReason?: "wrong-conclusion" | "stop-order" | "instruction-change";
     status: "queued" | "delivered" | "interrupted" | "target_archived" | "failed" | "retracted";
     createdAt: string;
@@ -2932,6 +2805,7 @@ tools.workspace_message_edit: (args: {
     messageId: string;
     targetSessionId: string;
     status: "queued" | "delivered" | "interrupted" | "target_archived" | "failed" | "retracted";
+    channel?: "final" | "progress" | "control";
     deliveredAt?: string;
     error?: string;
     attempts?: number;
@@ -2978,6 +2852,7 @@ tools.workspace_message_read: (args: {
     text: string;
     kind: "message" | "followup";
     priority: "normal" | "urgent";
+    channel?: "final" | "progress" | "control";
     urgentReason?: "wrong-conclusion" | "stop-order" | "instruction-change";
     status: "queued" | "delivered" | "interrupted" | "target_archived" | "failed" | "retracted";
     createdAt: string;
@@ -3014,6 +2889,7 @@ tools.workspace_message_read: (args: {
     text: string;
     kind: "message" | "followup";
     priority: "normal" | "urgent";
+    channel?: "final" | "progress" | "control";
     urgentReason?: "wrong-conclusion" | "stop-order" | "instruction-change";
     status: "queued" | "delivered" | "interrupted" | "target_archived" | "failed" | "retracted";
     createdAt: string;
@@ -3046,6 +2922,7 @@ tools.workspace_message_read: (args: {
     messageId: string;
     targetSessionId: string;
     status: "queued" | "delivered" | "interrupted" | "target_archived" | "failed" | "retracted";
+    channel?: "final" | "progress" | "control";
     deliveredAt?: string;
     error?: string;
     attempts?: number;
@@ -3086,6 +2963,7 @@ tools.workspace_message_retract: (args: {
     text: string;
     kind: "message" | "followup";
     priority: "normal" | "urgent";
+    channel?: "final" | "progress" | "control";
     urgentReason?: "wrong-conclusion" | "stop-order" | "instruction-change";
     status: "queued" | "delivered" | "interrupted" | "target_archived" | "failed" | "retracted";
     createdAt: string;
@@ -3122,6 +3000,7 @@ tools.workspace_message_retract: (args: {
     text: string;
     kind: "message" | "followup";
     priority: "normal" | "urgent";
+    channel?: "final" | "progress" | "control";
     urgentReason?: "wrong-conclusion" | "stop-order" | "instruction-change";
     status: "queued" | "delivered" | "interrupted" | "target_archived" | "failed" | "retracted";
     createdAt: string;
@@ -3154,6 +3033,7 @@ tools.workspace_message_retract: (args: {
     messageId: string;
     targetSessionId: string;
     status: "queued" | "delivered" | "interrupted" | "target_archived" | "failed" | "retracted";
+    channel?: "final" | "progress" | "control";
     deliveredAt?: string;
     error?: string;
     attempts?: number;
@@ -3194,6 +3074,7 @@ tools.workspace_message_retry: (args: {
     text: string;
     kind: "message" | "followup";
     priority: "normal" | "urgent";
+    channel?: "final" | "progress" | "control";
     urgentReason?: "wrong-conclusion" | "stop-order" | "instruction-change";
     status: "queued" | "delivered" | "interrupted" | "target_archived" | "failed" | "retracted";
     createdAt: string;
@@ -3230,6 +3111,7 @@ tools.workspace_message_retry: (args: {
     text: string;
     kind: "message" | "followup";
     priority: "normal" | "urgent";
+    channel?: "final" | "progress" | "control";
     urgentReason?: "wrong-conclusion" | "stop-order" | "instruction-change";
     status: "queued" | "delivered" | "interrupted" | "target_archived" | "failed" | "retracted";
     createdAt: string;
@@ -3262,6 +3144,7 @@ tools.workspace_message_retry: (args: {
     messageId: string;
     targetSessionId: string;
     status: "queued" | "delivered" | "interrupted" | "target_archived" | "failed" | "retracted";
+    channel?: "final" | "progress" | "control";
     deliveredAt?: string;
     error?: string;
     attempts?: number;
@@ -3296,6 +3179,8 @@ tools.workspace_message_send: (args: {
   text?: string;
   /** `message` (default) or `followup` for a later check on the same work. */
   kind?: "message" | "followup";
+  /** `final` never expires or coalesces; `progress` is coalesced and bounded; `control` requires urgent priority. Defaults to `progress`. */
+  channel?: "final" | "progress" | "control";
   /** `normal` (default) queues for the target's next turn boundary; `urgent` steers the target's running step. */
   priority?: "normal" | "urgent";
   /** Required for `priority: "urgent"`: wrong-conclusion, stop-order, or instruction-change. */
@@ -3324,6 +3209,7 @@ tools.workspace_message_send: (args: {
     text: string;
     kind: "message" | "followup";
     priority: "normal" | "urgent";
+    channel?: "final" | "progress" | "control";
     urgentReason?: "wrong-conclusion" | "stop-order" | "instruction-change";
     status: "queued" | "delivered" | "interrupted" | "target_archived" | "failed" | "retracted";
     createdAt: string;
@@ -3360,6 +3246,7 @@ tools.workspace_message_send: (args: {
     text: string;
     kind: "message" | "followup";
     priority: "normal" | "urgent";
+    channel?: "final" | "progress" | "control";
     urgentReason?: "wrong-conclusion" | "stop-order" | "instruction-change";
     status: "queued" | "delivered" | "interrupted" | "target_archived" | "failed" | "retracted";
     createdAt: string;
@@ -3392,6 +3279,7 @@ tools.workspace_message_send: (args: {
     messageId: string;
     targetSessionId: string;
     status: "queued" | "delivered" | "interrupted" | "target_archived" | "failed" | "retracted";
+    channel?: "final" | "progress" | "control";
     deliveredAt?: string;
     error?: string;
     attempts?: number;
@@ -3434,6 +3322,7 @@ tools.workspace_message_status: (args: {
     text: string;
     kind: "message" | "followup";
     priority: "normal" | "urgent";
+    channel?: "final" | "progress" | "control";
     urgentReason?: "wrong-conclusion" | "stop-order" | "instruction-change";
     status: "queued" | "delivered" | "interrupted" | "target_archived" | "failed" | "retracted";
     createdAt: string;
@@ -3470,6 +3359,7 @@ tools.workspace_message_status: (args: {
     text: string;
     kind: "message" | "followup";
     priority: "normal" | "urgent";
+    channel?: "final" | "progress" | "control";
     urgentReason?: "wrong-conclusion" | "stop-order" | "instruction-change";
     status: "queued" | "delivered" | "interrupted" | "target_archived" | "failed" | "retracted";
     createdAt: string;
@@ -3502,6 +3392,7 @@ tools.workspace_message_status: (args: {
     messageId: string;
     targetSessionId: string;
     status: "queued" | "delivered" | "interrupted" | "target_archived" | "failed" | "retracted";
+    channel?: "final" | "progress" | "control";
     deliveredAt?: string;
     error?: string;
     attempts?: number;
@@ -3525,7 +3416,7 @@ tools.workspace_message_status: (args: {
 
 Available `run_code` tool `workspace_overview`:
 
-Read-only operating overview aggregated on demand from active stores: registered workspaces, active sessions, open tasks, write reservations, deterministic attention items, and optional read-only delivery facts. The super agent sees every registered workspace by default; any other agent sees only its own workspace. It writes nothing, calls no model, writes no memory, and neither reads nor redraws `.dsh` workspace indexes or records. Missing or unknown delivery facts read `unknown`, never `clean`; the overview never commits or pushes. Results use stable ordering and bounded per-section pages; pass `since` from a previous result to receive only changed items, or a full snapshot with `reset: true` when a reliable difference cannot be computed.
+Read-only operating overview aggregated on demand from active stores: registered workspaces, active sessions, open tasks, deterministic attention items, and optional read-only delivery facts. The super agent sees every registered workspace by default; any other agent sees only its own workspace. It writes nothing, calls no model, writes no memory, and neither reads nor redraws `.dsh` workspace indexes or records. Missing or unknown delivery facts read `unknown`, never `clean`; the overview never commits or pushes. Results use stable ordering and bounded per-section pages; pass `since` from a previous result to receive only changed items, or a full snapshot with `reset: true` when a reliable difference cannot be computed.
 ```ts
 tools.workspace_overview: (args: {
   /** Registered workspace id to limit the overview to. Only the super agent may name another workspace. */
@@ -3592,19 +3483,8 @@ tools.workspace_overview: (args: {
       note?: string;
     };
   })[];
-  reservations: {
-    workspaceId: string;
-    scope: string;
-    root: string;
-    sessionId: string;
-    sessionTitle?: string;
-    taskId?: string;
-    title?: string;
-    acquiredAt: string;
-    generation: number;
-  }[];
   attention: ({
-    kind: "task" | "message" | "reservation" | "write-conflict";
+    kind: "task" | "message";
     workspaceId: string;
     taskId?: string;
     title?: string;
@@ -3613,29 +3493,19 @@ tools.workspace_overview: (args: {
     targetSessionId?: string;
     createdAt?: string;
     error?: string;
-    root?: string;
     sessionId?: string;
-    acquiredAt?: string;
-    generation?: number;
     reason?: string;
-    at?: string;
-    holderSessionId?: string;
-    holderTaskId?: string;
-    holderTitle?: string;
-    holderAcquiredAt?: string;
   })[];
   totals: {
     workspaces: number;
     sessions: number;
     tasks: number;
-    reservations: number;
     attention: number;
   };
   truncated: {
     workspaces: boolean;
     sessions: boolean;
     tasks: boolean;
-    reservations: boolean;
     attention: boolean;
   };
   revision: string;
@@ -3650,7 +3520,6 @@ tools.workspace_overview: (args: {
       workspaces: string[];
       sessions: string[];
       tasks: string[];
-      reservations: string[];
       attention: string[];
     };
   };
@@ -3699,13 +3568,11 @@ tools.workspace_records: (args: {
 
 Available `run_code` tool `workspace_sessions`:
 
-List the sessions of a workspace and report what each is doing, read one session, or manage the lifecycle of a real Session in a registered workspace. `list` and `get` are open to every agent and return the caller's workspace by default; a cross-workspace read needs the registered workspace id. The lifecycle actions are open to an agent in the Session's workspace, and a cross-workspace action requires the super agent. `run` is the one-call dispatch: it starts a new Session by default, and an explicit `sessionId` reuses that Session instead (`new_session: true` states the same new-Session default). `agentPreset` names the preset the new Session runs; a reused Session keeps its recorded preset. `run` and `start` accept a structured `handover` object (`oldSessionId`, `whatToCheck`, `completed`, `state`, `keyPaths`, `nextStep`) that generates the first task of a new Session; both report `scope: { requested, resolved, defaulted }`, and a dispatch that names a `taskId` must cover the task's acceptance points. `run`, `start`, `append`, and `prompt` require an explicit `access`: `"write"` acquires the workspace-root dispatch write reservation before delivery and fails with `WORKSPACE_WRITE_RESERVED` plus the holder facts when another Session holds it (nothing is sent or changed), while `"read"` takes no reservation and binds the dispatched work read-only so its write-class tools fail with `WORKSPACE_DISPATCH_READ_ONLY`. There is no default for `access`; omitting it is a call error. `task` and `title` are optional for that new Session, and the title is derived from the task when omitted. A Session started here inherits the dispatcher's permission policy as delegation events on its own log: the Auto or Full-access preset, the effective sandbox mode, and the `never` approval policy (a dispatched Session asks the person nothing directly; the dispatcher relays questions). `run` and `start` also append one decision row to the workspace ledger; `taskId` links that row to a task and refreshes its state card, and a dispatch that finds the task's state version behind the card reports `stale`. `start` forces a new Session with a first `task` and an optional `title`; `append` continues `sessionId`, or the latest Session when omitted; `prompt` sends text to an explicit sessionId; `stop` cancels with `scope`: `turn` (default) cancels only the running turn and leaves owned jobs/subagents as `boundWork` (kill with `job_kill` or keep with `job_adopt` inside the bound-work window), `work` cancels the turn and the subagents/jobs its Session owns, and `all` also terminates token-scanned processes that escaped the managed range; every scope reports what it left alive; `abort` cancels the turn and then sends `text`; `fork` branches a Session at an optional `atSeq`; `archive` hides it; `compact` compresses its history; `delete` erases a stored Session only when the host exposes a real delete API — otherwise it refuses, because an archive is not a deletion. `delivery` is queue (default) or interrupt for `run`, `append`, and `prompt`; trust `get` before addressing a Session. A normal delivery is admitted at the target's next turn boundary, and `get` reports a snapshot rather than waiting. A delivery into a Session at or above 30% context occupancy is compacted first when idle and then reused; when the target is running the delivery is refused before admission (`WORKSPACE_SESSION_CONTEXT_GATE`) with a remedy to stop it first and retry. A reused Session with more than 30 turns is refused before admission (`WORKSPACE_SESSION_TURN_LIMIT`); its remedy starts a new Session with `new_session: true` and a handover that names the old sessionId and what to check there. A compact that reports `compacted: false` or is rejected with `code=summary` (`WORKSPACE_SESSION_COMPACT_NO_REDUCTION`) cannot shrink the target, so the remedy is a new Session with `new_session: true` and a handover naming the old sessionId and what to check; a target the host cannot measure is delivered and marked `unmeasured`. After dispatching, end your turn: a reply is queued for your next turn and opens it; do not sleep or poll for it.
+List the sessions of a workspace and report what each is doing, read one session, or manage the lifecycle of a real Session in a registered workspace. `list` and `get` are open to every agent and return the caller's workspace by default; a cross-workspace read needs the registered workspace id. The lifecycle actions are open to an agent in the Session's workspace, and a cross-workspace action requires the super agent. `run` is the one-call dispatch: it starts a new Session by default, and an explicit `sessionId` reuses that Session instead (`new_session: true` states the same new-Session default). `agentPreset` names the preset the new Session runs; a reused Session keeps its recorded preset. `run` and `start` accept a structured `handover` object (`oldSessionId`, `whatToCheck`, `completed`, `state`, `keyPaths`, `nextStep`) that generates the first task of a new Session; both report `scope: { requested, resolved, defaulted }`, and a dispatch that names a `taskId` must cover the task's acceptance points. Dispatches do not reserve the workspace root; concurrent writes may race on shared files. Task and title are optional for that new Session, and the title is derived from the task when omitted. A Session started here inherits the dispatcher's permission policy as delegation events on its own log: the Auto or Full-access preset, the effective sandbox mode, and the `never` approval policy (a dispatched Session asks the person nothing directly; the dispatcher relays questions). `run` and `start` also append one decision row to the workspace ledger; `taskId` links that row to a task and refreshes its state card, and a dispatch that finds the task's state version behind the card reports `stale`. `start` forces a new Session with a first `task` and an optional `title`; `append` continues `sessionId`, or the latest Session when omitted; `prompt` sends text to an explicit sessionId; `stop` cancels with `scope`: `turn` (default) cancels only the running turn and leaves owned jobs/subagents as `boundWork` (kill with `job_kill` or keep with `job_adopt` inside the bound-work window), `work` cancels the turn and the subagents/jobs its Session owns, and `all` also terminates token-scanned processes that escaped the managed range; every scope reports what it left alive; `abort` cancels the turn and then sends `text`; `fork` branches a Session at an optional `atSeq`; `archive` hides it; `compact` compresses its history; `delete` erases a stored Session only when the host exposes a real delete API — otherwise it refuses, because an archive is not a deletion. `delivery` is queue (default) or interrupt for `run`, `append`, and `prompt`; trust `get` before addressing a Session. A normal delivery is admitted at the target's next turn boundary, and `get` reports a snapshot rather than waiting. A delivery into a Session at or above 30% context occupancy is compacted first when idle and then reused; when the target is running the delivery is refused before admission (`WORKSPACE_SESSION_CONTEXT_GATE`) with a remedy to stop it first and retry. A reused Session with more than 30 turns is refused before admission (`WORKSPACE_SESSION_TURN_LIMIT`); its remedy starts a new Session with `new_session: true` and a handover that names the old sessionId and what to check there. A compact that reports `compacted: false` or is rejected with `code=summary` (`WORKSPACE_SESSION_COMPACT_NO_REDUCTION`) cannot shrink the target, so the remedy is a new Session with `new_session: true` and a handover naming the old sessionId and what to check; a target the host cannot measure is delivered and marked `unmeasured`. After dispatching, end your turn: a reply is queued for your next turn and opens it; do not sleep or poll for it.
 ```ts
 tools.workspace_sessions: (args: {
   /** `list`/`get` read a workspace; `list_workspaces` reads the registry index and takes no workspace. `run`, `start`, `append`, `prompt`, `stop`, `abort`, `fork`, `archive`, `compact`, and `delete` change a real Session; a cross-workspace action requires the super agent. */
   action: "list" | "list_workspaces" | "get" | "run" | "start" | "append" | "prompt" | "stop" | "abort" | "fork" | "archive" | "compact" | "delete" | "job_kill" | "job_adopt";
-  /** Required by `run`, `start`, `append`, and `prompt`; no default. `write` acquires the workspace-root dispatch write reservation before delivery and refuses with `WORKSPACE_WRITE_RESERVED` when another Session holds it; `read` takes no reservation and binds the work read-only (`WORKSPACE_DISPATCH_READ_ONLY` for write-class tools). */
-  access?: "read" | "write";
   /** Registered workspace id to read or change; defaults to the caller's workspace. A lifecycle target Session must belong to this workspace, and a cross-workspace call must name it. */
   workspace?: string;
   /** Target Session for `run`, `append`, `get`, `prompt`, `stop`, `abort`, `fork`, `archive`, `compact`, and `delete`. `run` reuses the Session it names and starts a new one when it is omitted; `append` continues this Session, or the most recently updated one when it is omitted; `prompt` and the rest require it. */
@@ -4112,7 +3979,7 @@ tools.workspace_sessions_abort: (args: {
 
 Available `run_code` tool `workspace_sessions_append`:
 
-Continue an existing session with new text; requires access read or write.
+Continue an existing session with new text.
 ```ts
 tools.workspace_sessions_append: (args: {
   /** Registered workspace id to read or change; defaults to the caller's workspace. A lifecycle target Session must belong to this workspace, and a cross-workspace call must name it. */
@@ -4129,8 +3996,6 @@ tools.workspace_sessions_append: (args: {
   model?: string;
   /** `start`/`append`/`prompt`: optional adapter-owned reasoning effort; requires `provider` and `model`. */
   reasoning_effort?: string;
-  /** Required by `run`, `start`, `append`, and `prompt`; no default. `write` acquires the workspace-root dispatch write reservation before delivery and refuses with `WORKSPACE_WRITE_RESERVED` when another Session holds it; `read` takes no reservation and binds the work read-only (`WORKSPACE_DISPATCH_READ_ONLY` for write-class tools). */
-  access?: "read" | "write";
 }) => Promise<{
   workspace?: string;
   scope?: {
@@ -5921,7 +5786,7 @@ tools.workspace_sessions_list_workspaces: (args: Record<string, JsonValue>) => P
 
 Available `run_code` tool `workspace_sessions_prompt`:
 
-Send text to an explicit session; requires access read or write.
+Send text to an explicit session.
 ```ts
 tools.workspace_sessions_prompt: (args: {
   /** Registered workspace id to read or change; defaults to the caller's workspace. A lifecycle target Session must belong to this workspace, and a cross-workspace call must name it. */
@@ -5938,8 +5803,6 @@ tools.workspace_sessions_prompt: (args: {
   model?: string;
   /** `start`/`append`/`prompt`: optional adapter-owned reasoning effort; requires `provider` and `model`. */
   reasoning_effort?: string;
-  /** Required by `run`, `start`, `append`, and `prompt`; no default. `write` acquires the workspace-root dispatch write reservation before delivery and refuses with `WORKSPACE_WRITE_RESERVED` when another Session holds it; `read` takes no reservation and binds the work read-only (`WORKSPACE_DISPATCH_READ_ONLY` for write-class tools). */
-  access?: "read" | "write";
 }) => Promise<{
   workspace?: string;
   scope?: {
@@ -6112,7 +5975,7 @@ tools.workspace_sessions_prompt: (args: {
 
 Available `run_code` tool `workspace_sessions_run`:
 
-Start a new session by default (optionally from a structured handover), or reuse the session named by sessionId; requires access read or write.
+Start a new session by default (optionally from a structured handover), or reuse the session named by sessionId.
 ```ts
 tools.workspace_sessions_run: (args: {
   /** Registered workspace id to read or change; defaults to the caller's workspace. A lifecycle target Session must belong to this workspace, and a cross-workspace call must name it. */
@@ -6154,8 +6017,6 @@ tools.workspace_sessions_run: (args: {
   model?: string;
   /** `start`/`append`/`prompt`: optional adapter-owned reasoning effort; requires `provider` and `model`. */
   reasoning_effort?: string;
-  /** Required by `run`, `start`, `append`, and `prompt`; no default. `write` acquires the workspace-root dispatch write reservation before delivery and refuses with `WORKSPACE_WRITE_RESERVED` when another Session holds it; `read` takes no reservation and binds the work read-only (`WORKSPACE_DISPATCH_READ_ONLY` for write-class tools). */
-  access?: "read" | "write";
 }) => Promise<{
   workspace?: string;
   scope?: {
@@ -6328,7 +6189,7 @@ tools.workspace_sessions_run: (args: {
 
 Available `run_code` tool `workspace_sessions_start`:
 
-Start a new session in a workspace with a first task or a structured handover; requires access read or write.
+Start a new session in a workspace with a first task or a structured handover.
 ```ts
 tools.workspace_sessions_start: (args: {
   /** Registered workspace id to read or change; defaults to the caller's workspace. A lifecycle target Session must belong to this workspace, and a cross-workspace call must name it. */
@@ -6362,8 +6223,6 @@ tools.workspace_sessions_start: (args: {
   model?: string;
   /** `start`/`append`/`prompt`: optional adapter-owned reasoning effort; requires `provider` and `model`. */
   reasoning_effort?: string;
-  /** Required by `run`, `start`, `append`, and `prompt`; no default. `write` acquires the workspace-root dispatch write reservation before delivery and refuses with `WORKSPACE_WRITE_RESERVED` when another Session holds it; `read` takes no reservation and binds the work read-only (`WORKSPACE_DISPATCH_READ_ONLY` for write-class tools). */
-  access?: "read" | "write";
 }) => Promise<{
   workspace?: string;
   scope?: {

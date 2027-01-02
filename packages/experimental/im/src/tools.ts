@@ -99,7 +99,6 @@ export function applyTools(ctx: Context, im: ImToolHost, config: ImConfig): void
     [{ type: 'text', text: bound(JSON.stringify(value), config) }]
 
   ctx.tools.register(defineTool({
-    lease: 'read',
     name: 'im_read',
     description: 'Read one message of an IM chat you may read: its sender, time, text, quote and media labels.',
     parameters: imReadParameters,
@@ -113,7 +112,6 @@ export function applyTools(ctx: Context, im: ImToolHost, config: ImConfig): void
   }))
 
   ctx.tools.register(defineTool({
-    lease: 'read',
     name: 'im_history',
     description: 'Read a bounded page of one IM chat you may read. Page older messages with before or newer ones '
       + 'with after, both cursors being seq numbers.',
@@ -134,7 +132,6 @@ export function applyTools(ctx: Context, im: ImToolHost, config: ImConfig): void
   }))
 
   ctx.tools.register(defineTool({
-    lease: 'read',
     name: 'im_members',
     description: 'List the people a chat you may read has as members, each with the markdown that mentions them: a'
       + ' mention addresses the platform user id and shows the name. Filter with query rather than paging by hand.',
@@ -149,7 +146,6 @@ export function applyTools(ctx: Context, im: ImToolHost, config: ImConfig): void
   }))
 
   ctx.tools.register(defineTool({
-    lease: 'read',
     name: 'im_read_image',
     description: 'Read the image of one media label such as [图片 #12.1] and see it.',
     parameters: imReadImageParameters,
@@ -193,7 +189,6 @@ export function applyTools(ctx: Context, im: ImToolHost, config: ImConfig): void
       throw new Error('im_read_file: the mounted filesystem confines writes, so ctx.sandboxPolicy is required.')
     }
     scoped.tools.register(defineTool({
-      lease: 'write',
       name: 'im_read_file',
       description: 'Save the file of one media label such as [文件 #12.2 report.pdf] into your workspace and get the '
         + 'path to open with your file tools.',
@@ -233,7 +228,6 @@ export function applyTools(ctx: Context, im: ImToolHost, config: ImConfig): void
   if (config.tools.readOnly) return
 
   ctx.tools.register(defineTool({
-    lease: 'exempt',
     name: 'im_send',
     description: 'Publish one markdown message into an IM chat you may write. Returns the delivery status: '
       + 'confirmed, failed, uncertain or partial.',
@@ -251,7 +245,6 @@ export function applyTools(ctx: Context, im: ImToolHost, config: ImConfig): void
   }))
 
   ctx.tools.register(defineTool({
-    lease: 'exempt',
     name: 'im_reply',
     description: 'Publish one markdown reply quoting a message of an IM chat you may write.',
     parameters: imReplyParameters,
@@ -273,7 +266,6 @@ export function applyTools(ctx: Context, im: ImToolHost, config: ImConfig): void
   // inherit the caller's injections, so `tools` is named again).
   ctx.inject(['tools', 'fs', 'workingDirectory'], (scoped) => {
     scoped.tools.register(defineTool({
-      lease: 'exempt',
       name: 'im_send_file',
       description: 'Publish one local file into an IM chat you may write as an image, video, audio or file message; '
         + 'the extension picks the platform message kind.',

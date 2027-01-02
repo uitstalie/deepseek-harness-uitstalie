@@ -291,7 +291,6 @@ describe('fork child tool execution', () => {
   it.each(['grep', 'glob'])('confines %s to the granted workspace and supplies its default root', async (name) => {
     const calls: unknown[] = []
     ctx.tools.register(defineTool({
-      lease: 'write',
       name,
       description: 'a deployment search fixture',
       parameters: {
@@ -326,7 +325,6 @@ describe('fork child tool execution', () => {
   it('confines image reads and deliveries, and admits the tools with no file effect', async () => {
     const calls: { tool: string; args: unknown }[] = []
     const fixture = (name: string, parameters: ParameterSchemaSpec) => ctx.tools.register(defineTool({
-      lease: 'write',
       name,
       description: `a deployment ${name} fixture`,
       parameters,
@@ -385,7 +383,6 @@ describe('fork child tool execution', () => {
     let ran = 0
     for (const name of ['bash', 'pwsh', 'cua', 'plugin_manager', 'schedule_create', 'ghost']) {
       ctx.tools.register(defineTool({
-        lease: 'write',
         name,
         description: `a deployment ${name} fixture`,
         parameters: {},
@@ -420,7 +417,6 @@ describe('fork child tool execution', () => {
     symlinkSync(outside, linked)
     const calls: unknown[] = []
     ctx.tools.register(defineTool({
-      lease: 'read',
       name: 'glob',
       description: 'a deployment search fixture',
       parameters: {
@@ -445,7 +441,6 @@ describe('fork child tool execution', () => {
     // The host's confined read holds the name in this child's own layer, so a child cannot put a
     // different definition under it — its own `read` is refused at registration, not at dispatch.
     expect(() => scope.ctx.tools.register(defineTool({
-      lease: 'read',
       name: 'read',
       description: 'a child-local read',
       parameters: { file_path: { type: 'string', required: true, description: 'path to read' } },
@@ -474,7 +469,6 @@ describe('fork child tool execution', () => {
     const searchCalls: unknown[] = []
     for (const name of ['glob', 'grep']) {
       ctx.tools.register(defineTool({
-        lease: 'read',
         name,
         description: 'a deployment search fixture',
         parameters: {
@@ -487,7 +481,6 @@ describe('fork child tool execution', () => {
     }
     const presented: unknown[] = []
     ctx.tools.register(defineTool({
-      lease: 'read',
       name: 'present',
       description: 'a deployment delivery fixture',
       parameters: {
@@ -504,7 +497,6 @@ describe('fork child tool execution', () => {
     }))
     const todos: unknown[] = []
     ctx.tools.register(defineTool({
-      lease: 'read',
       name: 'todo_write',
       description: 'a deployment todo fixture',
       parameters: {},
@@ -512,7 +504,6 @@ describe('fork child tool execution', () => {
       execute: (args) => { todos.push(args); return Promise.resolve('todo ran') },
     }))
     ctx.tools.register(defineTool({
-      lease: 'write',
       name: 'danger',
       description: 'a capability the sandbox does not install',
       parameters: {},
@@ -606,7 +597,6 @@ describe('fork child tool execution', () => {
     let viewerTurn = false
     const bashCalls: unknown[] = []
     ctx.tools.register(defineTool({
-      lease: 'write',
       name: 'bash',
       description: 'a deployment shell fixture',
       parameters: { command: { type: 'string', required: true } },

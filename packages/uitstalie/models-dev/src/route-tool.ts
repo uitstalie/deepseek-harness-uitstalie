@@ -51,7 +51,6 @@ function successResult(result: unknown): string {
  */
 export function modelsRouteTool(catalog: ModelsDevCatalog): ToolDefinition {
   return defineTool({
-    lease: 'exempt',
     name: MODELS_ROUTE_TOOL_NAME,
     description:
       'Manage llm-pi-ai model routes from the models.dev catalog. Actions: '

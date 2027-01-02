@@ -35,8 +35,8 @@ export const DEFAULT_AGENT_NAME = '大肥鱼'
 /**
  * Tools every preset keeps visible regardless of its allow list.
  *
- * `writing_lint` is a general-purpose read-only check whose usefulness does
- * not depend on the preset's role. `workspace_message_send`,
+ * `writing_lint` and `refresh` are read-only checks for every role.
+ * Both require a registered tool. `workspace_message_send`,
  * `workspace_message_edit`, and `workspace_message_retract` are the reply and
  * pending-next-turn queue channels a dispatched preset needs to report back
  * and to withdraw or rewrite its own still-pending queued message; they stay
@@ -45,7 +45,7 @@ export const DEFAULT_AGENT_NAME = '大肥鱼'
  * new preset from silently losing them.
  */
 export const ALWAYS_VISIBLE: readonly string[] = [
-  'writing_lint', 'workspace_message_send', 'workspace_message_edit', 'workspace_message_retract',
+  'writing_lint', 'refresh', 'workspace_message_send', 'workspace_message_edit', 'workspace_message_retract',
 ]
 
 /**

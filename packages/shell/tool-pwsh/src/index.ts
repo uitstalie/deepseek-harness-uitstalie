@@ -436,7 +436,6 @@ export function apply(ctx: Context, config: Config = {}): void {
     }
     /* jscpd:ignore-end */
     const tool = defineTool({
-      lease: 'write',
       name: 'pwsh',
       description: pwshDescription(escalationModes.length > 0),
       /* jscpd:ignore-start -- deliberate mirror of dsh-tool-bash's parameter surface (pwsh-tool-and-executor Agent Note). */

@@ -181,7 +181,6 @@ describe('dsh-subagent-fork-in-process', () => {
     ])
     let child: typeof parent.session | undefined
     ctx.tools.register({
-      lease: 'read',
       name: 'probe', description: 'Probe the fork point', parameters: {},
       output: { schema: { type: 'string' }, render: (_, value: string) => [{ type: 'text', text: value }] },
       async execute(_, { callId, signal }) {
@@ -235,7 +234,6 @@ describe('dsh-subagent-fork-in-process', () => {
       textResponse('child answer'), textResponse('parent answer'),
     ])
     ctx.tools.register({
-      lease: 'read',
       name: 'probe', description: 'Probe the fork point', parameters: {},
       output: { schema: { type: 'string' }, render: (_, value: string) => [{ type: 'text', text: value }] },
       async execute(_, { callId, signal }) {
@@ -276,7 +274,6 @@ describe('dsh-subagent-fork-in-process', () => {
       textResponse('child answer'), textResponse('parent answer'),
     ])
     ctx.tools.register({
-      lease: 'read',
       name: 'probe', description: 'Probe the fork point', parameters: {},
       output: { schema: { type: 'string' }, render: (_, value: string) => [{ type: 'text', text: value }] },
       execute: () => Promise.resolve('lookup result'),

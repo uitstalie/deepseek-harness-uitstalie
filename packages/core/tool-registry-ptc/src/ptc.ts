@@ -375,7 +375,6 @@ export function createRunCodeTransport(
     return { ...decision, messages: [...decision.messages, message] }
   })
   const definition = defineTool({
-    lease: 'write',
     name: toolName,
     ...entry.host === undefined ? {} : { host: entry.host },
     // Getters below project the current program format; argument validation uses this static spec.

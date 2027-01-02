@@ -193,7 +193,6 @@ export const REVERSE_TOOL_CODE = `
     inject: ['tools'],
     apply(ctx) {
       harness.registerTool(ctx, harness.defineTool({
-        lease: 'write',
         name: 'reverse_text',
         description: 'Reverse a string.',
         parameters: { text: { type: 'string', required: true } },
@@ -228,7 +227,6 @@ export const CONSUMER_CODE = `
     inject: ['greeter', 'tools'],
     apply(ctx) {
       harness.registerTool(ctx, harness.defineTool({
-        lease: 'write',
         name: 'greet',
         description: 'Greet someone via the greeter service.',
         parameters: { name: { type: 'string', required: true } },
@@ -249,7 +247,6 @@ export const CONSUMER_CODE = `
 /** A registrable no-op tool the tests use as a schema-view target. */
 export function dummyTool(name: string): ToolDefinition {
   return {
-    lease: 'write',
     name,
     description: 'test trigger',
     parameters: { type: 'object' as const, properties: {} },

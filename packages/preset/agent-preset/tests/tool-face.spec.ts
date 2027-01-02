@@ -34,7 +34,6 @@ async function mount(options: { alwaysVisibleTools?: boolean } = {}): Promise<Co
 /** One placeholder tool definition with no parameters. */
 function tool(name: string): ToolDefinition {
   return {
-    lease: 'write',
     name,
     description: `tool ${name}`,
     parameters: { type: 'object', properties: {} },
@@ -135,7 +134,7 @@ describe('agent-preset tool-face', () => {
     const ctx = await mount()
     for (const name of [
       'glob', 'grep', 'read', 'read_image',
-      'writing_lint', 'workspace_message', 'workspace_message_send', 'workspace_message_edit',
+      'writing_lint', 'refresh', 'workspace_message', 'workspace_message_send', 'workspace_message_edit',
       'workspace_message_retract',
       'write', 'edit', 'apply_patch', 'pwsh', 'bash',
     ]) ctx.tools.register(tool(name))
@@ -145,7 +144,7 @@ describe('agent-preset tool-face', () => {
     // The whole face, not just the allow list: the writing check and the reply
     // channel stay, every file writer and shell is denied.
     expect(ctx.tools.getAll(agent).map(entry => entry.name).sort()).toEqual([
-      'glob', 'grep', 'read', 'read_image', 'workspace_message_edit', 'workspace_message_retract',
+      'glob', 'grep', 'read', 'read_image', 'refresh', 'workspace_message_edit', 'workspace_message_retract',
       'workspace_message_send', 'writing_lint',
     ])
   })
@@ -202,13 +201,13 @@ describe('agent-preset tool-face', () => {
   it('computes the whole face in one place', () => {
     expect([...toolFace.presetToolFace(['read'])].sort())
       .toEqual([
-        'read', 'workspace_message_edit', 'workspace_message_retract', 'workspace_message_send', 'writing_lint',
+        'read', 'refresh', 'workspace_message_edit', 'workspace_message_retract', 'workspace_message_send', 'writing_lint',
       ].sort())
   })
 
   it('restores the allow-only face when feature.alwaysVisibleTools is disabled', async () => {
     const ctx = await mount({ alwaysVisibleTools: false })
-    for (const name of ['read', 'writing_lint', 'workspace_message_send']) ctx.tools.register(tool(name))
+    for (const name of ['read', 'writing_lint', 'refresh', 'workspace_message_send']) ctx.tools.register(tool(name))
     const preset = await mintPresetScope(ctx)
     const { agent } = await mintAgent(ctx, preset.key, 'reviewer')
     await preset.scope.ctx.plugin(toolFace, { allow: ['read', 'writing_lint'] })

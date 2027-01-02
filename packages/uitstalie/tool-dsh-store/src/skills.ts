@@ -106,13 +106,12 @@ export function renderSkillsValue(value: {
  */
 export function defineSkillsTool(options: DomainToolOptions): ToolDefinition {
   return defineTool({
-    lease: 'write',
     name: 'manage_skills',
     description:
       'List, read, write, or delete workspace skill documents under `.dsh/skills/` (`skills/<name>.md` or '
       + '`skills/<name>/SKILL.md`). Writes require `expect` of `create` or `replace` and a YAML frontmatter with '
-      + '`name` and `description`; the path name must match the frontmatter `name`. Use this tool instead of generic '
-      + 'file tools for `.dsh/skills` content; use `manage_rules` for rules and `workspace_records` for project records.',
+      + '`name` and `description`; the path name must match the frontmatter `name`. These actions validate skill content; '
+      + 'generic file writes do not use this validation. Use `manage_rules` for rules and `workspace_records` for project records.',
     parameters: {
       action: {
         type: 'string',

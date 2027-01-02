@@ -51,7 +51,6 @@ const MATRIX: Readonly<Record<string, AgentRole>> = {
 /** Build one minimal definition with the matrix's declared role. */
 function tool(name: string, minimum: AgentRole): ToolDefinition {
   return withMinRole(defineTool({
-    lease: 'write',
     name,
     description: name,
     parameters: {},
@@ -98,7 +97,6 @@ test('the registry exposes the approved full matrix for subagent, agent, and sup
   for (const name of Object.keys(MATRIX)) expect(toolMinRole(ctx.tools.get(name)!)).toBe(MATRIX[name])
 
   const plain = defineTool({
-    lease: 'write',
     name: 'plain_unscoped',
     description: 'no minRole',
     parameters: {},

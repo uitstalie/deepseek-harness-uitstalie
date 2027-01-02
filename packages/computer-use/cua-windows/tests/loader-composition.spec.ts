@@ -234,7 +234,7 @@ async function selectEditor(f: Awaited<ReturnType<typeof setup>>) {
 
 it('lets unrelated tools run without starting a native watch reader', async () => {
   const { ctx, agent, step } = await setup(false)
-  ctx.tools.register({ name: 'watch-test-status', lease: 'read', description: 'Return fixture status', parameters: {},
+  ctx.tools.register({ name: 'watch-test-status', description: 'Return fixture status', parameters: {},
     output: { schema: { type: 'string' }, render: () => [] }, async execute() { return 'ok' } })
   const batch = await ctx.tools.execute({ agent, signal: new AbortController().signal,
     calls: [{ type: 'tool-call', id: brandString<ToolCallId>('other'), name: 'watch-test-status', arguments: '{}' }] })

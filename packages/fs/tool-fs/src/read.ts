@@ -101,7 +101,6 @@ async function loadReadChunks(
  */
 export function applyReadTool(ctx: Context, caps: ReadToolCaps, selection: CallFileSelection): void {
   ctx.tools.register(defineTool({
-    lease: 'read',
     name: 'read',
     guidance: {
       order: 'TOOL_READ',

@@ -92,12 +92,11 @@ test('the routing rules state the reply, question, and dispatch rules', () => {
   expect(text).not.toContain('workspace_sessions.run')
 })
 
-test('the static supervision rules name the overview, explicit access, conflicts, receipts, delivery facts, and no polling', () => {
+test('the static supervision rules name the overview, lock-free dispatch, receipts, delivery facts, and no polling', () => {
   const text = workspaceRoutingText()
   expect(text).toContain('`workspace_overview`')
-  expect(text).toContain('explicit `access` of `"read"` or `"write"`')
-  expect(text).toContain('`WORKSPACE_WRITE_RESERVED`')
-  expect(text).toContain('do not start another writer')
+  expect(text).toContain('Workspace dispatches do not reserve or lock a workspace for writes')
+  expect(text).toContain('concurrent operations may race on shared files')
   expect(text).toContain('executor receipt is evidence, not proof that overall delivery is complete')
   expect(text).toContain('commits pushed and a clean worktree')
   expect(text).toContain('delivery facts')

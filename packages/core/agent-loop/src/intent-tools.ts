@@ -34,7 +34,6 @@ export const INTENT_HEURISTIC_TOOL_NAME = 'intent_heuristic'
  */
 export function intentCheckTool(): ToolDefinition {
   return defineTool({
-    lease: 'read',
     host: 'independent',
     name: INTENT_CHECK_TOOL_NAME,
     description:
@@ -87,7 +86,6 @@ export function intentCheckTool(): ToolDefinition {
  */
 export function intentHeuristicTool(): ToolDefinition {
   return defineTool({
-    lease: 'exempt',
     host: 'independent',
     name: INTENT_HEURISTIC_TOOL_NAME,
     description:

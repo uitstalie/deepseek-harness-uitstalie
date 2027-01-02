@@ -121,7 +121,6 @@ export const inject = ['tools', 'myCap']
 export function apply(ctx: Context) {
   ctx.tools.register(defineTool({
     name: 'my_cap',
-    lease: 'write',
     description: 'Execute my capability.',
     parameters: {
       input: { type: 'string', required: true },

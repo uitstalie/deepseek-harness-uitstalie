@@ -65,7 +65,6 @@ export function changeHostTool(
     name: CHANGE_HOST_NAME,
     host: 'explicit',
     // Switching the call target changes no workspace content: no write lease is taken.
-    lease: 'exempt',
     description: [
       'Select the host that your following tool calls run on; tool names and parameters stay the same.',
       'Tools that do not support the selected host fail; select a host that supports them.',

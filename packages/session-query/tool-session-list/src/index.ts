@@ -23,7 +23,6 @@ const pagination = {
  */
 export function apply(ctx: Context): void {
   ctx.tools.register(defineTool({
-    lease: 'read',
     name: 'list_workspace',
     host: 'independent',
     description: 'List workspaces in registry order, including empty workspaces. Returns IDs, titles, paths, and creation and update times.',
@@ -50,7 +49,6 @@ export function apply(ctx: Context): void {
     presentCall: args => ({ card: 'generic', title: 'List workspaces', kind: 'read', rawInput: args }),
   }))
   ctx.tools.register(defineTool({
-    lease: 'read',
     name: 'list_session',
     host: 'independent',
     description: 'List non-subagent sessions by latest human prompt time, newest first, then by ID. Returns IDs, available titles, and ISO creation and update times. Missing activity metadata uses creation time; unavailable titles are null.',

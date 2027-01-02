@@ -157,7 +157,6 @@ async function commitPrompt(ctx: Context, session: SessionInterface, agent?: Age
 function registerEcho(ctx: Context, name = 'echo'): unknown[] {
   const calls: unknown[] = []
   ctx.tools.register(defineTool({
-    lease: 'write',
     name,
     description: `Echo tool ${name}.`,
     parameters: { value: { type: 'string', required: true } },
@@ -227,7 +226,6 @@ it('carries final tool rendering with structured binding values independently of
   try {
     const render = vi.fn((_args: unknown, value: { count: number }) => [{ type: 'text' as const, text: `Count: ${value.count}` }])
     ctx.tools.register(defineTool({
-      lease: 'write',
       name: 'count', description: 'Count a fixture.', parameters: {},
       output: {
         schema: { type: 'object', additionalProperties: false, properties: { count: { type: 'number', required: true } } },
@@ -262,7 +260,6 @@ it.each([{ value: [] }, { value: [1, 2] }])('carries rendered text for array bin
   const { ctx, runtime } = await setup({ mode: 'ptc' })
   try {
     ctx.tools.register(defineTool({
-      lease: 'write',
       name: 'list', description: 'List a fixture.', parameters: {},
       output: {
         schema: { type: 'array', items: { type: 'number' } },
@@ -289,7 +286,6 @@ it('logs detached frozen nested metadata without changing the binding value or l
   try {
     const metadata = { cwd: '/selected', path: '/selected/note.txt' }
     ctx.tools.register(defineTool({
-      lease: 'write',
       name: 'location', description: 'Read a fixture.', parameters: {},
       output: {
         schema: { type: 'string' }, render: (_args, value) => [{ type: 'text', text: value }],
@@ -325,7 +321,6 @@ describe('mode-aware wire contribution', () => {
   it('renders the guidance of a tool the root binds in programs while the scope can call it', async () => {
     const { ctx } = await setup()
     ctx.tools.register(defineTool({
-      lease: 'write',
       name: 'guided',
       description: 'Guided tool.',
       guidance: { order: 'TOOL_READ', text: 'Use guided inside programs.' },
@@ -349,7 +344,6 @@ describe('mode-aware wire contribution', () => {
       ctx.tools.include(offers)
       const execute = vi.fn(async () => 'done')
       const definition = defineTool({
-        lease: 'write',
         name: 'conditional', description: 'Available on selected requests.', parameters: {},
         output: { schema: { type: 'string' }, render: (_args, value) => [{ type: 'text', text: value }] },
         execute,
@@ -393,7 +387,6 @@ describe('mode-aware wire contribution', () => {
       const registry = executor as PtcToolRegistry
       expect(registry.bindings(agent, toolStep).map(tool => tool.name)).toEqual(['echo'])
       const disposeLate = ctx.tools.register(defineTool({
-        lease: 'write',
         name: 'late', description: 'Registered after the step pinned its bindings.', parameters: {},
         output: { schema: { type: 'string' }, render: (_args, value) => [{ type: 'text', text: value }] },
         execute: async () => 'late',
@@ -519,7 +512,6 @@ describe('mode-aware wire contribution', () => {
       systemPrompt.variable('model', () => 'actual-model')
       const description = 'Expand {{item}} with {{model}} or {{ model }}.'
       ctx.tools.register(defineTool({
-        lease: 'write',
         name: 'template',
         description,
         parameters: { value: { type: 'string', description, enum: ['{{item}}', '{{model}}'], required: true } },
@@ -588,7 +580,6 @@ describe('mode-aware wire contribution', () => {
       output = { oneOf: [output, { type: 'null' }] }
     }
     ctx.tools.register({
-      lease: 'write',
       name: 'deep_output',
       description: 'Return a deeply nested output union.',
       parameters: { type: 'object', properties: {} },
@@ -1099,7 +1090,6 @@ describe('the per-program tool-call limit', () => {
     const calls = registerEcho(ctx)
     const failure = vi.fn(async () => { throw new Error('tool failed') })
     ctx.tools.register(defineTool({
-      lease: 'write',
       name: 'fail', description: 'Fail a tool call.', parameters: {},
       output: { schema: { type: 'string' }, render: (_args, value) => [{ type: 'text', text: value }] },
       execute: failure,
@@ -1127,7 +1117,6 @@ describe('the sub-dispatch scheduler (native concurrency contract)', () => {
     let peak = 0
     const order: string[] = []
     ctx.tools.register(defineTool({
-      lease: 'write',
       name,
       description: `Gated tool ${name}.`,
       parameters: { id: { type: 'string', required: true } },
@@ -1263,7 +1252,6 @@ describe('the sub-dispatch scheduler (native concurrency contract)', () => {
     const { ctx, runtime } = await setup({ mode: 'ptc' })
     const calls: unknown[] = []
     const dispose = ctx.tools.register(defineTool({
-      lease: 'write',
       name: 'ephemeral',
       description: 'Unregistered between binding enumeration and dispatch.',
       parameters: {},
@@ -1472,7 +1460,6 @@ describe('the run_code dispatch bridge', () => {
     let description = 'original description'
     let parameters = { type: 'object', properties: { value: { type: 'string', description: 'original value' } } }
     ctx.tools.register({
-      lease: 'write',
       name: 'probe',
       get description() { return description },
       get parameters() { return parameters },
@@ -1576,7 +1563,6 @@ describe('the run_code dispatch bridge', () => {
   it('forwards a nested terminal conclusion onto the successful run_code result', async () => {
     const { ctx, runtime } = await setup({ mode: 'ptc' })
     ctx.tools.register(defineTool({
-      lease: 'write',
       name: 'finalize',
       description: 'Terminal tool.',
       parameters: {},
@@ -1619,7 +1605,6 @@ describe('the run_code dispatch bridge', () => {
     const intervals: [string, string][] = []
     let active = 0
     ctx.tools.register(defineTool({
-      lease: 'write',
       name: 'probe',
       description: 'Records execution overlap.',
       parameters: { id: { type: 'string', required: true } },
@@ -1947,7 +1932,6 @@ describe('the run_code dispatch bridge', () => {
   it('delivers result images the program value does not reference as deferred context', async () => {
     const { ctx, runtime } = await setup({ mode: 'ptc' })
     ctx.tools.register(defineTool({
-      lease: 'write',
       name: 'image_result',
       description: 'Return one durable image.',
       parameters: {},
@@ -1996,7 +1980,6 @@ describe('the run_code dispatch bridge', () => {
     const shown = ref('a')
     const removed = ref('b')
     ctx.tools.register(defineTool({
-      lease: 'write',
       name: 'screenshot',
       description: 'Return text, one shown image, and one image a policy removed.',
       parameters: {},
@@ -2043,7 +2026,6 @@ describe('the run_code dispatch bridge', () => {
     for (let depth = 0; depth < (storage === 'deep' ? 5_000 : 0); depth++) deep = [deep]
     const raw = { content: [{ type: 'image', data: 'AQ==', attachment: shown }], deep }
     ctx.tools.register(defineTool({
-      lease: 'write',
       name: 'screenshot', description: 'Return an image without a program path.', parameters: {},
       output: { schema: { type: 'json' }, render: () => [{ type: 'image', attachment: shown }] },
       execute: () => Promise.resolve(raw),
@@ -2152,7 +2134,6 @@ describe('the run_code dispatch bridge', () => {
     ctx.provide('attachments', { imageHostPath: (image: { attachmentId: string }) => `/host/${image.attachmentId}.png` } as never)
     ctx.provide('fs', { processPathFromHostPath: (path: string) => `/program${path}` } as never)
     ctx.tools.register(defineTool({
-      lease: 'read',
       name: 'read_image',
       description: 'Return a value that references its image.',
       parameters: {},
@@ -2682,7 +2663,6 @@ describe('the run_code dispatch bridge', () => {
     const { agent, events } = fakeAgent()
     const long = 'x'.repeat(300)
     ctx.tools.register(defineTool({
-      lease: 'write',
       name: 'mixed',
       description: 'Returns mixed content.',
       parameters: {},
@@ -2746,7 +2726,6 @@ describe('the run_code dispatch bridge', () => {
     let observedDepth = 0
     let observedLeaf: JsonValue | undefined
     ctx.tools.register(defineTool({
-      lease: 'write',
       name: 'deep_args',
       description: 'Measure a deeply nested JSON argument.',
       parameters: { nested: { type: 'json', required: true } },
@@ -2819,7 +2798,6 @@ describe('the run_code dispatch bridge', () => {
   it('exposes a tool named __proto__ as an ordinary own binding', async () => {
     const { ctx, runtime } = await setup({ mode: 'ptc' })
     ctx.tools.register(defineTool({
-      lease: 'write',
       name: '__proto__',
       description: 'A prototype-colliding tool name.',
       parameters: {},
@@ -3348,7 +3326,6 @@ describe('host environment reset', () => {
     const program = Promise.withResolvers<PtcRunResult>()
     let nestedSignal: AbortSignal | undefined
     ctx.tools.register(defineTool({
-      lease: 'write',
       name: 'blocked', description: 'Wait for controlled cleanup.', parameters: {},
       output: { schema: { type: 'string' }, render: (_args, value) => [{ type: 'text', text: value }] },
       execute: async (_args, exec) => { nestedSignal = exec.signal; toolStarted.resolve(undefined); await cleanup.promise; return 'cleaned' },
@@ -3504,7 +3481,7 @@ describe('per-program execution controls', () => {
     const switched = Promise.withResolvers<undefined>()
     let siblingCancelled = false
     ctx.tools.register(defineTool({
-      name: 'workspace', description: 'Observe or move the workspace.', isConcurrencySafe: () => true, lease: 'write',
+      name: 'workspace', description: 'Observe or move the workspace.', isConcurrencySafe: () => true,
       parameters: { move: { type: 'boolean', required: true } },
       output: { schema: { type: 'string' }, render: (_args, value) => [{ type: 'text', text: value }] },
       async execute({ move }, exec) {
@@ -3544,7 +3521,7 @@ describe('per-program execution controls', () => {
     const switched = Promise.withResolvers<AbortSignal>()
     const finish = Promise.withResolvers<undefined>()
     ctx.tools.register(defineTool({
-      name: 'workspace', description: 'Switch workspaces and wait for cleanup.', parameters: {}, lease: 'write',
+      name: 'workspace', description: 'Switch workspaces and wait for cleanup.', parameters: {},
       output: { schema: { type: 'null' }, render: () => [] },
       async execute(_args, exec) {
         session.append('workspace-root/change', { cwd: '/checkout' })
@@ -3633,7 +3610,6 @@ describe('per-program execution controls', () => {
         return next()
       })
       ctx.tools.register(defineTool({
-        lease: 'read',
         name: 'nested_sandboxed',
         description: 'Tool with sandbox parameters',
         parameters: {
@@ -3651,7 +3627,6 @@ describe('per-program execution controls', () => {
         },
       }))
       ctx.tools.register(defineTool({
-        lease: 'read',
         name: 'external_justified',
         description: 'External tool with its own justification parameter',
         parameters: {
@@ -3723,7 +3698,6 @@ describe('per-program execution controls', () => {
       const nestedRuntime = nestedRoot.ptcRuntime as ConfinedFakeRuntime
       const nestedCalls = new PtcCalls(ctx)
       const deepTool = defineTool({
-        lease: 'read',
         name: 'deep_sandboxed',
         description: 'Deeply nested sandboxed tool',
         parameters: { ...ESCALATION_SCHEMA_FIELDS.command },
@@ -3793,7 +3767,6 @@ describe('per-program execution controls', () => {
     try {
       let receivedArgs: unknown
       ctx.tools.register(defineTool({
-        lease: 'read',
         name: 'confined_child',
         description: 'Confined child tool under unconfined PTC',
         parameters: { ...ESCALATION_SCHEMA_FIELDS.command },
@@ -4006,7 +3979,6 @@ describe('per-program execution controls', () => {
       let observedMode: string | undefined
       let observedParentHost: ToolHostTarget | undefined
       ctx.tools.register(defineTool({
-        lease: 'read',
         name: 'nested_remote',
         host: 'bound',
         description: 'Remote-aware nested tool',
@@ -4091,7 +4063,6 @@ describe('per-program execution controls', () => {
       let deepObservedMode: string | undefined
       let deepObservedHost: ToolHostTarget | undefined
       const deepTool = defineTool({
-        lease: 'read',
         name: 'deep_remote',
         host: 'bound',
         description: 'Deeply nested remote tool',
@@ -4367,7 +4338,6 @@ describe('per-program execution controls', () => {
 
       let deepObservedMode: string | undefined
       const deepTool = defineTool({
-        lease: 'read',
         name: 'deep_shared_remote',
         host: 'bound',
         description: 'Remote tool inside nested shared-runtime program',
@@ -4515,7 +4485,6 @@ describe('per-program execution controls', () => {
       const nestedRuntime = nestedRoot.ptcRuntime as ConfinedFakeRuntime
       const nestedCalls = new PtcCalls(ctx)
       const deepTool = defineTool({
-        lease: 'read',
         name: 'deep_mode_check',
         description: 'Check inherited mode',
         parameters: { ...ESCALATION_SCHEMA_FIELDS.command },
@@ -4615,7 +4584,6 @@ it.each([
   const provider = ctx.use(PtcRegistryPlugin)
   await provider
   ctx.tools.register(defineTool({
-    lease: 'write',
     name: 'echo', description: 'Retained capability.', parameters: {},
     output: { schema: { type: 'string' }, render: (_args, value) => [{ type: 'text', text: value }] },
     execute: async () => 'settled',
@@ -4676,7 +4644,7 @@ it('releases retained environments on idle and active workspace root changes bef
   agent.session.append('user/message', proposal.messages[0]!, { surfaceOp: 'append' })
 
   ctx.tools.register(defineTool({
-    name: 'switch_root', description: 'Switch workspace root.', parameters: {}, lease: 'write',
+    name: 'switch_root', description: 'Switch workspace root.', parameters: {},
     output: { schema: { type: 'string' }, render: (_args, value) => [{ type: 'text', text: value }] },
     execute: async () => {
       agent.session.append('workspace-root/change', { cwd: `${base}-third` })

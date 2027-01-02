@@ -38,7 +38,6 @@ export function apply(ctx: Context, config: Config = {}): void {
     return
   }
   ctx.tools.register(defineTool({
-    lease: 'read',
     name: 'ask_user_question',
     host: 'independent',
     description,

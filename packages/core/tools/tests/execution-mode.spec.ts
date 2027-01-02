@@ -90,7 +90,6 @@ describe('ToolExecutionPipeline.executionMode', () => {
   it('treats a throwing raw classifier as exclusive', async () => {
     const ctx = await setup()
     const raw: ToolDefinition = {
-      lease: 'write',
       name: 'thrower',
       description: 'classifier throws',
       parameters: { type: 'object', properties: {} },
@@ -120,7 +119,6 @@ describe('ToolExecutionPipeline.executionMode', () => {
     const ctx = await setup()
     let seen: unknown
     ctx.tools.register({
-      lease: 'write',
       name: 'raw-safe',
       description: 'raw',
       parameters: { type: 'object', properties: {} },

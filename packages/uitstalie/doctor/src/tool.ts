@@ -80,7 +80,6 @@ const doctorOutputSchema = {
  */
 export function doctorTool(ctx: Context): ToolDefinition {
   return defineTool({
-    lease: 'read',
     name: DOCTOR_TOOL_NAME,
     description:
       'Run the read-only DeepSeek Harness doctor diagnostic. Reports each self-developed plugin bundle\'s '

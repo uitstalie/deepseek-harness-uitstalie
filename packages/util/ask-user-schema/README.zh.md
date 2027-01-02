@@ -40,7 +40,6 @@ const tool = defineTool({
     schema: askUserQuestionOutputSchema,
     render: (_args, value) => [{ type: 'text', text: JSON.stringify(value) }],
   },
-  lease: 'exempt',
   execute: async () => ({ answers: [] }),
 })
 ```

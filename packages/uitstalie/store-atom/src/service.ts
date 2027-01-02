@@ -2,12 +2,10 @@
  * The `.dsh` store service (`ctx.dshStore`): the base interface other branch
  * plugins use to read and manage a workspace's `.dsh` directory.
  *
- * Every file create is an atomic `createIfAbsent`, every file replace requires
- * the version observed by an earlier read or write and runs as
- * `replaceIfVersion`, and every file delete requires the observed version.
- * There is no unconditional overwrite path. Rules and skills are authored
- * through one domain layer that validates the namespace, refuses duplicates,
- * serializes rule/skill mutations per store root, and persists conditionally.
+ * Filesystem writes use the underlying filesystem provider. The store service
+ * keeps namespace path/content checks, duplicate rule/skill refusal, and
+ * conditional operations where the caller supplies or observes a version. It no
+ * longer serializes writes or rejects generic writes by target namespace.
  * @module @deepseek-ai/dsh-store-atom/service
  */
 
@@ -20,7 +18,7 @@ import type { SandboxExecutionPolicy } from '@deepseek-ai/dsh-sandbox'
 import type {} from '@deepseek-ai/dsh-system-environment'
 import { SYSTEM_ENVIRONMENT_SERVICE } from '@deepseek-ai/dsh-feature/constant'
 import { FsError, FsVersion } from '@deepseek-ai/dsh-fs'
-import type { FileSystem, FsTarget } from '@deepseek-ai/dsh-fs'
+import type { FsTarget } from '@deepseek-ai/dsh-fs'
 import { resolveDshHome } from '@deepseek-ai/dsh-home-paths'
 import { STORE_DIR_NAME, isPathInside, normalizeStorePath, resolveStoreTarget } from './paths.ts'
 import type { NormalizedStorePath } from './paths.ts'
@@ -122,16 +120,6 @@ export interface StoreObservedWriteOptions extends StoreCallOptions {
    * refuses an existing target and never overwrites it.
    */
   expected?: string
-}
-
-/** The unguarded filesystem mutations the store's own validated writes use. */
-export interface StoreFileMutations {
-  /** Provider write primitive captured before the model-facing boundary wraps `ctx.fs`. */
-  readonly writeText: FileSystem['writeText']
-  /** Provider file-delete primitive captured before the boundary wraps `ctx.fs`. */
-  readonly deleteFile: FileSystem['deleteFile']
-  /** Provider directory-removal primitive captured before the boundary wraps `ctx.fs`. */
-  readonly remove: FileSystem['remove']
 }
 
 /** Result of a store file write. */
@@ -428,16 +416,9 @@ const requireWorkspaceSession = (session: Session | undefined): Session => {
  * Build the `.dsh` store service.
  * @param ctx - plugin context carrying the filesystem and optional sandbox-policy services.
  * @param ensureRoot - whether a writable session gets its store root created on demand.
- * @param mutations - pre-boundary filesystem primitives for the store's own validated writes.
  * @returns the service value registered as `ctx.dshStore`.
  */
-export function createDshStore(ctx: Context, ensureRoot: boolean, mutations?: StoreFileMutations): DshStore {
-  const writeText: FileSystem['writeText'] = mutations?.writeText
-    ?? ((target, content, expected, signal, sandboxPolicy) => ctx.fs.writeText(target, content, expected, signal, sandboxPolicy))
-  const deleteFile: FileSystem['deleteFile'] = mutations?.deleteFile
-    ?? ((target, expected, signal, sandboxPolicy) => ctx.fs.deleteFile(target, expected, signal, sandboxPolicy))
-  const removeTarget: FileSystem['remove'] = mutations?.remove
-    ?? ((target, options, signal, sandboxPolicy) => ctx.fs.remove(target, options, signal, sandboxPolicy))
+export function createDshStore(ctx: Context, ensureRoot: boolean): DshStore {
   const projectRoots = new WeakMap<Session, string>()
   const roots = new WeakMap<Session, string>()
   const prepared = new WeakSet<Session>()
@@ -445,25 +426,6 @@ export function createDshStore(ctx: Context, ensureRoot: boolean, mutations?: St
   let globalPrepared = false
   const writeTimes = new Map<string, { readonly version: string; readonly at: string }>()
 
-  // Domain-level serialization for rules/skills mutations per store root. A
-  // promise chain serializes the validate/scan/persist sequence inside this
-  // process; the filesystem guard still protects against other processes.
-  const rootLocks = new Map<string, Promise<void>>()
-
-  const withRootLock = async <T>(root: string, run: () => Promise<T>): Promise<T> => {
-    const previous = rootLocks.get(root) ?? Promise.resolve()
-    let release!: () => void
-    const gate = new Promise<void>((resolveGate) => { release = resolveGate })
-    const tail = previous.then(() => gate, () => gate)
-    rootLocks.set(root, tail)
-    await previous.catch(() => undefined)
-    try {
-      return await run()
-    } finally {
-      release()
-      if (rootLocks.get(root) === tail) rootLocks.delete(root)
-    }
-  }
 
   // The environment atom may mount after this row in a composition (the branch layer lists
   // `store-atom` first), so the service is resolved per call rather than captured at load. An
@@ -642,8 +604,8 @@ export function createDshStore(ctx: Context, ensureRoot: boolean, mutations?: St
     const policy = policyFor(scope, session)
     try {
       const outcome = intent.kind === 'create'
-        ? await writeText(target, content, { createMode: 0o644, expected: { kind: 'createIfAbsent' } }, signal, policy)
-        : await writeText(target, content, {
+        ? await ctx.fs.writeText(target, content, { createMode: 0o644, expected: { kind: 'createIfAbsent' } }, signal, policy)
+        : await ctx.fs.writeText(target, content, {
           createMode: 0o644,
           expected: { kind: 'replaceIfVersion', version: FsVersion(intent.expected) },
         }, signal, policy)
@@ -681,7 +643,7 @@ export function createDshStore(ctx: Context, ensureRoot: boolean, mutations?: St
   }
 
   /**
-   * Validate, deduplicate under the domain lock, and persist one namespace write.
+   * Validate, deduplicate, and persist one namespace write.
    * @param scope - addressed store root.
    * @param session - session whose policy gates the call.
    * @param root - absolute store root.
@@ -701,8 +663,7 @@ export function createDshStore(ctx: Context, ensureRoot: boolean, mutations?: St
     signal?: AbortSignal,
   ): Promise<StoreWriteResult> => {
     const displayPath = normalized.displayPath
-    const reserved = isRulesPath(displayPath) || displayPath.startsWith('skills/') || displayPath === 'skills'
-    const run = async (): Promise<StoreWriteResult> => {
+    return await (async (): Promise<StoreWriteResult> => {
       validateNamespaceContent(displayPath, content)
       if (scope === 'workspace' && isRulesPath(displayPath)) {
         await refuseDuplicateRule(root, displayPath, content, signal)
@@ -710,8 +671,7 @@ export function createDshStore(ctx: Context, ensureRoot: boolean, mutations?: St
         await refuseDuplicateSkill(root, displayPath, content, signal)
       }
       return await persist(scope, session, root, normalized, content, intent, signal)
-    }
-    return reserved ? await withRootLock(root, run) : await run()
+    })()
   }
 
   /**
@@ -754,7 +714,7 @@ export function createDshStore(ctx: Context, ensureRoot: boolean, mutations?: St
     const resolveOptions = signal === undefined ? {} : { signal }
     const target = await ctx.fs.resolve(resolveStoreTarget(root, normalized, under), resolveOptions)
     try {
-      await deleteFile(target, { version: FsVersion(expected) }, signal, policyFor(scope, session))
+      await ctx.fs.deleteFile(target, { version: FsVersion(expected) }, signal, policyFor(scope, session))
       writeTimes.delete(`${root}\u0000${displayPath}`)
     } catch (error: unknown) {
       if (error instanceof FsError && error.code === 'FS_STALE_VERSION') {
@@ -799,7 +759,7 @@ export function createDshStore(ctx: Context, ensureRoot: boolean, mutations?: St
   }
 
   /**
-   * Delete one semantically authored file under the domain lock.
+   * Delete one semantically authored file.
    * @param namespace - `rules` or `skills`.
    * @param session - owning session.
    * @param path - store-relative path.
@@ -822,11 +782,9 @@ export function createDshStore(ctx: Context, ensureRoot: boolean, mutations?: St
     if (namespace === 'skills' && (!displayPath.startsWith('skills/') || !SKILLS_NAMESPACE_PATTERN.test(displayPath))) {
       throw /* plain-error: legacy */ new Error('invalid skill: a skill is `skills/<name>.md` or `skills/<name>/SKILL.md`')
     }
-    return await withRootLock(root, async () => {
-      const observed = await observeVersion(root, normalized, signal)
-      const expected = requireExpected(options.expected ?? observed.version, displayPath, 'delete')
-      return await deleteFileAt('workspace', session, root, normalized, expected, signal)
-    })
+    const observed = await observeVersion(root, normalized, signal)
+    const expected = requireExpected(options.expected ?? observed.version, displayPath, 'delete')
+    return await deleteFileAt('workspace', session, root, normalized, expected, signal)
   }
 
   /** Validate one authored rule/skill path and content through the domain checks. */
@@ -1057,7 +1015,7 @@ export function createDshStore(ctx: Context, ensureRoot: boolean, mutations?: St
         const existing = await ctx.fs.stat(target, options.signal)
         if (existing === undefined) throw /* plain-error: legacy */ new Error(`not found: ${STORE_DIR_NAME}/${normalized.displayPath}`)
         if (existing.type === 'directory') {
-          await removeTarget(
+          await ctx.fs.remove(
             target,
             { recursive: options.recursive === true },
             options.signal,
@@ -1071,9 +1029,7 @@ export function createDshStore(ctx: Context, ensureRoot: boolean, mutations?: St
         const expected = requireExpected(options.expected, normalized.displayPath, 'delete')
         return await deleteFileAt(scope, session, root, normalized, expected, options.signal)
       }
-      return isRulesPath(normalized.displayPath) || normalized.displayPath === 'skills' || normalized.displayPath.startsWith('skills/')
-        ? await withRootLock(root, run)
-        : await run()
+      return await run()
     },
   }
 }

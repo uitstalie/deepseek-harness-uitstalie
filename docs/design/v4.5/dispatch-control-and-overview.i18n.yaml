@@ -3,11 +3,11 @@
 # After editing either side, bring the other along and re-record with:
 #   pnpm run verify-translation-pairing --write docs/design/v4.5/dispatch-control-and-overview.md
 /dispatch-control-and-operating-overview:
-  en: 647285e83b2ce7e2
-  zh: 5efea0d36f6c2fd9
+  en: aa3b73a8d0e056af
+  zh: 0d2d5afec6cfecc4
 /dispatch-control-and-operating-overview/1-problem-and-evidence:
-  en: 9304f95b73d9a1f5
-  zh: 95bdd71263e8777e
+  en: 52e5259030d95311
+  zh: e1795eb7633052b5
 /dispatch-control-and-operating-overview/2-goals-and-non-goals:
   en: f8d669f0755c73a7
   zh: 53905f1c494344f9

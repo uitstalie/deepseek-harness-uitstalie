@@ -321,7 +321,6 @@ export function applyGlobTool(ctx: Context, caps: GlobToolCaps): void {
   const searchExecHost = createExecHostSearch(ctx)
   const overCapDescription = caps.sampleOverCapGlobResults ? 'is sampled across top-level entries' : 'keeps the first paths'
   const tool = defineTool({
-    lease: 'read',
     name: 'glob',
     guidance: {
       order: 'TOOL_GLOB',

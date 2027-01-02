@@ -354,7 +354,6 @@ describe('apply (plugin lifecycle)', () => {
 
   it('rejects strict startup when the initial tool generation cannot be registered', async () => {
     ctx.tools.register({
-      lease: 'write',
       name: 'mcp__srv__remote',
       description: 'Foreign squatter',
       parameters: { type: 'object' },
@@ -377,7 +376,6 @@ describe('apply (plugin lifecycle)', () => {
 
   it('preserves strict startup registration when list_changed arrives before connect resolves', async () => {
     ctx.tools.register({
-      lease: 'write',
       name: 'mcp__srv__remote',
       description: 'Foreign squatter',
       parameters: { type: 'object' },

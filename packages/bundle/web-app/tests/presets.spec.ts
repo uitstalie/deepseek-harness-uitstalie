@@ -194,7 +194,7 @@ describe('cordis agent preset', () => {
       'load_workspace_dependencies', 'manage_rules', 'manage_skills', 'memory_forget', 'memory_search', 'memory_write',
       'persona_state', 'personality_analyze', 'personality_apply', 'plugin_manager',
       'read_inputs', 'schedule_create', 'schedule_edit', 'schedule_list', 'schedule_view',
-      'workspace_index', 'workspace_records',
+      'workspace_records',
     ])
     expect(new Set(deferred).size).toBe(deferred.length)
     expect(deferred.some(name => name.startsWith('workspace_intents'))).toBe(false)
@@ -275,12 +275,12 @@ describe('commander agent preset', () => {
     }
   })
 
-  it('pins the thirty-three dispatch, workspace, and inspection tools in one added tool-face row', () => {
+  it('pins the thirty-two dispatch, workspace, and inspection tools in one added tool-face row', () => {
     expect(preset.config.add).toHaveLength(1)
     expect([...allow].sort()).toEqual([
       'ask_user_question', 'edit', 'glob', 'grep', 'intent_check', 'intent_heuristic', 'list_agents',
       'list_subagent_models', 'present', 'read', 'read_inputs', 'send_message', 'session_event_read', 'subagent', 'subagent_fork', 'todo_write',
-      'workspace_context', 'workspace_index', 'workspace_judgment', 'workspace_message_status', 'workspace_overview', 'workspace_records',
+      'workspace_context', 'workspace_judgment', 'workspace_message_status', 'workspace_overview', 'workspace_records',
       'workspace_sessions_abort', 'workspace_sessions_compact', 'workspace_sessions_get',
       'workspace_sessions_list', 'workspace_sessions_list_workspaces', 'workspace_sessions_prompt',
       'workspace_sessions_run', 'workspace_tasks_create', 'workspace_tasks_get', 'workspace_tasks_update', 'write',

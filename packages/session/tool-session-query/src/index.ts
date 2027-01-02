@@ -65,7 +65,6 @@ export function apply(ctx: Context, config: Config): void {
   })
 
   ctx.tools.register(defineTool({
-    lease: 'read',
     name: 'session_search',
     host: 'independent',
     description: 'Search titles, prompts, responses, thinking, and tool activity of prior sessions in the caller workspace and return one representative match per session.',
@@ -78,7 +77,6 @@ export function apply(ctx: Context, config: Config): void {
   }))
 
   ctx.tools.register(defineTool({
-    lease: 'read',
     name: 'session_event_search',
     host: 'independent',
     description: 'Search titles, prompts, responses, thinking, and tool activity in one authorized session; the current session excludes the step performing this call.',
@@ -91,7 +89,6 @@ export function apply(ctx: Context, config: Config): void {
   }))
 
   ctx.tools.register(defineTool({
-    lease: 'read',
     name: 'session_trace',
     host: 'independent',
     description: 'Read the authorized session lineage around one session, including complete visible ancestor and descendant relationships.',
@@ -103,7 +100,6 @@ export function apply(ctx: Context, config: Config): void {
   }))
 
   ctx.tools.register(defineTool({
-    lease: 'read',
     name: 'session_event_trace',
     host: 'independent',
     description: 'Read every direct replacement and relationship to a cited source event for one event in an authorized session.',
@@ -118,7 +114,6 @@ export function apply(ctx: Context, config: Config): void {
   }))
 
   ctx.tools.register(defineTool({
-    lease: 'read',
     name: 'session_event_read',
     host: 'independent',
     description: 'Read one full unabridged event and optional neighboring raw-event summaries from an authorized session.',

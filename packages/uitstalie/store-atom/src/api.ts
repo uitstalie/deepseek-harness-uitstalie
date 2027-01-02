@@ -17,7 +17,6 @@ import type { Context } from '@deepseek-ai/cordis'
 import z from '@deepseek-ai/schemastery'
 import { DSH_STORE_SERVICE } from '@deepseek-ai/dsh-feature/constant'
 import { createDshStore } from './service.ts'
-import { assertReservedStoreTarget, installFsWriteBoundary, reservedStoreWriteDenial } from './boundary.ts'
 
 export const name = 'store-atom'
 /** The filesystem every store call reads and writes through. */
@@ -109,41 +108,5 @@ export type {
  */
 export function apply(ctx: Context, config: Config): void {
   const ensureRoot = config.ensureRoot ?? true
-  const fs = ctx.get('fs')
-  if (fs !== undefined) {
-    const writeText = fs.writeText.bind(fs)
-    const deleteFile = fs.deleteFile.bind(fs)
-    const remove = fs.remove.bind(fs)
-    const restoreBoundary = installFsWriteBoundary(fs)
-    ctx.effect(() => restoreBoundary)
-    ctx.provide(DSH_STORE_SERVICE, createDshStore(ctx, ensureRoot, { writeText, deleteFile, remove }))
-  } else {
-    ctx.provide(DSH_STORE_SERVICE, createDshStore(ctx, ensureRoot))
-  }
-  ctx.inject(['tools'], (scope) => {
-    scope.effect(() => scope.tools.guard((exec) => {
-      const reason = reservedStoreWriteDenial(exec)
-      return reason === undefined ? undefined : {
-        reason,
-        info: { name: 'StoreWriteBoundaryError', code: 'STORE_WRITE_BOUNDARY_DENIED' },
-      }
-    }))
-  })
-  scopeIntents(ctx)
-}
-
-/** Register the filesystem intent guards that back the tool-level boundary. */
-function scopeIntents(ctx: Context): void {
-  ctx.on('fs/write-intent', async (target, _actor, next) => {
-    assertReservedStoreTarget(ctx.fs, target)
-    return await next()
-  })
-  ctx.on('fs/edit-intent', async (target, _actor, next) => {
-    assertReservedStoreTarget(ctx.fs, target)
-    return await next()
-  })
-  ctx.on('fs/delete-intent', async (target, _actor, next) => {
-    assertReservedStoreTarget(ctx.fs, target)
-    return await next()
-  })
+  ctx.provide(DSH_STORE_SERVICE, createDshStore(ctx, ensureRoot))
 }

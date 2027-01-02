@@ -631,12 +631,14 @@ Every package below exports a Cordis plugin that a bundle patch can name in a Lo
 | `@deepseek-ai/dsh-models-dev` | yes | models.dev catalog and host route service: cached catalog lookup, provider defaults, draft validation, materialization, conditional route/credential batch commit, and the models_route agent tool |
 | `@deepseek-ai/dsh-persona-card` | yes | Assistant persona cards: the persona/v1 format, a pure validator and renderer, and a safe Character Card V2/V3 JSON importer |
 | `@deepseek-ai/dsh-personality` | yes | Personality capability provider: the global PERSONALITY.md profile, output-style and writing-rules configuration, three stable system-prompt sections, and the read-only personality_analyze plus root-only personality_apply tool owning both global personality files |
-| `@deepseek-ai/dsh-refresh` | no | FWK refresh agent tool: read-only writing-rule validation for AGENTS.md and .dsh/ documents, with list/help and the project_overview item |
+| `@deepseek-ai/dsh-refresh` | no | FWK refresh agent tool: fixed self-review rules and read-only writing-rule validation for AGENTS.md and .dsh/ documents |
 | `@deepseek-ai/dsh-store-atom` | yes | The .dsh store atom: the dshStore base interface with project-root discovery, path confinement, namespace authoring checks, and version-guarded reads and writes |
 | `@deepseek-ai/dsh-system-environment` | yes | The host environment atom: one provider for platform facts, path spelling and comparison rules, environment lookup, and the user and Harness home directories |
 | `@deepseek-ai/dsh-token-calculator` | no | DeepSeek V4 token calculator: an offline byte-level BPE tokenizer and the count_tokens tool for budgeting prompts |
 | `@deepseek-ai/dsh-tool-dsh-store` | yes | The .dsh domain tools (manage_rules, manage_skills, and workspace_index) and the read-only sidebar Remote over the store atom's dshStore service |
 | `@deepseek-ai/dsh-tool-writing-lint` | no | Model-facing writing_lint tool: word, sentence, and structure checks from a bundled rules.yaml |
+| `@deepseek-ai/dsh-workspace-file` | no | Read-only workspace and project views, read_inputs, and project index validation through refresh |
+| `@deepseek-ai/dsh-workspace-taskmanager` | yes | Lock-free workspace task, message, artifact, overview, and session dispatch tools |
 | `@deepseek-ai/dsh-workspace-tools` | yes | Workspace information toolset: sessions, dispatch tasks, messages, and artifact references scoped to one registered workspace |
 
 ## web

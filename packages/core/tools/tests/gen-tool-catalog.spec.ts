@@ -44,7 +44,7 @@ describe('gen-tool-catalog collectToolCatalog', () => {
       'team_task_get', 'team_task_list', 'team_task_update', 'terminal_close', 'terminal_list',
       'terminal_open', 'terminal_read', 'terminal_send', 'terminal_signal', 'todo_write',
       'update_goal', 'user_terminal_list', 'user_terminal_read', 'wait_agent', 'web_fetch', 'web_search',
-      'workspace_artifacts', 'workspace_context', 'workspace_index',
+      'workspace_artifacts', 'workspace_context',
       'workspace_judgment', 'workspace_message', 'workspace_message_edit', 'workspace_message_read',
       'workspace_message_retract', 'workspace_message_retry', 'workspace_message_send',
       'workspace_message_status', 'workspace_overview', 'workspace_records', 'workspace_sessions', 'workspace_sessions_abort', 'workspace_sessions_append',
@@ -180,7 +180,6 @@ describe('gen-tool-catalog render', () => {
         requires: ['ctx.tools'],
         writes: ['tool/result'],
         schemas: [{ name: 'demo', description: 'A demo tool.', parameters: { type: 'object', properties: {} } }],
-        leases: { demo: 'read' },
       },
     ]
     const md = render(catalog)

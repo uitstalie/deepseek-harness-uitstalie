@@ -90,32 +90,31 @@ function text(result: { content: { type: string; text?: string }[] }): string {
   return result.content.filter(block => block.type === 'text').map(block => block.text).join('')
 }
 
-test('the plugin row registers its three domain contributions and exposes no generic store tool', async () => {
+test('the plugin row registers its two domain contributions and exposes no generic store tool', async () => {
   const { ctx, agent } = await mount()
   const statuses = ctx.dafeiyu.status()
   expect(statuses.map(entry => [entry.id, entry.state]).sort()).toEqual([
-    ['store.index', 'active'],
     ['store.rules', 'active'],
     ['store.skills', 'active'],
   ])
   expect(statuses.some(entry => entry.id === 'store')).toBe(false)
-  expect(ctx.tools.schemas(agent).map(schema => schema.name).sort()).toEqual(['manage_rules', 'manage_skills', 'workspace_index'])
+  expect(ctx.tools.schemas(agent).map(schema => schema.name).sort()).toEqual(['manage_rules', 'manage_skills'])
 })
 
 test('legacy dafeiyu capability configuration is reported as stale and does not disable a domain tool', async () => {
   const { ctx, agent } = await mount({
     capabilities: { store: { enabled: true }, 'store.index': { enabled: false } },
   })
-  expect(ctx.tools.schemas(agent).map(schema => schema.name).sort()).toEqual(['manage_rules', 'manage_skills', 'workspace_index'])
+  expect(ctx.tools.schemas(agent).map(schema => schema.name).sort()).toEqual(['manage_rules', 'manage_skills'])
   expect(ctx.tools.get('tool-dsh-store', agent)).toBeUndefined()
-  expect(ctx.dafeiyu.status().map(entry => entry.id).sort()).toEqual(['store.index', 'store.rules', 'store.skills'])
+  expect(ctx.dafeiyu.status().map(entry => entry.id).sort()).toEqual(['store.rules', 'store.skills'])
   expect(ctx.dafeiyu.legacyConfig()).toEqual(['capabilities.store', 'capabilities.store.index'])
 })
 
-test('unloading and reloading the tool-dsh-store row withdraws and restores all three domain tools', async () => {
+test('unloading and reloading the tool-dsh-store row withdraws and restores both domain tools', async () => {
   const { ctx, agent, fiber, harness } = await mount()
   expect(ctx.tools.schemas(agent).map(schema => schema.name).sort())
-    .toEqual(['manage_rules', 'manage_skills', 'workspace_index'])
+    .toEqual(['manage_rules', 'manage_skills'])
 
   await fiber.dispose()
   expect(ctx.dafeiyu.status()).toEqual([])
@@ -123,11 +122,11 @@ test('unloading and reloading the tool-dsh-store row withdraws and restores all 
 
   await ctx.plugin(Store)
   await vi.waitFor(() => {
-    expect(ctx.dafeiyu.status().map(entry => entry.state).sort()).toEqual(['active', 'active', 'active'])
+    expect(ctx.dafeiyu.status().map(entry => entry.state).sort()).toEqual(['active', 'active'])
   })
   const restored = await harness.create(SessionId(`domain-restored-${++callCounter}`), {}, { cwd: project })
   expect(ctx.tools.schemas(restored).map(schema => schema.name).sort())
-    .toEqual(['manage_rules', 'manage_skills', 'workspace_index'])
+    .toEqual(['manage_rules', 'manage_skills'])
 })
 
 test('domain tools refuse writes outside their own namespace', async () => {

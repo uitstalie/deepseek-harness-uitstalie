@@ -69,7 +69,6 @@ function probe(ctx: Context): (ToolHostTarget | undefined)[] {
   const seen: (ToolHostTarget | undefined)[] = []
   ctx.tools.register(defineTool({
     name: 'bound_probe', description: 'Probe.', parameters: {}, host: 'bound',
-    lease: 'read',
     output: { schema: { type: 'null' }, render: () => [] },
     execute: (_args, exec) => { seen.push(exec.host); return Promise.resolve(null) },
   }))

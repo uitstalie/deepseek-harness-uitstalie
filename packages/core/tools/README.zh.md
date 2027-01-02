@@ -32,7 +32,7 @@ kind: "package-reference"
 <a id="register-a-tool"></a>
 ### 注册工具
 
-`defineTool` 构建类型化工具定义：面向模型的名称、描述与参数 schema、规范输出声明、工作区写租约类别，以及只返回所声明 JSON 值的 `execute` 主体。租约是注册元数据，从不对模型可见：`read` 不改动检出内容，`write` 改动并与其它写入者串行，`exempt` 写到检出之外。模型参数在执行前被校验；无效输入变成普通错误结果。
+`defineTool` 构建类型化工具定义：面向模型的名称、描述与参数 schema、规范输出声明，以及只返回所声明 JSON 值的 `execute` 主体。模型参数在执行前被校验；无效输入变成普通错误结果。
 
 规范值属于执行过程；Session 记录渲染后的内容及可选展示元数据。替换或脱敏这些内容不会移除程序化调用方可读取的规范值；需要禁止该访问的策略必须阻止执行或替换该值。
 
@@ -55,7 +55,6 @@ ctx.tools.register(defineTool({
     schema: { type: 'string' },
     render: (_args, value) => [{ type: 'text', text: value }],
   },
-  lease: 'read',
   async execute(args, exec) {
     // args is typed: { path: string; offset?: number; limit?: number }
     return readFile(args.path, { encoding: 'utf8', signal: exec.signal })
@@ -94,7 +93,7 @@ ctx.tools.register(defineTool({
 
 ### 对调用实施策略
 
-`ctx.tools.guard(guard)` 在可扩展的 `tools/pre-execute` waterfall（瀑布式事件）之后注册单调同步守卫：返回的理由会拒绝调用，后续监听器无法把该拒绝重新变为允许。流水线事件给插件更多控制——`tools/pre-execute` 决定允许／拒绝／询问，`tools/execute` 为超时或重试包装分发，`tools/post-execute` 检查或替换结果，`tools/result` 观测冻结的最终结果。
+`ctx.tools.guard(guard)` 在可扩展的 `tools/pre-execute` waterfall（瀑布式事件）之后注册单调同步守卫：返回的理由会拒绝调用，后续监听器无法把该拒绝重新变为允许。流水线事件给插件更多控制，`tools/pre-execute` 决定允许／拒绝／询问，`tools/execute` 为超时或重试包装分发，`tools/post-execute` 检查或替换结果，`tools/result` 观测冻结的最终结果。
 
 工具的 `projectContent` 在执行后策略之前安装执行期间准备的图文内容。策略仍可替换或阻止这些内容；`finalizeContent` 保留为策略之后的最终内容处理。
 
@@ -112,13 +111,13 @@ ctx.tools.register(defineTool({
 ## 理解实现
 
 <details>
-<summary>实现细节——点击展开</summary>
+<summary>实现细节，点击展开</summary>
 
 本节解释该包如何实现上述行为；可观察约定已在[使用本包](#use-this-package)中完整说明。
 
 ### 设计理念
 
-注册表在作用域层中持有类型化 `ToolDefinition`，并在请求时把它们投影为面向模型的 `ToolSchema` 集合——`output`、`execute`、`finalizeContent`、`timeoutMs`、`host` 与呈现回调绝不会泄漏到协议上。内置注册表复用共享流水线：`tools/pre-execute`（可扩展的允许／拒绝／询问）→ 已注册单调守卫 → `tools/execute`（环绕分发包装层）→ `tools/post-execute`（检查／替换、附加上下文）→ 由定义持有的 `finalizeContent` → 仅观测的 `tools/result` 事件。只有 `tools/execute` 视图可以替换必填信号，注册表会在调用主体前重新融合调用方信号。
+注册表在作用域层中持有类型化 `ToolDefinition`，并在请求时把它们投影为面向模型的 `ToolSchema` 集合，`output`、`execute`、`finalizeContent`、`timeoutMs`、`host` 与呈现回调绝不会泄漏到协议上。内置注册表复用共享流水线：`tools/pre-execute`（可扩展的允许／拒绝／询问）→ 已注册单调守卫 → `tools/execute`（环绕分发包装层）→ `tools/post-execute`（检查／替换、附加上下文）→ 由定义持有的 `finalizeContent` → 仅观测的 `tools/result` 事件。只有 `tools/execute` 视图可以替换必填信号，注册表会在调用主体前重新融合调用方信号。
 
 ### 源码地图
 
@@ -158,12 +157,12 @@ ctx.tools.register(defineTool({
 
 包级约定对大多数消费方已经足够；需要周边领域时再阅读以下页面。
 
-- [工具子系统](../../../docs/subsystems/tools.zh.md)——完整流水线类型、schema DSL 与生成的服务 API。
-- [生成工具目录](../../../docs/tool-catalog.zh.md#deepseek-aidsh-tool-registry-ptc)——模型收到的已交付工具 schema。
-- [工具执行流水线](../../../docs/tool-execution-pipeline.zh.md)——可视化流水线。
-- [添加工具实操手册](../../../docs/cookbook/adding-a-tool.zh.md)——分步骤的工具编写指南。
-- [工具测试工具包](../../test-support/tool-testkit/README.zh.md)——测试和基准测试使用的工具定义与执行 fixture。
-- [core 分组地图](../README.zh.md)——core 各包如何组合。
+- [工具子系统](../../../docs/subsystems/tools.zh.md)，完整流水线类型、schema DSL 与生成的服务 API。
+- [生成工具目录](../../../docs/tool-catalog.zh.md#deepseek-aidsh-tool-registry-ptc)，模型收到的已交付工具 schema。
+- [工具执行流水线](../../../docs/tool-execution-pipeline.zh.md)，可视化流水线。
+- [添加工具实操手册](../../../docs/cookbook/adding-a-tool.zh.md)，分步骤的工具编写指南。
+- [工具测试工具包](../../test-support/tool-testkit/README.zh.md)，测试和基准测试使用的工具定义与执行 fixture。
+- [core 分组地图](../README.zh.md)，core 各包如何组合。
 
 -----
 
@@ -216,7 +215,7 @@ ctx.tools.register(defineTool({
 ### 开发备注
 
 <details>
-<summary>维护者的工作上下文——点击展开</summary>
+<summary>维护者的工作上下文，点击展开</summary>
 
 无。
 

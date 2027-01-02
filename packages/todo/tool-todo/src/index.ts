@@ -171,7 +171,6 @@ export async function apply(ctx: Context, config: Config): Promise<void> {
     stateVersion: 2,
   })
   ctx.tools.register(defineTool({
-    lease: 'read',
     name: TODO_WRITE_TOOL_NAME,
     host: 'independent',
     description: describe(allowParallel),

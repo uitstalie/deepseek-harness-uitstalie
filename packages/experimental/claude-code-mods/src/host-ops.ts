@@ -339,7 +339,6 @@ export function createHostOps(options: HostOpsOptions): OpTable<AgentBinding> {
       const definition: ToolDefinition = {
         name: fullName,
         description,
-        lease: 'write',
         parameters: inputSchema,
         output: {
           // The answering hook's result text; the schema admits only a string.

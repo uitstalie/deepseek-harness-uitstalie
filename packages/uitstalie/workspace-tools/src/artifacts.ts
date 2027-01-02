@@ -229,7 +229,6 @@ export interface ArtifactGrantView {
  */
 export function workspaceArtifactsTool(ctx: Context): ToolDefinition {
   return defineTool({
-    lease: 'exempt',
     name: 'workspace_artifacts',
     description:
       'Publish, reference, request, grant, and read artifact references in a workspace. `publish` registers one file '

@@ -49,7 +49,6 @@ const grantedRoot = '/granted'
 const childScope = { child }
 /** One definition object, so an unshadowed name compares equal on both sides. */
 const readDefinition: ToolDefinition = {
-  lease: 'read',
   name: 'read',
   description: 'a fixture read definition',
   parameters: {},

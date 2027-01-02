@@ -218,7 +218,6 @@ export async function apply(ctx: Context, config: Config): Promise<void> {
   })
 
   ctx.tools.register(defineTool({
-    lease: 'read',
     name: 'get_goal',
     host: 'independent',
     description: GET_DESCRIPTION,
@@ -232,7 +231,6 @@ export async function apply(ctx: Context, config: Config): Promise<void> {
   }))
 
   ctx.tools.register(defineTool({
-    lease: 'exempt',
     name: 'create_goal',
     host: 'independent',
     description: CREATE_DESCRIPTION,
@@ -262,7 +260,6 @@ export async function apply(ctx: Context, config: Config): Promise<void> {
   }))
 
   ctx.tools.register(defineTool({
-    lease: 'exempt',
     name: 'update_goal',
     host: 'independent',
     description: 'Update the current goal.',

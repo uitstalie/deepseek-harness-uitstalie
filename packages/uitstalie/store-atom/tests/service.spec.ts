@@ -355,17 +355,7 @@ test('rules domain atoms create, replace, and delete with namespace validation a
   await expect(store.deleteRule(session, 'rules/other.md')).rejects.toMatchObject({ code: 'FS_NOT_FOUND' })
 })
 
-test('concurrent rule creates allow at most one of two same-content or same-path creations', async () => {
-  const sameContent = await Promise.allSettled([
-    store.createRule(session, 'rules/a.md', 'Shared rule text.'),
-    store.createRule(session, 'rules/b.md', '  Shared rule text.  '),
-  ])
-  expect(sameContent.filter(result => result.status === 'fulfilled')).toHaveLength(1)
-  expect(sameContent.filter(result => result.status === 'rejected')).toHaveLength(1)
-  expect(await readFile(absolute('rules/a.md'), 'utf8').catch(() => undefined)
-    ?? await readFile(absolute('rules/b.md'), 'utf8')).toBeTruthy()
-
-  await rm(absolute('rules'), { recursive: true, force: true })
+test('concurrent rule creates at one path retain the filesystem create-if-absent guarantee', async () => {
   const samePath = await Promise.allSettled([
     store.createRule(session, 'rules/same.md', 'One.'),
     store.createRule(session, 'rules/same.md', 'Two.'),
@@ -397,17 +387,6 @@ test('skills domain atoms validate frontmatter and path, refuse duplicate names,
 
   await expect(store.deleteSkill(session, 'skills/review.md')).resolves.toEqual({ path: 'skills/review.md', kind: 'file' })
   await expect(store.deleteSkill(session, 'skills/review.md')).rejects.toMatchObject({ code: 'FS_NOT_FOUND' })
-})
-
-test('concurrent skill creates with the same declared name let only one succeed', async () => {
-  const flat = '---\nname: shared\ndescription: One.\n---\n'
-  const nested = '---\nname: shared\ndescription: Two.\n---\n'
-  const results = await Promise.allSettled([
-    store.createSkill(session, 'skills/shared.md', flat),
-    store.createSkill(session, 'skills/shared/SKILL.md', nested),
-  ])
-  expect(results.filter(result => result.status === 'fulfilled')).toHaveLength(1)
-  expect(results.filter(result => result.status === 'rejected')).toHaveLength(1)
 })
 
 test('a stale delete never removes a concurrently replaced file', async () => {

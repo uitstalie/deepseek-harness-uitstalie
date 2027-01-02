@@ -300,7 +300,6 @@ function evidenceInputs(raw: readonly unknown[] | undefined): RefreshEvidenceRef
 export function createRefreshTool(ctx: Context, spec: RefreshToolSpec): RefreshToolHandle {
   const engine = new RefreshEngine(ctx, (session, workspace) => spec.adapterFor(ctx, session, workspace), spec.engineOptions)
   const tool = defineTool({
-    lease: 'exempt',
     name: spec.name,
     description: spec.description,
     parameters: {

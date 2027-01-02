@@ -43,6 +43,10 @@ export function workspaceTools(
   options: WorkspaceToolOptions = {},
   queue: MessageQueueCoordinator = new MessageQueueCoordinator(),
 ): readonly ToolDefinition[] {
+  if (options.taskmanagerMounted === true) return [
+    { ...workspaceRecordsTool(ctx), minRole: 'subagent' },
+    { ...askUserQuestionPlusTool(ctx), minRole: 'subagent' },
+  ]
   const boundWork = new BoundWorkRegistry(ctx, {
     windowMs: options.boundWorkWindowMs ?? DEFAULT_BOUND_WORK_WINDOW_MS,
   })
@@ -63,7 +67,7 @@ export function workspaceTools(
     { ...workspaceContextTool(ctx), minRole: 'subagent' },
     { ...workspaceOverviewTool(ctx), minRole: 'subagent' },
     { ...workspaceRecordsTool(ctx), minRole: 'subagent' },
-    { ...readInputsTool(ctx), minRole: 'super' },
+    ...options.provideReadInputs === false ? [] : [{ ...readInputsTool(ctx), minRole: 'super' as const }],
     // A judgment is the agent's own explicit act, so it is a tool rather than a
     // hook: only the composing agent can say what it decided and why.
     { ...workspaceJudgmentTool(ctx), minRole: 'subagent' },

@@ -97,7 +97,6 @@ async function mount(
   options: {
     readonly capabilities?: Record<string, { readonly enabled: boolean }>
     readonly mode?: 'read-only' | 'workspace-write'
-    readonly indexRoot?: string
     readonly withoutRegistry?: boolean
   } = {},
 ): Promise<{ ctx: Context; agent: Agent; harness: AgentLoopTestHarness }> {
@@ -118,7 +117,7 @@ async function mount(
     } as never)
   }
   await ctx.plugin(Dafeiyu, options.capabilities === undefined ? {} : { capabilities: options.capabilities })
-  await ctx.plugin(Store, { indexRoot: options.indexRoot ?? home })
+  await ctx.plugin(Store, {})
   const agent = await harness.create(SessionId(`wi-${++callCounter}`), {}, { cwd })
   return { ctx, agent, harness }
 }
@@ -167,30 +166,26 @@ async function status(rt: WorkspaceIndexRuntime, agent: Agent, scope?: 'global' 
   return value
 }
 
-function text(result: { content: { type: string; text?: string }[] }): string {
-  return result.content.filter(block => block.type === 'text').map(block => block.text).join('')
-}
-
 const indexFile = (): string => join(home, 'projects', 'index.md')
 const structureFile = (): string => join(home, 'projects', 'alpha', 'structure.md')
 
-test('the plugin row registers three domain contributions and a legacy store.index switch cannot remove workspace_index', async () => {
+test('the store exposes rules and skills without the retired workspace_index tool', async () => {
   const alpha = await createWorkspace('alpha')
   const mounted = await mount(alpha.path, [alpha])
   const statuses = mounted.ctx.dafeiyu.status()
   expect(statuses.map(entry => [entry.id, entry.state]).sort()).toEqual([
-    ['store.index', 'active'],
     ['store.rules', 'active'],
     ['store.skills', 'active'],
   ])
   expect(mounted.ctx.tools.schemas(mounted.agent).map(schema => schema.name).sort())
-    .toEqual(['manage_rules', 'manage_skills', 'workspace_index'])
-  expect(mounted.ctx.tools.get('workspace_index')?.presentCall?.({ action: 'refresh' }))
-    .toEqual({ card: 'generic', title: 'workspace index: refresh', kind: 'other', rawInput: { action: 'refresh' } })
+    .toEqual(['manage_rules', 'manage_skills'])
+  expect(mounted.ctx.tools.get('workspace_index', mounted.agent)).toBeUndefined()
+  const retired = await toolCall(mounted.ctx, mounted.agent, { action: 'check' })
+  expect(retired.error?.info?.code).toBe('UNKNOWN_TOOL')
 
   const disabled = await mount(alpha.path, [alpha], { capabilities: { 'store.index': { enabled: false } } })
   expect(disabled.ctx.tools.schemas(disabled.agent).map(schema => schema.name).sort())
-    .toEqual(['manage_rules', 'manage_skills', 'workspace_index'])
+    .toEqual(['manage_rules', 'manage_skills'])
   expect(disabled.ctx.dafeiyu.legacyConfig()).toEqual(['capabilities.store.index'])
 })
 
@@ -253,9 +248,8 @@ test('refresh renders index, structure, and marker; second refresh is byte-idemp
   expect((await stat(structureFile())).mtimeMs).toBe(before.mtimeMs)
   expect(await readFile(join(alpha.path, 'AGENTS.md'), 'utf8')).toBe(agents)
 
-  const tool = await toolCall(ctx, agent, { action: 'check', scope: 'all' })
-  expect(tool.isError, text(tool)).toBe(false)
-  expect(text(tool)).toContain('workspace_index check (all): ok')
+  expect(await Store.runWorkspaceProjectIndexCheck(rt, agent.session, signal)).toEqual(checked)
+  expect((await stat(structureFile())).mtimeMs).toBe(before.mtimeMs)
 })
 
 test('scope global writes only the global index', async () => {
@@ -479,9 +473,7 @@ test('an atomic write failure leaves the previous generated file intact', async 
 test('read-only sessions refuse refresh through the shared sandbox marker', async () => {
   const alpha = await createWorkspace('alpha')
   const { ctx, agent } = await mount(alpha.path, [alpha], { mode: 'read-only' })
-  const result = await toolCall(ctx, agent, { action: 'refresh', scope: 'workspace' })
-  expect(result.isError).toBe(true)
-  expect(text(result)).toContain('[sandbox:')
+  await expect(refresh(runtime(ctx), agent, { scope: 'workspace' })).rejects.toThrow('[sandbox:')
   await expect(stat(structureFile())).rejects.toThrow()
 })
 

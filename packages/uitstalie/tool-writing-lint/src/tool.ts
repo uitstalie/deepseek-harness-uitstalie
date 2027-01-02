@@ -59,7 +59,6 @@ function renderSummary(report: {
  */
 export function writingLintTool(): ToolDefinition {
   return defineTool({
-    lease: 'read',
     name: WRITING_LINT_TOOL_NAME,
     description:
       'Run the bundled writing rules over one or more non-code documents and return per-file error, warn, and info counts '

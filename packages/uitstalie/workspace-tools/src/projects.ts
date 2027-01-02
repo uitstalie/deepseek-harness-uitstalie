@@ -659,7 +659,6 @@ export function renderRecordsValue(value: {
  */
 export function workspaceRecordsTool(ctx: Context): ToolDefinition {
   return defineTool({
-    lease: 'exempt',
     name: 'workspace_records',
     description:
       'Read or maintain the workspace project records under `.dsh/projects/`: `terms.md` (the workspace terminology '

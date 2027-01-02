@@ -286,7 +286,6 @@ export function workspaceMessageTool(
   const queueTtlMs = options.queueMessageTtlMs ?? DEFAULT_QUEUE_MESSAGE_TTL_MS
   const queueTurnTtl = options.queueTurnTtl ?? DEFAULT_QUEUE_TURN_TTL
   return defineTool({
-    lease: 'exempt',
     name: 'workspace_message',
     description:
       'Send a message or follow-up to one Session, retry a failed delivery, edit or retract your own pending '

@@ -9,8 +9,8 @@
   en: bc0833033eca897d
   zh: 856d14e1884d4efe
 /tool-schema-catalog/tool-package-map:
-  en: 23ece559b3b05a08
-  zh: d2fcaa9e7922956a
+  en: 43f9c437ff4df812
+  zh: 2aee97713316383c
 /tool-schema-catalog/deepseek-ai-dsh-im:
   en: 707c35f0d3451baa
   zh: 707c35f0d3451baa
@@ -165,14 +165,11 @@
   en: 0b8dab662a32527b
   zh: 0b8dab662a32527b
 /tool-schema-catalog/deepseek-ai-dsh-tool-dsh-store/manage-rules:
-  en: b256669644b57245
+  en: 961af0e2d5e80f73
   zh: a27dd3a97c22abc5
 /tool-schema-catalog/deepseek-ai-dsh-tool-dsh-store/manage-skills:
-  en: 6985b1ecb33d3e31
+  en: e5cf42c1dcee8390
   zh: 25021b8191023157
-/tool-schema-catalog/deepseek-ai-dsh-tool-dsh-store/workspace-index:
-  en: 8362969473d31b7a
-  zh: 1aaa41356098e875
 /tool-schema-catalog/deepseek-ai-dsh-tool-str-replace-editor:
   en: 591f6e54dbbc38fe
   zh: 591f6e54dbbc38fe
@@ -399,119 +396,125 @@
   en: 8673f203aea9bdf2
   zh: fa1c6a7660c2bd25
 /tool-schema-catalog/deepseek-ai-dsh-tool-web/web-search:
-  en: 02cc1286b016ed2a
-  zh: b6b168d4c41a92ef
+  en: 983d00e061009c0b
+  zh: a87615fc9e22e2e6
+/tool-schema-catalog/deepseek-ai-dsh-workspace-taskmanager:
+  en: d85c9a08a7dda4e0
+  zh: d85c9a08a7dda4e0
+/tool-schema-catalog/deepseek-ai-dsh-workspace-taskmanager/workspace-artifacts:
+  en: 506bbe029827fb65
+  zh: 4464b6d0e13ec0f5
+/tool-schema-catalog/deepseek-ai-dsh-workspace-taskmanager/workspace-context:
+  en: c39b399c44400193
+  zh: e8df36b1b4487cd2
+/tool-schema-catalog/deepseek-ai-dsh-workspace-taskmanager/workspace-judgment:
+  en: d86d996b84d04e0d
+  zh: b18bef4f10bf1bdc
+/tool-schema-catalog/deepseek-ai-dsh-workspace-taskmanager/workspace-message:
+  en: 2777a9344b1a01e3
+  zh: 84cbf1dfa893194a
+/tool-schema-catalog/deepseek-ai-dsh-workspace-taskmanager/workspace-message-edit:
+  en: e87aeb7d3ce907a7
+  zh: 6092c57c6ffa7019
+/tool-schema-catalog/deepseek-ai-dsh-workspace-taskmanager/workspace-message-read:
+  en: 801fbffaa9417ede
+  zh: ca9f7c521130f609
+/tool-schema-catalog/deepseek-ai-dsh-workspace-taskmanager/workspace-message-retract:
+  en: b4a03fa8e6f89f34
+  zh: 21aa56d69554fec8
+/tool-schema-catalog/deepseek-ai-dsh-workspace-taskmanager/workspace-message-retry:
+  en: 0546138a22d83fdc
+  zh: 32adf0115329122b
+/tool-schema-catalog/deepseek-ai-dsh-workspace-taskmanager/workspace-message-send:
+  en: 80ba14b167736608
+  zh: 2d0e117350bcb719
+/tool-schema-catalog/deepseek-ai-dsh-workspace-taskmanager/workspace-message-status:
+  en: 1b2755e69ad04e7c
+  zh: 3252bdac9ad6aec1
+/tool-schema-catalog/deepseek-ai-dsh-workspace-taskmanager/workspace-overview:
+  en: 1a21f673c81cfe08
+  zh: 140ddd4888c330a0
+/tool-schema-catalog/deepseek-ai-dsh-workspace-taskmanager/workspace-sessions:
+  en: 3e9859e01faa3880
+  zh: 3fb59f144fcf7832
+/tool-schema-catalog/deepseek-ai-dsh-workspace-taskmanager/workspace-sessions-abort:
+  en: 4e0807457c1b4a6d
+  zh: 2ce4dac3d923a6f0
+/tool-schema-catalog/deepseek-ai-dsh-workspace-taskmanager/workspace-sessions-append:
+  en: ef5760d66caf536b
+  zh: fa531538306d8675
+/tool-schema-catalog/deepseek-ai-dsh-workspace-taskmanager/workspace-sessions-archive:
+  en: 7ae9dfb6aa38a902
+  zh: 89e5a1305c11edfc
+/tool-schema-catalog/deepseek-ai-dsh-workspace-taskmanager/workspace-sessions-compact:
+  en: af6ea83a70002320
+  zh: d2747208084d4533
+/tool-schema-catalog/deepseek-ai-dsh-workspace-taskmanager/workspace-sessions-delete:
+  en: 62e3d4c95decafe9
+  zh: 2f6b6b823d9c1804
+/tool-schema-catalog/deepseek-ai-dsh-workspace-taskmanager/workspace-sessions-fork:
+  en: b4f48370715b734d
+  zh: afe34151c847a550
+/tool-schema-catalog/deepseek-ai-dsh-workspace-taskmanager/workspace-sessions-get:
+  en: b33d41107388e073
+  zh: 219b9f6260156780
+/tool-schema-catalog/deepseek-ai-dsh-workspace-taskmanager/workspace-sessions-job-adopt:
+  en: 8c7d46bab9c0aee6
+  zh: 5667313743c85342
+/tool-schema-catalog/deepseek-ai-dsh-workspace-taskmanager/workspace-sessions-job-kill:
+  en: 0a0617cb99c6471d
+  zh: 1f3f3201ed9bbd73
+/tool-schema-catalog/deepseek-ai-dsh-workspace-taskmanager/workspace-sessions-list:
+  en: 0e3addf6a29bc25c
+  zh: 92b997ce4a9b6323
+/tool-schema-catalog/deepseek-ai-dsh-workspace-taskmanager/workspace-sessions-list-workspaces:
+  en: c5db94d4d048c6ae
+  zh: 802beaf7cdc4602b
+/tool-schema-catalog/deepseek-ai-dsh-workspace-taskmanager/workspace-sessions-prompt:
+  en: a51871b58c34a9d0
+  zh: efe839dfe42e35ff
+/tool-schema-catalog/deepseek-ai-dsh-workspace-taskmanager/workspace-sessions-run:
+  en: 0a6550c5ead46c48
+  zh: e11444869ed3eb7f
+/tool-schema-catalog/deepseek-ai-dsh-workspace-taskmanager/workspace-sessions-start:
+  en: 837723b6c414428b
+  zh: 5ad66b2041dba7ab
+/tool-schema-catalog/deepseek-ai-dsh-workspace-taskmanager/workspace-sessions-stop:
+  en: b608753f118bec83
+  zh: 7c4c5a44b290ce63
+/tool-schema-catalog/deepseek-ai-dsh-workspace-taskmanager/workspace-tasks:
+  en: 3cb6bf00a7a0df6c
+  zh: 4743278c559c30e6
+/tool-schema-catalog/deepseek-ai-dsh-workspace-taskmanager/workspace-tasks-create:
+  en: 09c96fb9c3c78f94
+  zh: a8ac97b6368f3edf
+/tool-schema-catalog/deepseek-ai-dsh-workspace-taskmanager/workspace-tasks-get:
+  en: 0854ea4618baa4c9
+  zh: 460f50111a9c8d3f
+/tool-schema-catalog/deepseek-ai-dsh-workspace-taskmanager/workspace-tasks-list:
+  en: 8d9409aea613b820
+  zh: 048f9e8c533cb5eb
+/tool-schema-catalog/deepseek-ai-dsh-workspace-taskmanager/workspace-tasks-receipt:
+  en: f969d9e9420966f1
+  zh: 2eea1c0b3861c177
+/tool-schema-catalog/deepseek-ai-dsh-workspace-taskmanager/workspace-tasks-update:
+  en: 488ca19af298c5ab
+  zh: 4c001b82cf2b1d24
+/tool-schema-catalog/deepseek-ai-dsh-workspace-file:
+  en: 66d52f878e51980b
+  zh: 66d52f878e51980b
+/tool-schema-catalog/deepseek-ai-dsh-workspace-file/read-inputs:
+  en: a185e3e742058714
+  zh: e6913ce3f05f11bb
 /tool-schema-catalog/deepseek-ai-dsh-workspace-tools:
   en: 15b1720cad9fce72
   zh: 15b1720cad9fce72
 /tool-schema-catalog/deepseek-ai-dsh-workspace-tools/ask-user-question-plus:
   en: 6cf4f8dc335e7662
   zh: c7e828023ace47a9
-/tool-schema-catalog/deepseek-ai-dsh-workspace-tools/read-inputs:
-  en: e16bdc3a1da9dd6b
-  zh: 951093cbfa195bd3
-/tool-schema-catalog/deepseek-ai-dsh-workspace-tools/workspace-artifacts:
-  en: f15d218253ba1355
-  zh: 26cae7e782eb7002
-/tool-schema-catalog/deepseek-ai-dsh-workspace-tools/workspace-context:
-  en: 3eda11776f4c642e
-  zh: 3fa00bf08f9c3e46
-/tool-schema-catalog/deepseek-ai-dsh-workspace-tools/workspace-judgment:
-  en: 95f00048141d43f3
-  zh: beea689479d97aa0
-/tool-schema-catalog/deepseek-ai-dsh-workspace-tools/workspace-message:
-  en: 501a5f0ba3096bc3
-  zh: 092c377ac0e17279
-/tool-schema-catalog/deepseek-ai-dsh-workspace-tools/workspace-message-edit:
-  en: 24577112b0921fa7
-  zh: c225a7fae2af780e
-/tool-schema-catalog/deepseek-ai-dsh-workspace-tools/workspace-message-read:
-  en: c7de7ae97db2f45d
-  zh: 8405de08fb7381ed
-/tool-schema-catalog/deepseek-ai-dsh-workspace-tools/workspace-message-retract:
-  en: 3e23b0874bfc7970
-  zh: dc0a41bf1a2dce05
-/tool-schema-catalog/deepseek-ai-dsh-workspace-tools/workspace-message-retry:
-  en: d179d266ae95d9a2
-  zh: e3923f9392c9948a
-/tool-schema-catalog/deepseek-ai-dsh-workspace-tools/workspace-message-send:
-  en: f1ed8efe81699522
-  zh: 4063ee33da4c4c34
-/tool-schema-catalog/deepseek-ai-dsh-workspace-tools/workspace-message-status:
-  en: 6f9a821b34cd2697
-  zh: c75423de14ea0f4f
-/tool-schema-catalog/deepseek-ai-dsh-workspace-tools/workspace-overview:
-  en: 9b8b1484e7dfb0c3
-  zh: a85a79e4d77ee96a
 /tool-schema-catalog/deepseek-ai-dsh-workspace-tools/workspace-records:
-  en: 467395eb65be3b06
-  zh: 309b188559678196
-/tool-schema-catalog/deepseek-ai-dsh-workspace-tools/workspace-sessions:
-  en: eb089c05387f38a4
-  zh: aa25841d7947fd77
-/tool-schema-catalog/deepseek-ai-dsh-workspace-tools/workspace-sessions-abort:
-  en: ea483337edddb165
-  zh: b6e9ce9b867e7eae
-/tool-schema-catalog/deepseek-ai-dsh-workspace-tools/workspace-sessions-append:
-  en: 08f351e0e4df6682
-  zh: 4d5bbebf8f4b6bde
-/tool-schema-catalog/deepseek-ai-dsh-workspace-tools/workspace-sessions-archive:
-  en: 92f68f48bad0a500
-  zh: 540bc0df496effec
-/tool-schema-catalog/deepseek-ai-dsh-workspace-tools/workspace-sessions-compact:
-  en: 9923e0f04e913951
-  zh: 1d023198c469fbab
-/tool-schema-catalog/deepseek-ai-dsh-workspace-tools/workspace-sessions-delete:
-  en: dcace6c23d1b7102
-  zh: cc9a8ffbe3557ed8
-/tool-schema-catalog/deepseek-ai-dsh-workspace-tools/workspace-sessions-fork:
-  en: 79411cbc196586dd
-  zh: 1e19a6a03384aa9e
-/tool-schema-catalog/deepseek-ai-dsh-workspace-tools/workspace-sessions-get:
-  en: 0ab78d90ff9a0008
-  zh: bbf218d3b9e4d1aa
-/tool-schema-catalog/deepseek-ai-dsh-workspace-tools/workspace-sessions-job-adopt:
-  en: 46569ffaf3dbc33d
-  zh: a0b0653e1825fb1a
-/tool-schema-catalog/deepseek-ai-dsh-workspace-tools/workspace-sessions-job-kill:
-  en: c35c31489a5a746d
-  zh: 82ad505bd28e0c48
-/tool-schema-catalog/deepseek-ai-dsh-workspace-tools/workspace-sessions-list:
-  en: 56b592007f4d5972
-  zh: 60f0525c159f88cc
-/tool-schema-catalog/deepseek-ai-dsh-workspace-tools/workspace-sessions-list-workspaces:
-  en: a9e316607806e42d
-  zh: 26da48b0e9559dc3
-/tool-schema-catalog/deepseek-ai-dsh-workspace-tools/workspace-sessions-prompt:
-  en: ead7256b9ab21631
-  zh: 362f9f66a767ae35
-/tool-schema-catalog/deepseek-ai-dsh-workspace-tools/workspace-sessions-run:
-  en: 77486c9b11bf5257
-  zh: e487488abd5daff9
-/tool-schema-catalog/deepseek-ai-dsh-workspace-tools/workspace-sessions-start:
-  en: d8f1bb08559d240d
-  zh: f3e1f6438bfe0295
-/tool-schema-catalog/deepseek-ai-dsh-workspace-tools/workspace-sessions-stop:
-  en: c7189e06cc35dee1
-  zh: 4b391228283b77e2
-/tool-schema-catalog/deepseek-ai-dsh-workspace-tools/workspace-tasks:
-  en: 2b4c5ebd345b643c
-  zh: 4ce6a087ce4e5373
-/tool-schema-catalog/deepseek-ai-dsh-workspace-tools/workspace-tasks-create:
-  en: 2ff6feb20658e5a8
-  zh: d7e53f3428a910af
-/tool-schema-catalog/deepseek-ai-dsh-workspace-tools/workspace-tasks-get:
-  en: 742cec8438bde06f
-  zh: a4aed50146b3829f
-/tool-schema-catalog/deepseek-ai-dsh-workspace-tools/workspace-tasks-list:
-  en: 1ec359475b0a1fb7
-  zh: 8f1b0bcefb0037ee
-/tool-schema-catalog/deepseek-ai-dsh-workspace-tools/workspace-tasks-receipt:
-  en: 49eedf9622d5bdc5
-  zh: d700e2d7e1735416
-/tool-schema-catalog/deepseek-ai-dsh-workspace-tools/workspace-tasks-update:
-  en: 6592f66871dcb378
-  zh: 70c426bc329571bb
+  en: fdaf72ccf493e025
+  zh: 1558f974a6804bb4
 /tool-schema-catalog/deepseek-ai-dsh-token-calculator:
   en: a7e93da59644dd6c
   zh: a7e93da59644dd6c
@@ -543,8 +546,8 @@
   en: 8168a0f1299b0678
   zh: 8168a0f1299b0678
 /tool-schema-catalog/deepseek-ai-dsh-refresh/refresh:
-  en: 2a55badd5914d3f1
-  zh: fa5ff7c8f3dc94a5
+  en: a0f1562c3df2be2f
+  zh: 2b7df24de876bbc5
 /tool-schema-catalog/deepseek-ai-dsh-models-dev:
   en: c8229071081c83bc
   zh: c8229071081c83bc

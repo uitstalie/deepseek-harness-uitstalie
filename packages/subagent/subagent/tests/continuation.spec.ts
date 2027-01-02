@@ -3239,7 +3239,6 @@ describe('continuable review regressions', () => {
       ],
     ])
     ctx.tools.register(defineTool({
-      lease: 'write',
       name: 'noop',
       description: 'does nothing',
       parameters: {},
@@ -4011,7 +4010,6 @@ describe('continuable settlement delivery', () => {
     ])
     const { ctx, parent } = await setupWith(adapter)
     ctx.tools.register(defineTool({
-      lease: 'write',
       name: 'noop',
       description: 'does nothing',
       parameters: {},
@@ -4068,7 +4066,6 @@ describe('continuable settlement delivery', () => {
     const { ctx, parent } = await setup(Array.from({ length: 6 }, () => respond))
     await ctx.use(SubagentControl)
     ctx.tools.register(defineTool({
-      lease: 'write',
       name: 'noop',
       description: 'does nothing',
       parameters: {},

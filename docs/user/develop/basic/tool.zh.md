@@ -19,7 +19,6 @@ export function apply(ctx: Context) {
   ctx.tools.register(defineTool({
     name: 'greet',
     description: 'Greet someone by name.',
-    lease: 'read',
     parameters: {
       name: { type: 'string', required: true, description: 'The name to greet' },
     },

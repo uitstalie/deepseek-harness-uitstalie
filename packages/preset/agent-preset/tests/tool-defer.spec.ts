@@ -32,7 +32,6 @@ async function mount(): Promise<Context> {
 /** One placeholder tool definition with no parameters. */
 function tool(name: string): ToolDefinition {
   return {
-    lease: 'write',
     name,
     description: `tool ${name}`,
     parameters: { type: 'object', properties: {} },

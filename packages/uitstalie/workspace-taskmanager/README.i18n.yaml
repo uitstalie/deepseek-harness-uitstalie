@@ -1,0 +1,43 @@
+# Bilingual-pair consistency record for README.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write packages/uitstalie/workspace-taskmanager/README.md
+/:
+  en: 1cd4b5ed8efa2043
+  zh: 89264611295f3e0c
+/deepseek-ai-dsh-workspace-taskmanager:
+  en: 71603c16bb726960
+  zh: b40860bc26c0e4eb
+/deepseek-ai-dsh-workspace-taskmanager/summary:
+  en: 513b4fe53e336731
+  zh: 25cf09d07ed73c28
+/deepseek-ai-dsh-workspace-taskmanager/table-of-contents:
+  en: d152484eb41ac6b4
+  zh: 7b30b973a849247d
+/deepseek-ai-dsh-workspace-taskmanager/use-this-package:
+  en: 88da21d13092859c
+  zh: 8a69fb2553db9317
+/deepseek-ai-dsh-workspace-taskmanager/use-this-package/when-to-choose-it:
+  en: 860879a9c901a524
+  zh: 5bded5a3e4a0d025
+/deepseek-ai-dsh-workspace-taskmanager/use-this-package/minimal-configuration:
+  en: 83a2f77159128ca0
+  zh: 8fdbda099a759caa
+/deepseek-ai-dsh-workspace-taskmanager/understand-the-implementation:
+  en: 59b96e6564914f33
+  zh: 8f4f7dc01b22da6a
+/deepseek-ai-dsh-workspace-taskmanager/further-exploration:
+  en: dc0226327d9ba6fa
+  zh: 72a52241b291d8c8
+/deepseek-ai-dsh-workspace-taskmanager/model-experience:
+  en: 78eb99a7cdedec8b
+  zh: 48a1d4b9ce09443a
+/deepseek-ai-dsh-workspace-taskmanager/model-experience/kv-cache-effect:
+  en: 133e6be2522ce5bb
+  zh: a476ca929e4734f5
+/deepseek-ai-dsh-workspace-taskmanager/known-limitations-and-deferred-work:
+  en: 474da97b07afca8d
+  zh: b742408818efe164
+/deepseek-ai-dsh-workspace-taskmanager/known-limitations-and-deferred-work/dev-note:
+  en: d7aabdc4b54a9716
+  zh: 3655cd8cc055012b

@@ -213,7 +213,6 @@ export function apply(ctx: Context, config: Config): void {
     // Delegation is a root capability: a delegated child neither fans out again
     // nor pays for the route fields of a tool it cannot call.
     const definition = { ...defineTool({
-      lease: 'exempt',
       name: toolName,
       host: 'independent',
       guidance: {

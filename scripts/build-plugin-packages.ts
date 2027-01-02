@@ -50,6 +50,7 @@ export const PLUGIN_BUNDLES: readonly BundleSpec[] = [
       '@deepseek-ai/dsh-system-environment',
       '@deepseek-ai/dsh-store-atom',
       '@deepseek-ai/dsh-tool-dsh-store',
+      '@deepseek-ai/dsh-workspace-file',
       '@deepseek-ai/dsh-client-ui-tool-dsh-store',
       '@deepseek-ai/dsh-agent-instructions-plus',
     ],

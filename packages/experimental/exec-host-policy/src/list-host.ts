@@ -17,7 +17,6 @@ export function listHostTool(aliases: ExecHostAliases, allowed: AllowedOf): Tool
   return defineTool({
     name: LIST_HOST_NAME,
     description: 'List the hosts your tool calls can run on and their display names.',
-    lease: 'read',
     host: 'independent',
     isConcurrencySafe: () => true,
     parameters: {},

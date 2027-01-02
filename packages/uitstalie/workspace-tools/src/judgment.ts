@@ -30,7 +30,6 @@ const TEXT_LIMIT = 200
  */
 export function workspaceJudgmentTool(ctx: Context): ToolDefinition {
   return defineTool({
-    lease: 'exempt',
     name: 'workspace_judgment',
     description:
       'Record a judgment you made without dispatching: you started on your own without delegating, or you decided '

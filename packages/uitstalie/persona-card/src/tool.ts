@@ -28,7 +28,6 @@ export type PersonaCardsAction =
  */
 export function personaCardsTool(admin: PersonaCardAdmin): ToolDefinition {
   return defineTool({
-    lease: 'exempt',
     name: 'persona_cards',
     description:
       'Manage Character Card V2/V3 persona cards through the host. Actions: list installed cards; '

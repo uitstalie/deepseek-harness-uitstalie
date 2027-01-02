@@ -24,7 +24,6 @@ const programPrompt = 'Fixture CUA program guidance\n\nAccessibility tree defaul
 
 const extension: CuaProgramExtension = {
   tool: {
-    lease: 'read',
     name: 'fixture_ext', description: 'Fixture extension', parameters: { type: 'object' },
     output: { schema: { type: 'string' }, render: () => [] },
     async execute() { return 'ok' },

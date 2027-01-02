@@ -3,8 +3,8 @@
 # After editing either side, bring the other along and re-record with:
 #   pnpm run verify-translation-pairing --write docs/design/workspace-write-lease.md
 /workspace-write-lease:
-  en: 53ef75fbd9b9763d
-  zh: 3161e37592e38ed2
+  en: a82bd4f4c315a747
+  zh: 06fcce70ea4d8d0b
 /workspace-write-lease/1-background-and-the-incident:
   en: afc6da9e186058d9
   zh: 1e7a22b71d5e812c
@@ -19,7 +19,7 @@
   zh: d962819871333c14
 /workspace-write-lease/3-granularity-one-checkout-one-lease:
   en: 27a1b22ad19a11ff
-  zh: 8caab4578097531a
+  zh: 794135af3bb497a6
 /workspace-write-lease/4-what-counts-as-a-write:
   en: 5498207b906c7211
   zh: ec2f50116dcc1714
@@ -94,7 +94,7 @@
   zh: ff2f2068afdda78d
 /workspace-write-lease/10-rollout-and-risks/10-1-phases:
   en: b37f265d8bbe1005
-  zh: aba351fd67165dff
+  zh: aa1764b4bc2ddf9c
 /workspace-write-lease/10-rollout-and-risks/10-2-risks:
   en: 2536438b76828c2c
   zh: 53ff6da471f0a4d2

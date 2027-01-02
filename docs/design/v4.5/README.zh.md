@@ -2,7 +2,7 @@
 
 [English](README.md) | 中文
 
-> 2026-12-31（FWK refresh 设计重写，交付设计已批准并实现）：[FWK refresh 工具设计](fwk-refresh-design.zh.md) 取代 [以工具为中心的 FWK 重设计](fwk-tool-first.zh.md) 与 [refresh project_overview 子命令](refresh-project-overview.zh.md)，并整体作废 [refresh state.json](refresh-state-json.zh.md)。`refresh` 只做只读校验：`list` 列出校验项，`help` 说明校验项，校验项调用只返回 `status`（`ok` 或 `needs_changes`）与 `message`，不读写 `.dsh/state.json`，不保存状态；`project_overview` 检查 `AGENTS.md` 与 `.dsh/workspace/index.md` 并探测索引链接目标是否存在。`workspace_index`、`manage_rules`、`manage_skills`、`agent-instructions-plus` 的规则注入、`refresh-core` 与旧 `refresh` 的退场含义随之退场；`refresh_global` 保持全局记忆范围，`doctor` 仍是宿主只读诊断。实现位于 `packages/uitstalie/refresh`；旧三篇保留为历史记录。
+> 2027-01-01（FWK refresh all 扩展已写入设计并实现；基础能力已实现）：[FWK refresh 工具设计](fwk-refresh-design.zh.md) 取代 [以工具为中心的 FWK 重设计](fwk-tool-first.zh.md) 与 [refresh project_overview 子命令](refresh-project-overview.zh.md)，并整体作废 [refresh state.json](refresh-state-json.zh.md)。`refresh` 只做只读操作：`list` 列出校验项，`help` 说明校验项，`all` 返回固定自查规则文本，校验项调用只返回 `status`（`ok` 或 `needs_changes`）与 `message`，不读写 `.dsh/state.json`，不保存状态；`project_overview` 检查 `AGENTS.md` 与 `.dsh/workspace/index.md` 并探测索引链接目标是否存在。设计中的 `project_index` 由 workspace-file 注册，无参数，复用既有项目索引/结构检查且不写文件；它不改变 `project_overview` 或 `all`。`workspace_index`、`manage_rules`、`manage_skills`、`agent-instructions-plus` 的规则注入、`refresh-core` 与旧 `refresh` 的退场含义随之退场；`refresh_global` 保持全局记忆范围，`doctor` 仍是宿主只读诊断。实现位于 `packages/uitstalie/refresh`；旧三篇保留为历史记录。
 
 > 2026-12-31（历史记录，已被 [FWK refresh 工具设计](fwk-refresh-design.zh.md) 取代；FWK 设计拆分；第一片已实现）：用户要求按子命令拆分 FWK 设计，并澄清设计只约定文档协作规则与位置：Agent 用常规工作区文件工具自己写 `AGENTS.md` 与 `.dsh/workspace/index.md`，写完后运行 `refresh project_overview` 校验，`project_overview` 只校验，绝不生成、写入、更新、归档、删除或修改文档。[以工具为中心的 FWK 重设计](fwk-tool-first.zh.md) 是总命令与路由外壳设计：`refresh` 只提供 `list`（子维护项、总数、所有者、说明）与 `help`（子项参数与说明），子插件自行定义子项参数、写作规范、校验逻辑与子项操作。[refresh project_overview 子命令](refresh-project-overview.zh.md) 设计对 `AGENTS.md` 与 `.dsh/workspace/index.md` 的纯校验，包括只报告诊断而不写入的机械格式 lint 脚本；[refresh state.json](refresh-state-json.zh.md) 设计 `.dsh/state.json` 中按子命令的 `sha256` 条目，纯校验子项仅在校验通过且覆盖范围不同时更新。只有原生对 `AGENTS.md` 的加载是自动的；规则是普通工作区文档，由只被 `AGENTS.md` 引用的 `.dsh/workspace/index.md` 管理，FWK 绝不把规则或文档注入每次请求。第一片实现已在源码与 `origin/cli-desktop`：`refresh` 总命令外壳（`list`/`help`/路由与 `ctx.refresh`）、带 P1-P9 lint 的纯校验 `project_overview` 子项，以及 `.dsh/state.json` 按子命令条目。其他所有者子项、规则迁移、旧工具退场与真实工作区试用仍未实施。较早的 FWK 设计记录仍是当前实现和历史材料。
 
@@ -73,15 +73,15 @@
 
 - 状态：已实施｜2026-12-25；状态同步于 2026-12-26｜开放点 a–f 按推荐确认；g 保留 2026-12-24 审计现状；没有待定的产品决策。实现代码与离线测试覆盖已进入源码和 `origin/cli-desktop`。最终的隔离场景重放与完成通知噪音观察尚未执行，需授权后进行；当前安装的 Windows 构建不包含该实现。
 - 方向：2026-12-25 用户指示，调度能力与大局观已经变差，dev 需要改进。
-- 范围：每个工作区根一个派发级写预留、跨注册工作区的只读总览，以及监督纪律。草案记录与逐调用写租约、完成通知、记忆范围、2026-12-24 审计现状以及与 `.dsh` 工作区索引和工作区记录边界的关系；开放点 a–f 已由用户确认，g 保留审计现状。
-- 文档：[派发控制与全局总览](dispatch-control-and-overview.zh.md)。文档记录问题与证据、写预留、全局总览、监督纪律、已落定的开放点、验证现状与剩余验证。
+- 范围：总览与监督能力保留，单写者预留设计已成为历史。当前派发与工具不会锁定工作区根；写入可能竞争。文档保留此前的预留提案及其验证记录。
+- 文档：[派发控制与全局总览](dispatch-control-and-overview.zh.md)。写预留章节描述的是已退役行为；总览仍属于当前工具集。
 
 ### workspace-file 与 workspace-taskmanager 拆分
 
-- 状态：仅设计，未实现｜2026-12-31｜已记录用户决定的两插件方案：`workspace-file` 拥有 `.dsh/project(s)` 文件域，`workspace-taskmanager` 负责任务管理、会话间传输与通用资源写租约。代码仍在 `workspace-tools`，安装版不变；包 ID、默认启用、投递语义与 TTL 取值待用户审阅。
-- 方向：2026-12-31 用户指示指出消息要么一口气涌入、要么沉默很久，且写锁频繁 stale，并决定把 `workspace` 拆为两个具名插件：管理 `.dsh/project(s)` 文件的 `workspace-file`，以及负责任务管理、会话间传输与通用资源写租约的 `workspace-taskmanager`。
-- 范围：`workspace-file` 拥有 `.dsh/projects/index.md`、项目结构文件、AGENTS 指针、terms/decisions/state/outputs 记录或投影、索引刷新、文档布局、`workspace_records` 与 `workspace_index`；`workspace-taskmanager` 拥有任务、回执、幂等、产物引用、持久收件箱、最终与进度通道、完成通知、通用资源租约、`workspace_tasks*`、`workspace_message*`、`workspace_overview` 与会话控制/派发适配器。两个插件没有依赖边，可独立启停；同时存在时只读拼合任务/租约/投递/产物投影，旧的 `uitstalie-workspace` bundle 只作为过渡元 bundle 或门面。设计还修正了 PTC 回报投递失败：`run_code` 属于写类，任务终态释放使调用方绑定陈旧时，它会在 exempt 的 `workspace_message_send` 运行前拒绝整个程序；最终回报、任务回执与控制确认因此需要可在调用方写租约与写类外层工具之外调用的投递路径。
-- 文档：[workspace-file 与 workspace-taskmanager：任务、消息与写租约设计](coordination-runtime-decoupling.zh.md)。文档记录当前源码证据与故障链、所有权、资源租约、任务与消息设计、故障矩阵、分阶段迁移、测试与待用户决定项。
+- 状态：FWK Core 随附 `workspace-file`，提供注册、布局、索引、投影只读视图、`read_inputs` 和 `refresh` 的 `project_index` 校验。代理使用普通工具编辑文档。下文资源租约提案仅作历史记录。
+- 方向：用户要求先移除写入锁与写入保护。工作区派发不锁定或预留根目录；通用写入可能竞争；领域级校验与文件系统条件操作保留。
+- 范围：此提案不是当前代码。当前工作区工具没有写租约、预留或读写绑定。领域工具仍校验自身路径与内容；共享文件操作可能竞争。
+- 文档：[workspace-file 与 workspace-taskmanager 的历史提案](coordination-runtime-decoupling.zh.md)。它保留早前的任务与消息讨论，不代表当前租约计划。
 
 ### code_lint 规则与工具
 
@@ -92,9 +92,9 @@
 
 ### FWK refresh 工具设计
 
-- 状态：v4.5 交付设计，已批准实施，已在 `packages/uitstalie/refresh` 实现｜2026-12-31｜取代 [以工具为中心的 FWK 重设计](fwk-tool-first.zh.md) 与 [refresh project_overview 子命令](refresh-project-overview.zh.md)，并整体作废 [refresh state.json](refresh-state-json.zh.md)。
-- 范围：`refresh` 只做只读校验，不保存状态；`list` 列出校验项，`help` 说明校验项，校验项调用只返回 `status`（`ok` 或 `needs_changes`）与 `message`；`project_overview` 检查 `AGENTS.md` 与 `.dsh/workspace/index.md` 并探测索引中的本地链接目标是否存在。`workspace_index`、`manage_rules`、`manage_skills`、`agent-instructions-plus` 的规则注入、`refresh-core` 与旧 `refresh` 的退场含义退场；`refresh_global` 与 `doctor` 的范围见设计。
-- 文档：[FWK refresh 工具设计](fwk-refresh-design.zh.md)。文档记录职责、调用、返回契约、校验项注册契约、`project_overview`、写作规范、删掉的机制、相关工具与历史内核的去留、实现与文档影响以及和旧设计的关系。
+- 状态：v4.5 交付设计，基础能力与 `all` 扩展已在 `packages/uitstalie/refresh` 实现；所有者注册的 `project_index` 已设计但尚未实现｜2027-01-01｜取代 [以工具为中心的 FWK 重设计](fwk-tool-first.zh.md) 与 [refresh project_overview 子命令](refresh-project-overview.zh.md)，并整体作废 [refresh state.json](refresh-state-json.zh.md)。
+- 范围：`refresh` 只做只读操作，不保存状态；`list` 列出校验项，`help` 说明校验项，`all` 返回固定自查规则文本，校验项调用只返回 `status`（`ok` 或 `needs_changes`）与 `message`。`project_overview` 保持既有 `AGENTS.md` 与 `.dsh/workspace/index.md` 检查；所有者注册的 `project_index` 用既有规则无参数检查 `.dsh/projects/index.md` 与索引结构文件。两项均只读，`project_index` 不改变 `project_overview` 或 `all`。`workspace_index`、`manage_rules`、`manage_skills`、`agent-instructions-plus` 的规则注入、`refresh-core` 与旧 `refresh` 的退场含义退场；`refresh_global` 与 `doctor` 的范围见设计。
+- 文档：[FWK refresh 工具设计](fwk-refresh-design.zh.md)。文档记录职责、调用、固定 `all` 规则响应、返回契约、校验项注册契约、`project_overview`、所有者注册的 `project_index`、写作规范、删掉的机制、相关工具与历史内核的去留、实现与文档影响以及和旧设计的关系。
 
 ### 以工具为中心的 FWK 重设计
 

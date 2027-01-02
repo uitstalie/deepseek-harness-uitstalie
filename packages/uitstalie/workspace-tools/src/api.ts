@@ -31,14 +31,6 @@ import {
 import type { DecisionPolicy } from './decision-policy.ts'
 import { provideDispatchRelations } from './dispatch-relations.ts'
 import { provideWorkspaceDecisions } from './decision-service.ts'
-import {
-  LEASE_IDLE_MS,
-  LEASE_MAX_MS,
-  LEASE_QUEUE_TIMEOUT_MS,
-  defaultLeaseHome,
-  mountWorkspaceLease,
-} from './lease.ts'
-import { mountWriteReservations } from './reservation.ts'
 import { createDeliveryFactsService, createGitDeliveryFactsProvider } from './delivery-facts.ts'
 import {
   WORKSPACE_DIRECTORY_SECTION_NAME,
@@ -73,17 +65,10 @@ export const inject = ['tools', 'dafeiyu', 'dshStore', 'sessionQuery', 'workspac
 
 /** Plugin configuration; every field is optional and the schema supplies the default. */
 export interface Config {
-  /** Workspace write lease: `enforce` refuses a conflicting write, `observe` only audits it. */
-  mode?: 'enforce' | 'observe'
-  /** Idle window after which an unrenewed lease may be reclaimed, in milliseconds. */
-  idleMs?: number
-  /** Hard cap on one lease's life, in milliseconds. */
-  maxMs?: number
-  /**
-   * How long one write call waits in the FIFO queue before it fails, in
-   * milliseconds; `0` refuses a taken lease instead of queueing for it.
-   */
-  queueTimeoutMs?: number
+  /** Keep only legacy project records even when the taskmanager row is disabled. */
+  facadeOnly?: boolean
+  /** Standalone deployments without workspace-file provide their own advisor. */
+  provideReadInputs?: boolean
   /** Deliver a task-bound completion notice to a dispatcher when its executor turn ends. */
   completionNotice?: CompletionNoticeMode
   /** Most notices one task may receive inside `noticeTtlMs`. */
@@ -108,12 +93,9 @@ export interface Config {
   stopKillGraceMs?: number
 }
 
-/** Validated lease schema; the minimums keep a typo from turning the idle window into no lease at all. */
 export const Config: z<Config> = z.object({
-  mode: z.union([z.const('enforce'), z.const('observe')]).default('enforce'),
-  idleMs: z.number().step(1).min(60_000).default(LEASE_IDLE_MS),
-  maxMs: z.number().step(1).min(60_000).default(LEASE_MAX_MS),
-  queueTimeoutMs: z.number().step(1).min(0).default(LEASE_QUEUE_TIMEOUT_MS),
+  facadeOnly: z.boolean().default(false),
+  provideReadInputs: z.boolean().default(true),
   completionNotice: z.union([z.const('off'), z.const('task-bound')]).default('off'),
   noticeMaxPerTask: z.number().step(1).min(1).default(DEFAULT_NOTICE_MAX_PER_TASK),
   noticeTtlMs: z.number().step(1).min(1).default(DEFAULT_NOTICE_TTL_MS),
@@ -134,34 +116,30 @@ export const Config: z<Config> = z.object({
  * it provides. Tools capture this plugin's context, whose `inject` declaration
  * admits the services they read.
  * @param ctx - plugin context carrying the organizer and the read services.
- * @param config - write-lease mode and windows, and the completion-notice switch and limits.
+ * @param config - completion-notice switch and limits, plus workspace tool governance limits.
  */
 export function apply(ctx: Context, config: Config = {}): void {
-  ctx.provide('workspaceTasks', createWorkspaceTasksService(ctx))
+  const taskmanagerMounted = ctx.get('workspaceTasks') !== undefined
+  const facadeOnly = taskmanagerMounted || (config.facadeOnly ?? false)
+  if (!facadeOnly) ctx.provide('workspaceTasks', createWorkspaceTasksService(ctx))
   ctx.provide('workspaceTerms', createWorkspaceTermsService(ctx))
   // uitstalie-deepseek-flash, 2026/12/06, P32, 把派发关系发布成服务，供会话回读授权判定
-  provideDispatchRelations(ctx)
+  if (!facadeOnly) provideDispatchRelations(ctx)
   // uitstalie-deepseek-flash, 2026/12/08, P35, 决策账写入面：供 subagent 等自派发方写行
-  provideWorkspaceDecisions(ctx)
-  const home = defaultLeaseHome()
-  const reservations = mountWriteReservations(ctx, { home })
-  const deliveryFacts = createDeliveryFactsService()
-  deliveryFacts.register(createGitDeliveryFactsProvider())
-  ctx.provide('workspaceDeliveryFacts', deliveryFacts)
-  mountWorkspaceLease(ctx, {
-    home,
-    mode: config.mode ?? 'enforce',
-    idleMs: config.idleMs ?? LEASE_IDLE_MS,
-    maxMs: config.maxMs ?? LEASE_MAX_MS,
-    queueTimeoutMs: config.queueTimeoutMs ?? LEASE_QUEUE_TIMEOUT_MS,
-    writeReservation: reservations,
-  })
-  mountCompletionNotices(ctx, {
-    mode: config.completionNotice ?? 'off',
-    maxPerTask: config.noticeMaxPerTask ?? DEFAULT_NOTICE_MAX_PER_TASK,
-    ttlMs: config.noticeTtlMs ?? DEFAULT_NOTICE_TTL_MS,
-  })
+  if (!facadeOnly) provideWorkspaceDecisions(ctx)
+  if (!facadeOnly) {
+    const deliveryFacts = createDeliveryFactsService()
+    deliveryFacts.register(createGitDeliveryFactsProvider())
+    ctx.provide('workspaceDeliveryFacts', deliveryFacts)
+    mountCompletionNotices(ctx, {
+      mode: config.completionNotice ?? 'off',
+      maxPerTask: config.noticeMaxPerTask ?? DEFAULT_NOTICE_MAX_PER_TASK,
+      ttlMs: config.noticeTtlMs ?? DEFAULT_NOTICE_TTL_MS,
+    })
+  }
   const toolOptions: WorkspaceToolOptions = {
+    taskmanagerMounted: facadeOnly,
+    provideReadInputs: config.provideReadInputs ?? true,
     maxRunningSessions: config.maxRunningSessions ?? DEFAULT_MAX_RUNNING_SESSIONS,
     queueLimit: config.queueLimit ?? DEFAULT_QUEUE_LIMIT,
     queueMessageTtlMs: config.queueMessageTtlMs ?? DEFAULT_QUEUE_MESSAGE_TTL_MS,
@@ -170,11 +148,13 @@ export function apply(ctx: Context, config: Config = {}): void {
     stopKillGraceMs: config.stopKillGraceMs ?? DEFAULT_STOP_KILL_GRACE_MS,
   }
   const messageQueue = new MessageQueueCoordinator()
-  mountMessageQueue(ctx, toolOptions, messageQueue)
-  ctx.provide(DECISION_POLICY_SERVICE, {
-    residentClosedRows: config.decisionResidentClosedRows ?? DEFAULT_RESIDENT_CLOSED_DECISIONS,
-    pointerTtlDays: config.decisionPointerTtlDays ?? DEFAULT_DECISION_POINTER_TTL_DAYS,
-  } satisfies DecisionPolicy)
+  if (!facadeOnly) {
+    mountMessageQueue(ctx, toolOptions, messageQueue)
+    ctx.provide(DECISION_POLICY_SERVICE, {
+      residentClosedRows: config.decisionResidentClosedRows ?? DEFAULT_RESIDENT_CLOSED_DECISIONS,
+      pointerTtlDays: config.decisionPointerTtlDays ?? DEFAULT_DECISION_POINTER_TTL_DAYS,
+    } satisfies DecisionPolicy)
+  }
   const registration = ctx.dafeiyu.register({
     id: 'workspace-tools',
     create: (): Contribution => {
@@ -185,7 +165,7 @@ export function apply(ctx: Context, config: Config = {}): void {
       return {
         scope: 'all',
         dispose: () => { for (const dispose of disposeTools) dispose() },
-        promptSections: () => [{
+        promptSections: () => facadeOnly ? [] : [{
           name: WORKSPACE_DIRECTORY_SECTION_NAME,
           order: WORKSPACE_DIRECTORY_SECTION_ORDER,
           text: () => workspaceDirectoryText(ctx),

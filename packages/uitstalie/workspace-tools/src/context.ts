@@ -36,7 +36,6 @@ const ITEMS_LIMIT = 8
  */
 export function workspaceContextTool(ctx: Context): ToolDefinition {
   return defineTool({
-    lease: 'exempt',
     name: 'workspace_context',
     description:
       'Read or write the state card of one dispatch task. `read` returns the card and its version; `write` records '

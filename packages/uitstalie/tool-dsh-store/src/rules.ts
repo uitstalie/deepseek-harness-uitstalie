@@ -108,12 +108,11 @@ export function renderRulesValue(value: {
  */
 export function defineRulesTool(options: DomainToolOptions): ToolDefinition {
   return defineTool({
-    lease: 'write',
     name: 'manage_rules',
     description:
       'List, read, write, or delete workspace rule files under `.dsh/rules/`. Writes require `expect` of `create` or '
       + '`replace`: a rule path must be Markdown under `rules/`, its text must not be empty, and its trimmed text must '
-      + 'not repeat another rule. Use this tool instead of generic file tools for `.dsh/rules` content; use '
+      + 'not repeat another rule. These actions validate rule content; generic file writes do not use this validation. Use '
       + '`manage_skills` for skills and `workspace_records` for project records.',
     parameters: {
       action: {

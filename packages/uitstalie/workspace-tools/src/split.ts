@@ -36,9 +36,7 @@ export interface ActionSplit {
 export function actionTools(base: ToolDefinition, splits: readonly ActionSplit[]): ToolDefinition[] {
   return splits.map(split => ({
     ...base,
-    // Every projected action of these composites writes control-plane records
-    // outside the checkout, so the projection never joins the write lease.
-    lease: 'exempt',
+    // These projected actions write control-plane records outside the checkout.
     name: `${base.name}_${split.suffix}`,
     description: split.description,
     parameters: actionParameters(base, split.fields),
@@ -87,23 +85,23 @@ export const WORKSPACE_SESSIONS_SPLITS: readonly ActionSplit[] = [
   },
   {
     action: 'run', suffix: 'run', minRole: 'agent',
-    fields: ['workspace', 'sessionId', 'task', 'title', 'text', 'delivery', 'new_session', 'agentPreset', 'taskId', 'handover', 'provider', 'model', 'reasoning_effort', 'access'],
-    description: 'Start a new session by default (optionally from a structured handover), or reuse the session named by sessionId; requires access read or write.',
+    fields: ['workspace', 'sessionId', 'task', 'title', 'text', 'delivery', 'new_session', 'agentPreset', 'taskId', 'handover', 'provider', 'model', 'reasoning_effort'],
+    description: 'Start a new session by default (optionally from a structured handover), or reuse the session named by sessionId.',
   },
   {
     action: 'start', suffix: 'start', minRole: 'agent',
-    fields: ['workspace', 'task', 'title', 'agentPreset', 'taskId', 'handover', 'provider', 'model', 'reasoning_effort', 'access'],
-    description: 'Start a new session in a workspace with a first task or a structured handover; requires access read or write.',
+    fields: ['workspace', 'task', 'title', 'agentPreset', 'taskId', 'handover', 'provider', 'model', 'reasoning_effort'],
+    description: 'Start a new session in a workspace with a first task or a structured handover.',
   },
   {
     action: 'append', suffix: 'append', minRole: 'agent',
-    fields: ['workspace', 'sessionId', 'text', 'delivery', 'provider', 'model', 'reasoning_effort', 'access'],
-    description: 'Continue an existing session with new text; requires access read or write.',
+    fields: ['workspace', 'sessionId', 'text', 'delivery', 'provider', 'model', 'reasoning_effort'],
+    description: 'Continue an existing session with new text.',
   },
   {
     action: 'prompt', suffix: 'prompt', minRole: 'agent',
-    fields: ['workspace', 'sessionId', 'text', 'delivery', 'provider', 'model', 'reasoning_effort', 'access'],
-    description: 'Send text to an explicit session; requires access read or write.',
+    fields: ['workspace', 'sessionId', 'text', 'delivery', 'provider', 'model', 'reasoning_effort'],
+    description: 'Send text to an explicit session.',
   },
   {
     action: 'stop', suffix: 'stop', minRole: 'agent', fields: ['workspace', 'sessionId', 'scope'],

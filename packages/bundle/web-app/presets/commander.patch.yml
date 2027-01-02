@@ -49,7 +49,6 @@
                 - session_event_read
                 - workspace_context
                 - workspace_overview
-                - workspace_index
                 - workspace_judgment
                 - workspace_records
                 - workspace_sessions_list_workspaces

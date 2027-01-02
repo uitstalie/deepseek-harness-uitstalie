@@ -62,7 +62,6 @@ async function fixture(script: Script, hosts?: readonly AllowedHost[]) {
   const bound: (ToolHostTarget | undefined)[] = []
   ctx.tools.register(defineTool({
     name: 'bound_probe', description: 'Probe.', parameters: {}, host: 'bound',
-    lease: 'read',
     output: { schema: { type: 'null' }, render: () => [] },
     execute: (_args, exec) => { bound.push(exec.host); return Promise.resolve(null) },
   }))

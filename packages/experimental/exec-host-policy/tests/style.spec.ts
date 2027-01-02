@@ -17,7 +17,7 @@ import { ExecHostAliases } from '../src/aliases.ts'
 import type { ExecHostHandle } from '@deepseek-ai/dsh-exec-host'
 
 const tool = (name: string, host?: 'bound' | 'explicit' | 'independent'): ToolDefinition => defineTool({
-  name, lease: 'exempt', description: name, parameters: {}, ...host === undefined ? {} : { host },
+  name, description: name, parameters: {}, ...host === undefined ? {} : { host },
   output: { schema: { type: 'null' }, render: () => [] },
   execute: () => Promise.resolve(null),
 })

@@ -17,55 +17,57 @@
 
 下表将模型可见的工具名称与其背后的插件包和服务 seam 对应起来。各包章节随后给出确切的 JSON Schema。
 
-| 工具包 | 模型可见名称 | 依赖 | 写入／影响 | 租约类别 | 随产品发布的别名 | 部署说明 |
-| --- | --- | --- | --- | --- | --- | --- |
-| `@deepseek-ai/dsh-im` | `im_history`, `im_members`, `im_read`, `im_read_file`, `im_read_image`, `im_reply`, `im_send`, `im_send_file` | `ctx.tools`, `ctx.im`, `ctx.systemPrompt`, `ctx.fs + ctx.workingDirectory (im_send_file)` | `tool/call`, `IM send receipts for publication`, `tool/result` | `im_history`: read<br>`im_members`: read<br>`im_read`: read<br>`im_read_file`: write<br>`im_read_image`: read<br>`im_reply`: exempt<br>`im_send`: exempt<br>`im_send_file`: exempt | - | 读取调用方可使用的聊天中的消息、历史页与媒体，显式发布 markdown 消息、回复或文件，并读取消息中的一张图片或一个文件。`tools.readOnly` 只注册读取工具。除非会话以流式方式回复，否则助手输出保持私有；结果不确定的发送绝不会自动重试。 |
-| `@deepseek-ai/dsh-tool-session-control` | `session_send_message` | `ctx.tools`、`ctx.sessionController`、`ctx.workspaceRegistry`、调用 Agent | `tool/call`、接收方的 `agent/inbox/spliced`、`tool/result` | `session_send_message`: write | - | dsh-web-app bundle 以禁用行挂载本包；Web Session controller 负责激活每个目标。 |
-| `@deepseek-ai/dsh-plugin-manager` | `plugin_manager` | `ctx.tools`, `ctx.pluginManager`, `ctx.sandboxPolicy` | `tool/call`, `tool/result`, `user/message` | `plugin_manager`: write | - | - |
-| `@deepseek-ai/dsh-plugin-market` | `plugin_market` | `ctx.tools`, `ctx.pluginMarket` | `tool/call`, `tool/result` | `plugin_market`: write | - | - |
-| `@deepseek-ai/dsh-mcp-resources` | `list_mcp_resource_templates`, `list_mcp_resources`, `read_mcp_resource` | `ctx.tools`, `ctx.mcpResources` | `tool/call`, `tool/result` | `list_mcp_resource_templates`: read<br>`list_mcp_resources`: read<br>`read_mcp_resource`: read | - | - |
-| `@deepseek-ai/dsh-experimental-browser-use-stagehand-native` | `stagehand_act`、`stagehand_extract`、`stagehand_navigate`、`stagehand_observe`、`stagehand_screenshot`、`stagehand_tabs` | `ctx.browserUse`、`ctx.agents`、`ctx.tools`、`ctx.systemPrompt` | `tool/call`、`tool/result` | `stagehand_act`: write<br>`stagehand_extract`: read<br>`stagehand_navigate`: write<br>`stagehand_observe`: read<br>`stagehand_screenshot`: write<br>`stagehand_tabs`: write | - | - |
-| `@deepseek-ai/dsh-tool-ask-user` | `ask_user_question` | `ctx.tools`、`ctx.userQuestions` | `tool/call`、`tool/result after an answer or timeout`、`late user/message` | `ask_user_question`: read | - | ask_user_question 默认保持原有阻塞行为；设置 `mode: timed` 后才启用前台超时与 pending 结果，同时问题仍可回答；timed 模式内 `timeout: -1` 让本次调用无限期阻塞。 |
-| `@deepseek-ai/dsh-tool-registry-ptc` | `run_code` | `ctx.workingDirectory (Agent executions)`、`ctx.tools`、`ctx.ptcRuntime`、`ctx.systemPrompt` | `tool/call`、`one tool/ptc-dispatch-start + tool/ptc-dispatch pair per bridged sub-call`、`tool/result` | `run_code`: write | - | PTC 根注册表只向模型公开 run_code，并在生成的 TypeScript SDK 中声明其作用域提供的其他工具。程序绑定按提交顺序进入共享的受守卫工具流水线；并行安全的函数体最多重叠 maxParallelSubCalls 个，嵌套结果保持与外层程序关联。最终超时时间与 maxSubCallsPerMinute 决定调用总额度；超限会终止程序。 |
-| `@deepseek-ai/dsh-plan-mode` | `exit_plan_mode` | `ctx.tools`、`ctx.systemPrompt`、`ctx.agents`、`ctx.userQuestions (execution time, opportunistic)` | `tool/call`、`plan/mode inactive on an approved review`、`tool/result` | `exit_plan_mode`: write | - | 规划未激活时，exit_plan_mode 仍保留在面向模型的 schema 中，这样状态转换不会在规划策略变更之外额外造成工具目录变动。其执行路径会拒绝规划模式之外的调用；在规划模式下，它通过用户交互 seam 提交计划（批准／根据反馈继续规划），批准后会在步骤边界记录规划模式已停用。 |
-| `@deepseek-ai/dsh-tool-bash` | `bash` | `ctx.workingDirectory`、`ctx.tools`、`ctx.shell`、`ctx.systemPrompt`、`ctx.shellEnv`、`ctx.jobs for run_in_background and the job-backed foreground path` | `tool/call`、`tool/result` | `bash`: write | - | bash 工具是 bash 执行器 seam 面向模型的消费方。组合中有 job 注册表时，每次调用一启动就注册到通用 `ctx.jobs` 运行时，并通过 `job_*` 工具（来自 `@deepseek-ai/dsh-tool-jobs`）收集／停止；没有注册表或 `enableRunInBackground: false` 时，工具注册不带 `run_in_background` 参数的纯前台 schema。 |
-| `@deepseek-ai/dsh-tool-cua` | `cua_run_code` | `ctx.tools`, `ctx.systemPrompt`, `ctx.cuaTools` | `tool/call`, `tool/ptc-dispatch-start`, `tool/ptc-dispatch`, `tool/result` | `cua_run_code`: write | `cua` | exposedTool 默认为 cua_run_code。选用 cua 后可直接调用，或在 PTC 中通过 tools.cua 调用。省略插件或在条目上设置 disabled: true 即可关闭两种工具。 |
-| `@deepseek-ai/dsh-tool-document` | `document_convert`、`document_recalculate`、`document_render` | `ctx.workingDirectory`、`ctx.tools`、`ctx.fs`、`ctx.agents`、`ctx.officeKit`、`ctx.attachments and ctx.llm for document_render` | `tool/call`、`tool/result with rendered image attachments`、`temporary converted files in the Office kit output store` | `document_convert`: exempt<br>`document_recalculate`: exempt<br>`document_render`: write | - | Agent 成功加载 Office 技能后，从下一步起向其声明这些工具；上一次请求头已声明 Office 工具时继续保留。未安装 LibreOffice Kit 时，已声明工具的调用以 Office 服务的 unavailable 错误失败。 |
-| `@deepseek-ai/dsh-tool-present` | `present` | `ctx.workingDirectory`、`ctx.tools`, `ctx.fs`, `ctx.agents` | `tool/call`, `deliverables/presented 在成功的最终结果之后`, `tool/result` | `present`: read | - | 交付归调用方 Session 所有；Web ui-deliverables 提供源文件打开与卡片。 |
-| `@deepseek-ai/dsh-tool-pwsh` | `pwsh` | `ctx.workingDirectory`、`ctx.tools`、`ctx.shell`、`ctx.systemPrompt`、`ctx.shellEnv`、`ctx.jobs for run_in_background and the job-backed foreground path` | `tool/call`、`tool/result` | `pwsh`: write | - | pwsh 工具是 Windows 组合中 bash 执行器 seam 的 PowerShell 方言消费方（由 `@deepseek-ai/dsh-pwsh-local` 等 PowerShell 执行器为 `ctx.shell` 提供后端）；除沙箱接口外，它逐项对应 bash 工具调用。使用 `run_in_background` 的运行会注册到通用 `ctx.jobs` 运行时，并通过 `job_*` 工具收集／停止；托管的 `DSH_*` 环境来自 `@deepseek-ai/dsh-shell-env`。每次调用都在新进程中运行，不使用持久 PTY 会话。路径采用原生 `C:\...` 形式，变量采用 `$env:NAME`。 |
-| `@deepseek-ai/dsh-tool-cordis` | `cordis_inspect` | `ctx.tools`, `ctx.cordisInspect` | `tool/call`, `tool/result` | `cordis_inspect`: read | - | 智能体模式、传统模式和 SDK profile 提供一个只读运行时检查工具。省略 query 获取 provider 目录；传入 query 查询已声明的方法。Cordis host runner 提供检查注册表；Client 查询需要已连接页面。持久化变更编写为组合包，再通过 plugin_manager 安装。 |
-| `@deepseek-ai/dsh-tool-bash-persistent` | `bash` | `ctx.workingDirectory`、`ctx.tools`、`ctx.terminals`、`an owning Agent at execution time` | `tool/call`、`PTY shell state`、`tool/result` | `bash`: write | - | 一个按所有者隔离的持久 bash 工具；部署组合提供 PTY 后端，并可覆盖面向模型的环境描述。 |
-| `@deepseek-ai/dsh-tool-pwsh-persistent` | `pwsh` | `ctx.workingDirectory`、`ctx.tools`、`ctx.terminals`、`an owning Agent at execution time` | `tool/call`、`PTY shell state`、`tool/result` | `pwsh`: write | - | 一个按所有者隔离的持久 pwsh 工具，持久 bash 工具的 Windows 对应物；部署组合提供 pwsh 方言的 PTY 后端，并可覆盖面向模型的环境描述。 |
-| `@deepseek-ai/dsh-tool-str-replace-editor` | `str_replace_editor` | `ctx.tools`、`ctx.fs` | `tool/call`、`fs/observed after view presence/absence, edit absence, or successful mutation`、`tool/result` | `str_replace_editor`: write | - | 基于文件系统 seam 的独立查看／创建／唯一字面量替换／按行插入工具；可与任何 shell 或终端接口组合。 |
-| `@deepseek-ai/dsh-tool-fs` | `apply_patch`、`edit`、`read`、`read_image`、`write` | `ctx.workingDirectory`、`ctx.tools`、`ctx.fs`、`ctx.systemPrompt`、`ctx.attachments (image-tool registration)`、`ctx.llm + an image-capable route (image-tool execution)` | `tool/call`、`fs/write-intent, fs/edit-intent, or fs/delete-intent for mutations`、`fs/observed after read presence/absence or successful file operation`、`durable attachment (read_image)`、`tool/result` | `apply_patch`: write<br>`edit`: write<br>`read`: read<br>`read_image`: read<br>`write`: write | - | 先读后写／编辑策略由 `@deepseek-ai/dsh-fs-observation-policy` 添加；它是一个 `fs/*` 事件门禁插件，不会改变 schema。随发行版交付的组合保持该行禁用，因此除非部署启用它，修改都是无条件的。没有 `ctx.attachments` 时图片工具不会注册；其 schema 与路由无关，执行时除非确切路由的模型声明图片输入，否则拒绝。`applyPatch` 解析为 true 时注册 `apply_patch`；未设置时它跟随 `edit`，因此每个保留 `edit` 的内置组合都提供它，包括 Web 的 `ptc` 和 `standard` preset。 |
-| `@deepseek-ai/dsh-tool-fs-search` | `glob`、`grep` | `ctx.workingDirectory`、`ctx.tools`、`ctx.subprocess`、`ctx.systemPrompt` | `tool/call`、`tool/result` | `glob`: read<br>`grep`: read | - | glob 和 grep 是无条件可用的发现工具，通过 ctx.subprocess spawn 随包提供的 ripgrep 二进制文件（`@vscode/ripgrep`），并作为普通前台调用运行，绝不作为后台任务；无需在宿主机安装 `rg`，也不经过 shell 层。本目录使用 `sampleOverCapGlobResults: true`；部署必须显式选择该行为。结果超过上限时，会通过可选的 ctx.spillStore 后端保存完整的格式化列表；在共置部署中，如果后端公开本地路径，返回的定位信息可供后续读取／搜索。 |
-| `@deepseek-ai/dsh-exec-host-policy` | `change_host`、`list_host` | `ctx.tools`、`ctx.execHosts`、`ctx.sessionProjections`、`ctx.systemPrompt`、`ctx.workingDirectory`、`ctx.fs`、`a calling Agent (change_host)` | `tool/call`、`workspace-root/change`、`tool/result` | `change_host`: exempt<br>`list_host`: read | - | switch 风格注册 `list_host` 和 `change_host`，并且只向 Session 可以使用多于一台机器的 Agent 提供它们；Host 插件通过 `ctx.execHostPolicy` 记录这些机器。`parameter` 和 `prefix` 风格不注册这两个工具，而是为支持执行主机的工具增加主机参数或带前缀的副本。 |
-| `@deepseek-ai/dsh-tool-terminal` | `terminal_close`、`terminal_list`、`terminal_open`、`terminal_read`、`terminal_send`、`terminal_signal` | `ctx.workingDirectory`、`ctx.tools`、`ctx.terminals`、`ctx.systemPrompt`、`ctx.jobs at call time for run_in_background` | `tool/call`、`tool/result` | `terminal_close`: write<br>`terminal_list`: read<br>`terminal_open`: write<br>`terminal_read`: read<br>`terminal_send`: write<br>`terminal_signal`: write | - | 这 6 个终端工具需要选择启用，用于补充一次性 bash／文件系统工具。`terminal_send(run_in_background: true)` 会注册到 `ctx.jobs`；schema 不包含 TUI、具名按键序列、BEL、调整尺寸、自动启动和跨 agent 共享。 |
-| `@deepseek-ai/dsh-terminal-panel` | `user_terminal_list`、`user_terminal_read` | `ctx.tools`、`ctx.systemPrompt`、`ctx.terminals`、`ctx.terminalController`、`ctx.sandboxPolicy`、`a calling Agent` | `tool/call`、`tool/result` | `user_terminal_list`: read<br>`user_terminal_read`: read | - | 本包还用 Web 侧栏终端承载 6 个 `terminal_*` 工具。`user_terminal_list` 和 `user_terminal_read` 只读取用户控制的终端；`readUserTerminals: false` 会移除这两个工具。 |
-| `@deepseek-ai/dsh-tool-goal` | `create_goal`、`get_goal`、`update_goal` | `ctx.tools`、`ctx.agents`、`ctx.goals`、`ctx.systemPrompt`、`ctx.sessionProjections`、`a calling Agent in an authorized open turn` | `tool/call`、`goal/change for mutations`、`tool/result` | `create_goal`: exempt<br>`get_goal`: read<br>`update_goal`: exempt | - | create、edit、pause 和 resume 要求直接来自人类的根权限；complete 和 blocked 也接受确切的当前 Goal Round。blocked 的默认下限是 3 个获准的 Round。 |
-| `@deepseek-ai/dsh-tool-schedule` | `schedule_create`、`schedule_edit`、`schedule_list`、`schedule_view` | `ctx.tools`、`ctx.schedule`、`ctx.systemPrompt` | `tool/call`、Schedule storage domain 创建、更新或删除、`tool/result` | `schedule_create`: exempt<br>`schedule_edit`: exempt<br>`schedule_list`: exempt<br>`schedule_view`: exempt | - | preset 或 Agent scope 挂载本包，并决定哪些 Agent 获得工具。管理工具按 id 跨会话读写 Host 的任务。任务保存 RFC 5545 重复规则，执行位置可选已有会话、首次创建后复用的会话或每次运行新建的会话。委派子 Agent 不能调用这些工具。 |
-| `@deepseek-ai/dsh-tool-lsp` | `lsp` | `ctx.workingDirectory`、`ctx.tools`、`ctx.lsp`、`ctx.systemPrompt` | `tool/call`、`tool/result` | `lsp`: read | - | lsp 工具将提供方选择和语言服务器子进程置于 ctx.lsp 之后，因此其模型可见 schema 在更换提供方时保持稳定。运行时要求已注册提供方，例如 `@deepseek-ai/dsh-lsp-stdio`；如果没有提供方，查询会返回结构化 `LSP_UNAVAILABLE` 错误，而不会改变 schema。 |
-| `@deepseek-ai/dsh-tool-skill` | `skill` | `ctx.workingDirectory`、`ctx.tools`、`ctx.agents`、`ctx.skills` | `tool/call`、`tool/result`、`user/message replacement catalogs via agent.inject()` | `skill`: read | - | - |
-| `@deepseek-ai/dsh-tool-session-list` | `list_session`、`list_workspace` | `ctx.tools`、`ctx.sessions`、`ctx.sessionQuery`、`ctx.workspaceRegistry`、`ctx.sessionProjections` | `tool/call`、`tool/result` | `list_session`: read<br>`list_workspace`: read | - | 选择启用后，可读取已挂载运行时中全部 Workspace 和 Session 的列表元数据。冷会话的标题和活动时间使用可选的投影缓存；值缺失时，标题为 null，最近活动时间取创建时间。不会激活 Agent。 |
-| `@deepseek-ai/dsh-tool-session-query` | `session_event_read`、`session_event_search`、`session_event_trace`、`session_search`、`session_trace` | `ctx.tools`、`ctx.systemPrompt`、`ctx.sessionQuery`、`ctx.sessionSearch`、`ctx.agents`、`a calling Agent for workspace authority` | `tool/call`、`tool/result` | `session_event_read`: read<br>`session_event_search`: read<br>`session_event_trace`: read<br>`session_search`: read<br>`session_trace`: read | - | 两个搜索工具调用 ctx.sessionSearch，三个追踪与读取工具调用 ctx.sessionQuery；这 5 个工具都根据不可变的调用 agent 会话为每个结果授权。该包需要选择启用；需要强制截止时间或限制行内输出的组合还会挂载通用超时或 spill 策略。 |
-| `@deepseek-ai/dsh-experimental-tool-subagent-oar` | `subagent_oar` | `ctx.tools`, `ctx.subagents` | `tool/call`, `tool/result`, `parent subagent catalog and completion notices` | `subagent_oar`: write | - | subagent_oar 工具在为外部提供方配置的别名之间选择。本目录展示 Codex 和 Claude Code 别名；每个部署自行选择提供方。原生模型和权限设置由所选提供方的配置决定。 |
-| `@deepseek-ai/dsh-tool-subagent` | `list_subagent_models`、`subagent` | `ctx.tools`、`ctx.subagents`、`ctx.systemPrompt`、`ctx.sessionProjections`、`用于模型发现和所选路由校验的 ctx.llm` | `tool/call`、`tool/result`、`child session events through the chosen provider` | `list_subagent_models`: read<br>`subagent`: exempt<br>`subagent_fork`: exempt | `subagent`、`subagent_fork` | 加载时的 `toolName` 选择委派名称（默认为 `subagent`）；`modelSelection` 增加可选路由字段。`modelDiscovery` 默认关闭，每个作用域由一个实例注册共享发现工具。Web 与 Desktop preset 启用 spawn 发现和路由字段，并为 `subagent_fork` 保持路由字段关闭。Host 设置服务为每个新顶层 Session 记录授权；子 Session 继承该授权。没有已记录策略时，发现和显式选择只允许当前父级路由。每次委派都会立即返回子代理的名称；本地子代理接受后续消息，外部后端自动汇报单次执行结果。 |
-| `@deepseek-ai/dsh-tool-subagent-control` | `interrupt_agent`、`list_agents`、`send_message`、`wait_agent` | `ctx.tools`、`ctx.subagents`、`ctx.agents` | `tool/call`、`tool/result`、`child session events through ctx.subagents` | `interrupt_agent`: write<br>`list_agents`: read<br>`send_message`: exempt<br>`wait_agent`: read | - | 共享控制工具发现并联系 subagent 树中的 Agent，中断有权控制的后代，并等待调用者收件箱中的输入。绑定提供方的 `tool-subagent` 实例提供委派工具。 |
-| `@deepseek-ai/dsh-tool-jobs` | `job_kill`、`job_list`、`job_output` | `ctx.tools`、`ctx.jobs`、`ctx.systemPrompt` | `tool/call`、`tool/result`、`user/message via agent.inject() for background completion notices` | `job_kill`: exempt<br>`job_list`: read<br>`job_output`: read | - | 与任务种类无关的后台任务控制器：后台 bash 命令与 PTY 发送 都通过相同的 3 个工具读取、列出和终止。加载该插件会挂接控制器，从而启用生产方的 `ctx.jobs.start()`。 |
-| `@deepseek-ai/dsh-tool-agent-team` | `team_task_create`, `team_task_get`, `team_task_list`, `team_task_update` | `ctx.tools`, `ctx.systemPrompt`, `ctx.agentTeams`, `ctx.subagents`, `an exact live Team member Agent` | `tool/call`, `team/task`, `tool/result` | `team_task_create`: write<br>`team_task_get`: write<br>`team_task_list`: write<br>`team_task_update`: write | - | 四个任务板工具共享 subagent 树的根 Session。在根 Session 开启 Team 模式，会在标准 subagent 委派和控制工具之外增加任务板指导。标准 subagent 控制工具提供必需身份，不受 Team 模式影响；其结果汇报要求仅在 Team 模式关闭时出现。 |
-| `@deepseek-ai/dsh-tool-todo` | `todo_write` | `ctx.tools`、`owning Agent session` | `tool/call`、`todo/write`、`tool/result` | `todo_write`: read | - | todo_write 是会话所有的状态；UI 将最新的 todo/write 事件渲染为检查清单。`allowParallelInProgress` 是没有默认值的必填项，因此本目录明确选择 `true`，对应描述允许同时存在多个 `in_progress` 项。选择 `false` 的部署会获得同一工具，但描述会要求只能有 1 个活动任务。 |
-| `@deepseek-ai/dsh-experimental-tool-worktree` | `enter_worktree`, `exit_worktree` | `ctx.tools`, `ctx.worktrees`, `a calling Agent` | `tool/call`, `Git branch and checkout`, `workspace-root/change`, `tool/result` | `enter_worktree`: write<br>`exit_worktree`: write | - | 在 Web 和 Desktop 上通过变更请求与工作树组合包启用；其他 profile 可以选择独立组合包。`enter_worktree` 把 Session 移入名称在它所在检出的池中选中的工作树，没有同名工作树时在现有写权限下从固定的本地提交创建新分支与检出目录。`exit_worktree` 把 Session 送回它来自的检出目录；分支与检出目录保留。 |
-| `@deepseek-ai/dsh-tool-workspace-dependencies` | `load_workspace_dependencies` | `ctx.tools` | `tool/call`, `tool/result` | `load_workspace_dependencies`: write | - | - |
-| `@deepseek-ai/dsh-tool-web` | `web_fetch`、`web_search` | `ctx.tools`、`ctx.web`、`ctx.systemPrompt`、`ctx.agents` | `tool/call`、`tool/result` | `web_fetch`: read<br>`web_search`: read | - | web_search 和 web_fetch 将提供方选择置于 ctx.web 之后，使模型可见 schema 在更换后端时保持稳定。 |
-| `@deepseek-ai/dsh-tool-dsh-store` | `manage_rules`, `manage_skills`, `workspace_index` | `ctx.tools`, `ctx.fs`, `ctx.dafeiyu`, `an owning Agent session at execution time`, `ctx.sandboxPolicy in a confining composition` | `tool/call`, `fs/write-intent for writes and deletes`, `fs/observed after query presence/absence or successful mutation`, `tool/result` | `manage_rules`: write<br>`manage_skills`: write<br>`workspace_index`: write | `manage_rules`: write<br>`manage_skills`: write<br>`workspace_index`: write | - |
-| `@deepseek-ai/dsh-workspace-tools` | `ask_user_question_plus`, `read_inputs`, `workspace_artifacts`, `workspace_context`, `workspace_judgment`, `workspace_message`, `workspace_message_edit`, `workspace_message_read`, `workspace_message_retract`, `workspace_message_retry`, `workspace_message_send`, `workspace_message_status`, `workspace_overview`, `workspace_records`, `workspace_sessions`, `workspace_sessions_abort`, `workspace_sessions_append`, `workspace_sessions_archive`, `workspace_sessions_compact`, `workspace_sessions_delete`, `workspace_sessions_fork`, `workspace_sessions_get`, `workspace_sessions_job_adopt`, `workspace_sessions_job_kill`, `workspace_sessions_list`, `workspace_sessions_list_workspaces`, `workspace_sessions_prompt`, `workspace_sessions_run`, `workspace_sessions_start`, `workspace_sessions_stop`, `workspace_tasks`, `workspace_tasks_create`, `workspace_tasks_get`, `workspace_tasks_list`, `workspace_tasks_receipt`, `workspace_tasks_update` | `ctx.tools`, `ctx.dafeiyu`, `ctx.dshStore`, `ctx.sessionQuery`, `ctx.workspaceRegistry`, `ctx.fs`, `a calling Agent session` | `tool/call`, `workspace dispatch, roster, task, artifact, and project-record documents`, `tool/result` | `ask_user_question_plus`: read<br>`read_inputs`: read<br>`workspace_artifacts`: exempt<br>`workspace_context`: exempt<br>`workspace_judgment`: exempt<br>`workspace_message`: exempt<br>`workspace_message_edit`: exempt<br>`workspace_message_read`: exempt<br>`workspace_message_retract`: exempt<br>`workspace_message_retry`: exempt<br>`workspace_message_send`: exempt<br>`workspace_message_status`: exempt<br>`workspace_overview`: read<br>`workspace_records`: exempt<br>`workspace_sessions`: write<br>`workspace_sessions_abort`: exempt<br>`workspace_sessions_append`: exempt<br>`workspace_sessions_archive`: exempt<br>`workspace_sessions_compact`: exempt<br>`workspace_sessions_delete`: exempt<br>`workspace_sessions_fork`: exempt<br>`workspace_sessions_get`: exempt<br>`workspace_sessions_job_adopt`: exempt<br>`workspace_sessions_job_kill`: exempt<br>`workspace_sessions_list`: exempt<br>`workspace_sessions_list_workspaces`: exempt<br>`workspace_sessions_prompt`: exempt<br>`workspace_sessions_run`: exempt<br>`workspace_sessions_start`: exempt<br>`workspace_sessions_stop`: exempt<br>`workspace_tasks`: exempt<br>`workspace_tasks_create`: exempt<br>`workspace_tasks_get`: exempt<br>`workspace_tasks_list`: exempt<br>`workspace_tasks_receipt`: exempt<br>`workspace_tasks_update`: exempt | `ask_user_question_plus`: read<br>`read_inputs`: read<br>`workspace_artifacts`: exempt<br>`workspace_context`: exempt<br>`workspace_judgment`: exempt<br>`workspace_message`: exempt<br>`workspace_message_edit`: exempt<br>`workspace_message_read`: exempt<br>`workspace_message_retract`: exempt<br>`workspace_message_retry`: exempt<br>`workspace_message_send`: exempt<br>`workspace_message_status`: exempt<br>`workspace_overview`: read<br>`workspace_records`: exempt<br>`workspace_sessions`: write<br>`workspace_sessions_abort`: exempt<br>`workspace_sessions_append`: exempt<br>`workspace_sessions_archive`: exempt<br>`workspace_sessions_compact`: exempt<br>`workspace_sessions_delete`: exempt<br>`workspace_sessions_fork`: exempt<br>`workspace_sessions_get`: exempt<br>`workspace_sessions_job_adopt`: exempt<br>`workspace_sessions_job_kill`: exempt<br>`workspace_sessions_list`: exempt<br>`workspace_sessions_list_workspaces`: exempt<br>`workspace_sessions_prompt`: exempt<br>`workspace_sessions_run`: exempt<br>`workspace_sessions_start`: exempt<br>`workspace_sessions_stop`: exempt<br>`workspace_tasks`: exempt<br>`workspace_tasks_create`: exempt<br>`workspace_tasks_get`: exempt<br>`workspace_tasks_list`: exempt<br>`workspace_tasks_receipt`: exempt<br>`workspace_tasks_update`: exempt | super agent、派发与工作区治理类工具：读取在同一工作区的所有 agent 间共享，而派发与回执在工具内校验调用者角色。`ask_user_question_plus` 在别的 agent 开启的轮次里会拒绝。 |
-| `@deepseek-ai/dsh-token-calculator` | `count_tokens` | `ctx.tools`, `ctx.dafeiyu` | `tool/call`, `tool/result` | `count_tokens`: read | `count_tokens`: read | 计数完全离线且无副作用：tokenizer 资源随包分发，不写任何内容。`/tokens` 命令是注册在同一插件行上的人用界面。 |
-| `@deepseek-ai/dsh-doctor` | `doctor` | `ctx.tools`, `ctx.dafeiyu` | `tool/call`, `tool/result` | `doctor`: read | `doctor`: read | 只读诊断：报告自研 bundle 与通用贡献健康、依赖阻止和陈旧旧配置，不写配置、不修复任何内容、不重建贡献。 |
-| `@deepseek-ai/dsh-memory` | `memory_forget`, `memory_search`, `memory_write`, `refresh_global` | `ctx.tools`, `ctx.dafeiyu`, `ctx.dshStore` | `tool/call`, ``$DSH_HOME/memory/GLOBAL.md``, `tool/result` | `memory_forget`: exempt<br>`memory_search`: read<br>`memory_write`: exempt<br>`refresh_global`: exempt | `memory_forget`: exempt<br>`memory_search`: read<br>`memory_write`: exempt<br>`refresh_global`: exempt | 四个仅作用于全局的 memory 工具：写入、搜索、遗忘与 refresh_global。memory 插件行启用期间，组织者把它们接到 root agent 上；存储位于 `$DSH_HOME/memory/GLOBAL.md`，与调用者所在工作区无关；refresh_global 共用中立 refresh 内核，先以原因 refresh 归档并校验，再条件移除活动条目。 |
-| `@deepseek-ai/dsh-refresh` | `refresh` | `ctx.tools`, `ctx.dafeiyu`, `ctx.fs` | `tool/call`, `tool/result` | `refresh`: exempt | - | FWK refresh：一个只读 agent 工具，提供 list（校验项：名称、所有者、说明）、help（名称、所有者、说明、参数、写作规则）与校验项路由。内置 project_overview 校验项用 P1-P9 机械格式 lint 与链接目标存在性探测校验 AGENTS.md 与 .dsh/workspace/index.md，绝不生成或修改文档，只返回 status 与 message。 |
-| `@deepseek-ai/dsh-models-dev` | `models_route` | `ctx.tools`、`ctx.modelsDev`、保存时的 `ctx.settings` 与 `ctx.credentials` | `tool/call`、保存时的 `llm-pi-ai` 设置命名空间、保存时新建的一次性凭据引用、`tool/result` | `models_route`: exempt | `models_route`: exempt | `models_route` 工具暴露宿主路由服务：列出目录提供商/模型、获取宿主拥有的默认草稿、只读校验/预览草稿批次，或以条件 settings/凭据写入与回滚保存新路由及缺失的一次性凭据。它从不通过工具参数接收一次性 apiKey，也从不返回凭据值。 |
-| `@deepseek-ai/dsh-tool-writing-lint` | `writing_lint` | `ctx.tools` | `tool/call`, `tool/result` | `writing_lint`: read | `writing_lint`: read | - |
-| `@deepseek-ai/dsh-agent-loop` | `intent_check`, `intent_heuristic` | `ctx.tools`, `ctx.systemPrompt`, `a calling Agent session for intent_check without text` | `tool/call`, ``$DSH_HOME/data/agent-loop/intent-heuristics.json``, `tool/result` | `intent_check`: read<br>`intent_heuristic`: exempt | `intent_check`: read<br>`intent_heuristic`: exempt | preset 挂载的 `@deepseek-ai/dsh-agent-loop/intent-contract` 行注册只读分类器、用户级启发式存储编辑器以及静态 `harness:intent-contract` 提示段；挂载该行的 preset 必须让两个工具都在自己的工具面中可见。 |
+| 工具包 | 模型可见名称 | 依赖 | 写入／影响 | 随产品发布的别名 | 部署说明 |
+| --- | --- | --- | --- | --- | --- |
+| `@deepseek-ai/dsh-im` | `im_history`, `im_members`, `im_read`, `im_read_file`, `im_read_image`, `im_reply`, `im_send`, `im_send_file` | `ctx.tools`, `ctx.im`, `ctx.systemPrompt`, `ctx.fs + ctx.workingDirectory (im_send_file)` | `tool/call`, `IM send receipts for publication`, `tool/result` | - | 读取调用方可使用的聊天中的消息、历史页与媒体，显式发布 markdown 消息、回复或文件，并读取消息中的一张图片或一个文件。`tools.readOnly` 只注册读取工具。除非会话以流式方式回复，否则助手输出保持私有；结果不确定的发送绝不会自动重试。 |
+| `@deepseek-ai/dsh-tool-session-control` | `session_send_message` | `ctx.tools`、`ctx.sessionController`、`ctx.workspaceRegistry`、调用 Agent | `tool/call`、接收方的 `agent/inbox/spliced`、`tool/result` | - | dsh-web-app bundle 以禁用行挂载本包；Web Session controller 负责激活每个目标。 |
+| `@deepseek-ai/dsh-plugin-manager` | `plugin_manager` | `ctx.tools`, `ctx.pluginManager`, `ctx.sandboxPolicy` | `tool/call`, `tool/result`, `user/message` | - | - |
+| `@deepseek-ai/dsh-plugin-market` | `plugin_market` | `ctx.tools`, `ctx.pluginMarket` | `tool/call`, `tool/result` | - | - |
+| `@deepseek-ai/dsh-mcp-resources` | `list_mcp_resource_templates`, `list_mcp_resources`, `read_mcp_resource` | `ctx.tools`, `ctx.mcpResources` | `tool/call`, `tool/result` | - | - |
+| `@deepseek-ai/dsh-experimental-browser-use-stagehand-native` | `stagehand_act`、`stagehand_extract`、`stagehand_navigate`、`stagehand_observe`、`stagehand_screenshot`、`stagehand_tabs` | `ctx.browserUse`、`ctx.agents`、`ctx.tools`、`ctx.systemPrompt` | `tool/call`、`tool/result` | - | - |
+| `@deepseek-ai/dsh-tool-ask-user` | `ask_user_question` | `ctx.tools`、`ctx.userQuestions` | `tool/call`、`tool/result after an answer or timeout`、`late user/message` | - | ask_user_question 默认保持原有阻塞行为；设置 `mode: timed` 后才启用前台超时与 pending 结果，同时问题仍可回答；timed 模式内 `timeout: -1` 让本次调用无限期阻塞。 |
+| `@deepseek-ai/dsh-tool-registry-ptc` | `run_code` | `ctx.workingDirectory (Agent executions)`、`ctx.tools`、`ctx.ptcRuntime`、`ctx.systemPrompt` | `tool/call`、`one tool/ptc-dispatch-start + tool/ptc-dispatch pair per bridged sub-call`、`tool/result` | - | PTC 根注册表只向模型公开 run_code，并在生成的 TypeScript SDK 中声明其作用域提供的其他工具。程序绑定按提交顺序进入共享的受守卫工具流水线；并行安全的函数体最多重叠 maxParallelSubCalls 个，嵌套结果保持与外层程序关联。最终超时时间与 maxSubCallsPerMinute 决定调用总额度；超限会终止程序。 |
+| `@deepseek-ai/dsh-plan-mode` | `exit_plan_mode` | `ctx.tools`、`ctx.systemPrompt`、`ctx.agents`、`ctx.userQuestions (execution time, opportunistic)` | `tool/call`、`plan/mode inactive on an approved review`、`tool/result` | - | 规划未激活时，exit_plan_mode 仍保留在面向模型的 schema 中，这样状态转换不会在规划策略变更之外额外造成工具目录变动。其执行路径会拒绝规划模式之外的调用；在规划模式下，它通过用户交互 seam 提交计划（批准／根据反馈继续规划），批准后会在步骤边界记录规划模式已停用。 |
+| `@deepseek-ai/dsh-tool-bash` | `bash` | `ctx.workingDirectory`、`ctx.tools`、`ctx.shell`、`ctx.systemPrompt`、`ctx.shellEnv`、`ctx.jobs for run_in_background and the job-backed foreground path` | `tool/call`、`tool/result` | - | bash 工具是 bash 执行器 seam 面向模型的消费方。组合中有 job 注册表时，每次调用一启动就注册到通用 `ctx.jobs` 运行时，并通过 `job_*` 工具（来自 `@deepseek-ai/dsh-tool-jobs`）收集／停止；没有注册表或 `enableRunInBackground: false` 时，工具注册不带 `run_in_background` 参数的纯前台 schema。 |
+| `@deepseek-ai/dsh-tool-cua` | `cua_run_code` | `ctx.tools`, `ctx.systemPrompt`, `ctx.cuaTools` | `tool/call`, `tool/ptc-dispatch-start`, `tool/ptc-dispatch`, `tool/result` | `cua` | exposedTool 默认为 cua_run_code。选用 cua 后可直接调用，或在 PTC 中通过 tools.cua 调用。省略插件或在条目上设置 disabled: true 即可关闭两种工具。 |
+| `@deepseek-ai/dsh-tool-document` | `document_convert`、`document_recalculate`、`document_render` | `ctx.workingDirectory`、`ctx.tools`、`ctx.fs`、`ctx.agents`、`ctx.officeKit`、`ctx.attachments and ctx.llm for document_render` | `tool/call`、`tool/result with rendered image attachments`、`temporary converted files in the Office kit output store` | - | Agent 成功加载 Office 技能后，从下一步起向其声明这些工具；上一次请求头已声明 Office 工具时继续保留。未安装 LibreOffice Kit 时，已声明工具的调用以 Office 服务的 unavailable 错误失败。 |
+| `@deepseek-ai/dsh-tool-present` | `present` | `ctx.workingDirectory`、`ctx.tools`, `ctx.fs`, `ctx.agents` | `tool/call`, `deliverables/presented 在成功的最终结果之后`, `tool/result` | - | 交付归调用方 Session 所有；Web ui-deliverables 提供源文件打开与卡片。 |
+| `@deepseek-ai/dsh-tool-pwsh` | `pwsh` | `ctx.workingDirectory`、`ctx.tools`、`ctx.shell`、`ctx.systemPrompt`、`ctx.shellEnv`、`ctx.jobs for run_in_background and the job-backed foreground path` | `tool/call`、`tool/result` | - | pwsh 工具是 Windows 组合中 bash 执行器 seam 的 PowerShell 方言消费方（由 `@deepseek-ai/dsh-pwsh-local` 等 PowerShell 执行器为 `ctx.shell` 提供后端）；除沙箱接口外，它逐项对应 bash 工具调用。使用 `run_in_background` 的运行会注册到通用 `ctx.jobs` 运行时，并通过 `job_*` 工具收集／停止；托管的 `DSH_*` 环境来自 `@deepseek-ai/dsh-shell-env`。每次调用都在新进程中运行，不使用持久 PTY 会话。路径采用原生 `C:\...` 形式，变量采用 `$env:NAME`。 |
+| `@deepseek-ai/dsh-tool-cordis` | `cordis_inspect` | `ctx.tools`, `ctx.cordisInspect` | `tool/call`, `tool/result` | - | 智能体模式、传统模式和 SDK profile 提供一个只读运行时检查工具。省略 query 获取 provider 目录；传入 query 查询已声明的方法。Cordis host runner 提供检查注册表；Client 查询需要已连接页面。持久化变更编写为组合包，再通过 plugin_manager 安装。 |
+| `@deepseek-ai/dsh-tool-bash-persistent` | `bash` | `ctx.workingDirectory`、`ctx.tools`、`ctx.terminals`、`an owning Agent at execution time` | `tool/call`、`PTY shell state`、`tool/result` | - | 一个按所有者隔离的持久 bash 工具；部署组合提供 PTY 后端，并可覆盖面向模型的环境描述。 |
+| `@deepseek-ai/dsh-tool-pwsh-persistent` | `pwsh` | `ctx.workingDirectory`、`ctx.tools`、`ctx.terminals`、`an owning Agent at execution time` | `tool/call`、`PTY shell state`、`tool/result` | - | 一个按所有者隔离的持久 pwsh 工具，持久 bash 工具的 Windows 对应物；部署组合提供 pwsh 方言的 PTY 后端，并可覆盖面向模型的环境描述。 |
+| `@deepseek-ai/dsh-tool-str-replace-editor` | `str_replace_editor` | `ctx.tools`、`ctx.fs` | `tool/call`、`fs/observed after view presence/absence, edit absence, or successful mutation`、`tool/result` | - | 基于文件系统 seam 的独立查看／创建／唯一字面量替换／按行插入工具；可与任何 shell 或终端接口组合。 |
+| `@deepseek-ai/dsh-tool-fs` | `apply_patch`、`edit`、`read`、`read_image`、`write` | `ctx.workingDirectory`、`ctx.tools`、`ctx.fs`、`ctx.systemPrompt`、`ctx.attachments (image-tool registration)`、`ctx.llm + an image-capable route (image-tool execution)` | `tool/call`、`fs/write-intent, fs/edit-intent, or fs/delete-intent for mutations`、`fs/observed after read presence/absence or successful file operation`、`durable attachment (read_image)`、`tool/result` | - | 先读后写／编辑策略由 `@deepseek-ai/dsh-fs-observation-policy` 添加；它是一个 `fs/*` 事件门禁插件，不会改变 schema。随发行版交付的组合保持该行禁用，因此除非部署启用它，修改都是无条件的。没有 `ctx.attachments` 时图片工具不会注册；其 schema 与路由无关，执行时除非确切路由的模型声明图片输入，否则拒绝。`applyPatch` 解析为 true 时注册 `apply_patch`；未设置时它跟随 `edit`，因此每个保留 `edit` 的内置组合都提供它，包括 Web 的 `ptc` 和 `standard` preset。 |
+| `@deepseek-ai/dsh-tool-fs-search` | `glob`、`grep` | `ctx.workingDirectory`、`ctx.tools`、`ctx.subprocess`、`ctx.systemPrompt` | `tool/call`、`tool/result` | - | glob 和 grep 是无条件可用的发现工具，通过 ctx.subprocess spawn 随包提供的 ripgrep 二进制文件（`@vscode/ripgrep`），并作为普通前台调用运行，绝不作为后台任务；无需在宿主机安装 `rg`，也不经过 shell 层。本目录使用 `sampleOverCapGlobResults: true`；部署必须显式选择该行为。结果超过上限时，会通过可选的 ctx.spillStore 后端保存完整的格式化列表；在共置部署中，如果后端公开本地路径，返回的定位信息可供后续读取／搜索。 |
+| `@deepseek-ai/dsh-exec-host-policy` | `change_host`、`list_host` | `ctx.tools`、`ctx.execHosts`、`ctx.sessionProjections`、`ctx.systemPrompt`、`ctx.workingDirectory`、`ctx.fs`、`a calling Agent (change_host)` | `tool/call`、`workspace-root/change`、`tool/result` | - | switch 风格注册 `list_host` 和 `change_host`，并且只向 Session 可以使用多于一台机器的 Agent 提供它们；Host 插件通过 `ctx.execHostPolicy` 记录这些机器。`parameter` 和 `prefix` 风格不注册这两个工具，而是为支持执行主机的工具增加主机参数或带前缀的副本。 |
+| `@deepseek-ai/dsh-tool-terminal` | `terminal_close`、`terminal_list`、`terminal_open`、`terminal_read`、`terminal_send`、`terminal_signal` | `ctx.workingDirectory`、`ctx.tools`、`ctx.terminals`、`ctx.systemPrompt`、`ctx.jobs at call time for run_in_background` | `tool/call`、`tool/result` | - | 这 6 个终端工具需要选择启用，用于补充一次性 bash／文件系统工具。`terminal_send(run_in_background: true)` 会注册到 `ctx.jobs`；schema 不包含 TUI、具名按键序列、BEL、调整尺寸、自动启动和跨 agent 共享。 |
+| `@deepseek-ai/dsh-terminal-panel` | `user_terminal_list`、`user_terminal_read` | `ctx.tools`、`ctx.systemPrompt`、`ctx.terminals`、`ctx.terminalController`、`ctx.sandboxPolicy`、`a calling Agent` | `tool/call`、`tool/result` | - | 本包还用 Web 侧栏终端承载 6 个 `terminal_*` 工具。`user_terminal_list` 和 `user_terminal_read` 只读取用户控制的终端；`readUserTerminals: false` 会移除这两个工具。 |
+| `@deepseek-ai/dsh-tool-goal` | `create_goal`、`get_goal`、`update_goal` | `ctx.tools`、`ctx.agents`、`ctx.goals`、`ctx.systemPrompt`、`ctx.sessionProjections`、`a calling Agent in an authorized open turn` | `tool/call`、`goal/change for mutations`、`tool/result` | - | create、edit、pause 和 resume 要求直接来自人类的根权限；complete 和 blocked 也接受确切的当前 Goal Round。blocked 的默认下限是 3 个获准的 Round。 |
+| `@deepseek-ai/dsh-tool-schedule` | `schedule_create`、`schedule_edit`、`schedule_list`、`schedule_view` | `ctx.tools`、`ctx.schedule`、`ctx.systemPrompt` | `tool/call`、Schedule storage domain 创建、更新或删除、`tool/result` | - | preset 或 Agent scope 挂载本包，并决定哪些 Agent 获得工具。管理工具按 id 跨会话读写 Host 的任务。任务保存 RFC 5545 重复规则，执行位置可选已有会话、首次创建后复用的会话或每次运行新建的会话。委派子 Agent 不能调用这些工具。 |
+| `@deepseek-ai/dsh-tool-lsp` | `lsp` | `ctx.workingDirectory`、`ctx.tools`、`ctx.lsp`、`ctx.systemPrompt` | `tool/call`、`tool/result` | - | lsp 工具将提供方选择和语言服务器子进程置于 ctx.lsp 之后，因此其模型可见 schema 在更换提供方时保持稳定。运行时要求已注册提供方，例如 `@deepseek-ai/dsh-lsp-stdio`；如果没有提供方，查询会返回结构化 `LSP_UNAVAILABLE` 错误，而不会改变 schema。 |
+| `@deepseek-ai/dsh-tool-skill` | `skill` | `ctx.workingDirectory`、`ctx.tools`、`ctx.agents`、`ctx.skills` | `tool/call`、`tool/result`、`user/message replacement catalogs via agent.inject()` | - | - |
+| `@deepseek-ai/dsh-tool-session-list` | `list_session`、`list_workspace` | `ctx.tools`、`ctx.sessions`、`ctx.sessionQuery`、`ctx.workspaceRegistry`、`ctx.sessionProjections` | `tool/call`、`tool/result` | - | 选择启用后，可读取已挂载运行时中全部 Workspace 和 Session 的列表元数据。冷会话的标题和活动时间使用可选的投影缓存；值缺失时，标题为 null，最近活动时间取创建时间。不会激活 Agent。 |
+| `@deepseek-ai/dsh-tool-session-query` | `session_event_read`、`session_event_search`、`session_event_trace`、`session_search`、`session_trace` | `ctx.tools`、`ctx.systemPrompt`、`ctx.sessionQuery`、`ctx.sessionSearch`、`ctx.agents`、`a calling Agent for workspace authority` | `tool/call`、`tool/result` | - | 两个搜索工具调用 ctx.sessionSearch，三个追踪与读取工具调用 ctx.sessionQuery；这 5 个工具都根据不可变的调用 agent 会话为每个结果授权。该包需要选择启用；需要强制截止时间或限制行内输出的组合还会挂载通用超时或 spill 策略。 |
+| `@deepseek-ai/dsh-experimental-tool-subagent-oar` | `subagent_oar` | `ctx.tools`, `ctx.subagents` | `tool/call`, `tool/result`, `parent subagent catalog and completion notices` | - | subagent_oar 工具在为外部提供方配置的别名之间选择。本目录展示 Codex 和 Claude Code 别名；每个部署自行选择提供方。原生模型和权限设置由所选提供方的配置决定。 |
+| `@deepseek-ai/dsh-tool-subagent` | `list_subagent_models`、`subagent` | `ctx.tools`、`ctx.subagents`、`ctx.systemPrompt`、`ctx.sessionProjections`、`用于模型发现和所选路由校验的 ctx.llm` | `tool/call`、`tool/result`、`child session events through the chosen provider` | - | 加载时的 `toolName` 选择委派名称（默认为 `subagent`）；`modelSelection` 增加可选路由字段。`modelDiscovery` 默认关闭，每个作用域由一个实例注册共享发现工具。Web 与 Desktop preset 启用 spawn 发现和路由字段，并为 `subagent_fork` 保持路由字段关闭。Host 设置服务为每个新顶层 Session 记录授权；子 Session 继承该授权。没有已记录策略时，发现和显式选择只允许当前父级路由。每次委派都会立即返回子代理的名称；本地子代理接受后续消息，外部后端自动汇报单次执行结果。 |
+| `@deepseek-ai/dsh-tool-subagent-control` | `interrupt_agent`、`list_agents`、`send_message`、`wait_agent` | `ctx.tools`、`ctx.subagents`、`ctx.agents` | `tool/call`、`tool/result`、`child session events through ctx.subagents` | - | 共享控制工具发现并联系 subagent 树中的 Agent，中断有权控制的后代，并等待调用者收件箱中的输入。绑定提供方的 `tool-subagent` 实例提供委派工具。 |
+| `@deepseek-ai/dsh-tool-jobs` | `job_kill`、`job_list`、`job_output` | `ctx.tools`、`ctx.jobs`、`ctx.systemPrompt` | `tool/call`、`tool/result`、`user/message via agent.inject() for background completion notices` | - | 与任务种类无关的后台任务控制器：后台 bash 命令与 PTY 发送 都通过相同的 3 个工具读取、列出和终止。加载该插件会挂接控制器，从而启用生产方的 `ctx.jobs.start()`。 |
+| `@deepseek-ai/dsh-tool-agent-team` | `team_task_create`, `team_task_get`, `team_task_list`, `team_task_update` | `ctx.tools`, `ctx.systemPrompt`, `ctx.agentTeams`, `ctx.subagents`, `an exact live Team member Agent` | `tool/call`, `team/task`, `tool/result` | - | 四个任务板工具共享 subagent 树的根 Session。在根 Session 开启 Team 模式，会在标准 subagent 委派和控制工具之外增加任务板指导。标准 subagent 控制工具提供必需身份，不受 Team 模式影响；其结果汇报要求仅在 Team 模式关闭时出现。 |
+| `@deepseek-ai/dsh-tool-todo` | `todo_write` | `ctx.tools`、`owning Agent session` | `tool/call`、`todo/write`、`tool/result` | - | todo_write 是会话所有的状态；UI 将最新的 todo/write 事件渲染为检查清单。`allowParallelInProgress` 是没有默认值的必填项，因此本目录明确选择 `true`，对应描述允许同时存在多个 `in_progress` 项。选择 `false` 的部署会获得同一工具，但描述会要求只能有 1 个活动任务。 |
+| `@deepseek-ai/dsh-experimental-tool-worktree` | `enter_worktree`, `exit_worktree` | `ctx.tools`, `ctx.worktrees`, `a calling Agent` | `tool/call`, `Git branch and checkout`, `workspace-root/change`, `tool/result` | - | 在 Web 和 Desktop 上通过变更请求与工作树组合包启用；其他 profile 可以选择独立组合包。`enter_worktree` 把 Session 移入名称在它所在检出的池中选中的工作树，没有同名工作树时在现有写权限下从固定的本地提交创建新分支与检出目录。`exit_worktree` 把 Session 送回它来自的检出目录；分支与检出目录保留。 |
+| `@deepseek-ai/dsh-tool-workspace-dependencies` | `load_workspace_dependencies` | `ctx.tools` | `tool/call`, `tool/result` | - | - |
+| `@deepseek-ai/dsh-tool-web` | `web_fetch`、`web_search` | `ctx.tools`、`ctx.web`、`ctx.systemPrompt`、`ctx.agents` | `tool/call`、`tool/result` | - | web_search 和 web_fetch 将提供方选择置于 ctx.web 之后，使模型可见 schema 在更换后端时保持稳定。 |
+| `@deepseek-ai/dsh-tool-dsh-store` | `manage_rules`, `manage_skills`, `workspace_index` | `ctx.tools`, `ctx.fs`, `ctx.dafeiyu`, `an owning Agent session at execution time`, `ctx.sandboxPolicy in a confining composition` | `tool/call`, `fs/write-intent for writes and deletes`, `fs/observed after query presence/absence or successful mutation`, `tool/result` | - | - |
+| `@deepseek-ai/dsh-workspace-taskmanager` | `workspace_artifacts`, `workspace_context`, `workspace_judgment`, `workspace_message`, `workspace_message_edit`, `workspace_message_read`, `workspace_message_retract`, `workspace_message_retry`, `workspace_message_send`, `workspace_message_status`, `workspace_overview`, `workspace_sessions`, `workspace_sessions_abort`, `workspace_sessions_append`, `workspace_sessions_archive`, `workspace_sessions_compact`, `workspace_sessions_delete`, `workspace_sessions_fork`, `workspace_sessions_get`, `workspace_sessions_job_adopt`, `workspace_sessions_job_kill`, `workspace_sessions_list`, `workspace_sessions_list_workspaces`, `workspace_sessions_prompt`, `workspace_sessions_run`, `workspace_sessions_start`, `workspace_sessions_stop`, `workspace_tasks`, `workspace_tasks_create`, `workspace_tasks_get`, `workspace_tasks_list`, `workspace_tasks_receipt`, `workspace_tasks_update` | `ctx.tools`, `ctx.dafeiyu`, `ctx.dshStore`, `ctx.sessionQuery`, `ctx.workspaceRegistry`, `ctx.fs`, `a calling Agent session` | `tool/call`, `workspace dispatch, roster, task, artifact, and message inbox records`, `tool/result` | - | 任务、消息、会话、产物、状态卡和控制工具；持久消息按稳定 messageId 与 Session inbox/log 去重。 |
+| `@deepseek-ai/dsh-workspace-file` | `read_inputs` | `ctx.tools`, `ctx.dafeiyu`, `ctx.dshStore`, `ctx.workspaceRegistry`, `ctx.fs`, `ctx.refresh`, `a calling super Agent session` | `tool/call`, `bounded workspace project reads`, `tool/result` | - | super agent 的 workspace project 只读确认工具；不写 .dsh/projects。 |
+| `@deepseek-ai/dsh-workspace-tools` | `ask_user_question_plus`, `workspace_records` | `ctx.tools`, `ctx.dafeiyu`, `ctx.dshStore`, `ctx.workspaceRegistry`, `ctx.fs`, `a calling Agent session` | `tool/call`, `legacy workspace project-record documents`, `tool/result` | `ask_user_question_plus`: read<br>`workspace_records`: exempt | `ask_user_question_plus`: read<br>`workspace_records`: exempt | 旧 workspace_records 与 ask_user_question_plus 兼容门面。 | |
+| `@deepseek-ai/dsh-token-calculator` | `count_tokens` | `ctx.tools`, `ctx.dafeiyu` | `tool/call`, `tool/result` | - | 计数完全离线且无副作用：tokenizer 资源随包分发，不写任何内容。`/tokens` 命令是注册在同一插件行上的人用界面。 |
+| `@deepseek-ai/dsh-doctor` | `doctor` | `ctx.tools`, `ctx.dafeiyu` | `tool/call`, `tool/result` | - | 只读诊断：报告自研 bundle 与通用贡献健康、依赖阻止和陈旧旧配置，不写配置、不修复任何内容、不重建贡献。 |
+| `@deepseek-ai/dsh-memory` | `memory_forget`, `memory_search`, `memory_write`, `refresh_global` | `ctx.tools`, `ctx.dafeiyu`, `ctx.dshStore` | `tool/call`, ``$DSH_HOME/memory/GLOBAL.md``, `tool/result` | - | 四个仅作用于全局的 memory 工具：写入、搜索、遗忘与 refresh_global。memory 插件行启用期间，组织者把它们接到 root agent 上；存储位于 `$DSH_HOME/memory/GLOBAL.md`，与调用者所在工作区无关；refresh_global 共用中立 refresh 内核，先以原因 refresh 归档并校验，再条件移除活动条目。 |
+| `@deepseek-ai/dsh-refresh` | `refresh` | `ctx.tools`, `ctx.dafeiyu`, `ctx.fs` | `tool/call`, `tool/result` | - | FWK refresh：一个只读 agent 工具，提供 all（固定自查规则文本）、list（校验项名称、所有者与说明）、help（校验项参数与写作规则）及校验项路由。all 不读取或修改工作区文档；内置 project_overview 校验项用 P1-P9 机械格式 lint 与链接目标存在性探测校验 AGENTS.md 与 .dsh/workspace/index.md，绝不生成或修改文档，只返回 status 与 message。 |
+| `@deepseek-ai/dsh-models-dev` | `models_route` | `ctx.tools`、`ctx.modelsDev`、保存时的 `ctx.settings` 与 `ctx.credentials` | `tool/call`、保存时的 `llm-pi-ai` 设置命名空间、保存时新建的一次性凭据引用、`tool/result` | - | `models_route` 工具暴露宿主路由服务：列出目录提供商/模型、获取宿主拥有的默认草稿、只读校验/预览草稿批次，或以条件 settings/凭据写入与回滚保存新路由及缺失的一次性凭据。它从不通过工具参数接收一次性 apiKey，也从不返回凭据值。 |
+| `@deepseek-ai/dsh-tool-writing-lint` | `writing_lint` | `ctx.tools` | `tool/call`, `tool/result` | - | - |
+| `@deepseek-ai/dsh-agent-loop` | `intent_check`, `intent_heuristic` | `ctx.tools`, `ctx.systemPrompt`, `a calling Agent session for intent_check without text` | `tool/call`, ``$DSH_HOME/data/agent-loop/intent-heuristics.json``, `tool/result` | - | preset 挂载的 `@deepseek-ai/dsh-agent-loop/intent-contract` 行注册只读分类器、用户级启发式存储编辑器以及静态 `harness:intent-contract` 提示段；挂载该行的 preset 必须让两个工具都在自己的工具面中可见。 |
 
 <a id="deepseek-aidsh-im"></a>
 
@@ -1414,51 +1416,6 @@ Source: [`packages/uitstalie/tool-dsh-store/src/rules.ts`](../packages/uitstalie
 ```
 
 Source: [`packages/uitstalie/tool-dsh-store/src/skills.ts`](../packages/uitstalie/tool-dsh-store/src/skills.ts)
-
-### `workspace_index`
-
-检查、刷新或校验工作区索引：全局 `.dsh/projects/index.md` 四列项目索引与本工作区 `.dsh/projects/<name>/structure.md` 六段结构快照，以及本工作区 `AGENTS.md` 中的指针块。`refresh` 幂等：只写发生变化的文件，原子写，内容未变时不写盘；`status` 只读；`check` 校验入口、计数、commit 与标记块，返回 `ok` 与 `problems` 清单而不抛异常。`scope` 默认 `all`；没有 `path` 参数。输出使用工具配置的 `indexRoot`（默认 `$DSH_HOME`）。
-
-```json
-{
-  "type": "object",
-  "properties": {
-    "action": {
-      "type": "string",
-      "description": "`status` reports freshness, `refresh` regenerates targets, `check` returns check problems.",
-      "enum": [
-        "status",
-        "refresh",
-        "check"
-      ]
-    },
-    "scope": {
-      "type": "string",
-      "description": "Which files to address: `global` index only, `workspace` current structure and AGENTS.md block only, or `all` (default) for both.",
-      "enum": [
-        "global",
-        "workspace",
-        "all"
-      ]
-    },
-    "dryRun": {
-      "type": "boolean",
-      "description": "`refresh`: compute and report the changes without writing any file."
-    },
-    "maxEntries": {
-      "type": "integer",
-      "description": "Maximum entries per list section; changes only truncation lines, never the declared totals or counts."
-    }
-  },
-  "required": [
-    "action"
-  ]
-}
-```
-
-Source: [`packages/uitstalie/tool-dsh-store/src/index-tool.ts`](../packages/uitstalie/tool-dsh-store/src/index-tool.ts)
-
-<a id="deepseek-aidsh-tool-str-replace-editor"></a>
 
 ## `@deepseek-ai/dsh-tool-str-replace-editor`
 
@@ -3235,114 +3192,9 @@ Source: [`packages/web/tool-web/src/index.ts`](../packages/web/tool-web/src/inde
 
 web_search and web_fetch keep provider selection behind ctx.web so model-visible schemas stay stable across backend swaps.
 
-<a id="deepseek-aidsh-workspace-tools"></a>
+<a id="deepseek-aidsh-workspace-taskmanager"></a>
 
-## `@deepseek-ai/dsh-workspace-tools`
-
-### `ask_user_question_plus`
-
-在继续之前需要确认、选择或缺失信息时，向用户提一个简洁的问题。当这一轮由其他 agent 发起（带 `[workspace_message]` 或 `[workspace_session]` 头）时本工具会拒绝：请改用 `workspace_message_send` 把问题发给那个 Session，因为只有 super agent 才与人对话。super agent 的轮次总能触达用户。
-
-```json
-{
-  "type": "object",
-  "properties": {
-    "questions": {
-      "type": "array",
-      "description": "Questions to ask the user before continuing.",
-      "items": {
-        "type": "object",
-        "additionalProperties": true,
-        "properties": {
-          "id": {
-            "type": "string",
-            "description": "Stable id for this question; echoed in the answer."
-          },
-          "question": {
-            "type": "string",
-            "description": "The specific question to ask the user."
-          },
-          "header": {
-            "type": "string",
-            "description": "Optional short heading for the question, such as \"Confirm\" or \"Choose Mode\"."
-          },
-          "options": {
-            "type": "array",
-            "description": "Optional choices to show the user. If you recommend one, put it first and append \"(Recommended)\" to that label.",
-            "items": {
-              "type": "object",
-              "additionalProperties": true,
-              "properties": {
-                "label": {
-                  "type": "string",
-                  "description": "Short user-facing option label."
-                },
-                "description": {
-                  "type": "string",
-                  "description": "One sentence explaining the tradeoff or impact."
-                }
-              },
-              "required": [
-                "label"
-              ]
-            }
-          },
-          "multi_select": {
-            "type": "boolean",
-            "description": "Whether the user may select more than one option. Defaults to false."
-          }
-        },
-        "required": [
-          "id",
-          "question"
-        ]
-      }
-    }
-  },
-  "required": [
-    "questions"
-  ]
-}
-```
-
-Source: [`packages/uitstalie/workspace-tools/src/ask.ts`](../packages/uitstalie/workspace-tools/src/ask.ts)
-
-### `read_inputs`
-
-在任何不可逆、生产或跨会话动作之前，调用本只读工具判断用户输入是否已确认。信号受两条规则约束：沉默从不代表同意（没有回复、使用默认选项或顺着你的意见都算未确认），强烈反弹是最强的负面信号（立即停止、撤回先前的确认，并询问误解了什么）。点击一个选项只表示授权，从不证明理解。对不可逆工作，只有用户用自己的话复述或与计划一致的独立证据才算确认。工具不写状态、不改文件、不阻断任何其它工具。
-
-```json
-{
-  "type": "object",
-  "properties": {
-    "user_text": {
-      "type": "string",
-      "description": "The user message verbatim; do not paraphrase it."
-    },
-    "planned_action": {
-      "type": "string",
-      "description": "One line naming the heaviest action you plan (for example: change production service.py:172)."
-    },
-    "workspace": {
-      "type": "string",
-      "description": "Workspace id used for rules, records, and history; defaults to the caller's."
-    },
-    "history_hint": {
-      "type": "array",
-      "description": "Related session ids or document paths you already know.",
-      "items": {
-        "type": "string"
-      }
-    }
-  },
-  "required": [
-    "user_text",
-    "planned_action"
-  ]
-}
-```
-
-Source: [`packages/uitstalie/workspace-tools/src/read-inputs.ts`](../packages/uitstalie/workspace-tools/src/read-inputs.ts)
+## `@deepseek-ai/dsh-workspace-taskmanager`
 
 ### `workspace_artifacts`
 
@@ -3436,7 +3288,7 @@ Source: [`packages/uitstalie/workspace-tools/src/read-inputs.ts`](../packages/ui
 }
 ```
 
-Source: [`packages/uitstalie/workspace-tools/src/artifacts.ts`](../packages/uitstalie/workspace-tools/src/artifacts.ts)
+Source: [`packages/uitstalie/workspace-taskmanager/src/artifacts.ts`](../packages/uitstalie/workspace-taskmanager/src/artifacts.ts)
 
 ### `workspace_context`
 
@@ -3505,7 +3357,7 @@ Read or write the state card of one dispatch task. `read` returns the card and i
 }
 ```
 
-Source: [`packages/uitstalie/workspace-tools/src/context.ts`](../packages/uitstalie/workspace-tools/src/context.ts)
+Source: [`packages/uitstalie/workspace-taskmanager/src/context.ts`](../packages/uitstalie/workspace-taskmanager/src/context.ts)
 
 
 ### `workspace_judgment`
@@ -3541,7 +3393,7 @@ Source: [`packages/uitstalie/workspace-tools/src/context.ts`](../packages/uitsta
 }
 ```
 
-Source: [`packages/uitstalie/workspace-tools/src/judgment.ts`](../packages/uitstalie/workspace-tools/src/judgment.ts)
+Source: [`packages/uitstalie/workspace-taskmanager/src/judgment.ts`](../packages/uitstalie/workspace-taskmanager/src/judgment.ts)
 
 ### `workspace_message`
 
@@ -3587,6 +3439,15 @@ Source: [`packages/uitstalie/workspace-tools/src/judgment.ts`](../packages/uitst
         "followup"
       ]
     },
+    "channel": {
+      "type": "string",
+      "description": "`final` never expires or coalesces; `progress` is coalesced and bounded; `control` requires urgent priority. Defaults to `progress`.",
+      "enum": [
+        "final",
+        "progress",
+        "control"
+      ]
+    },
     "priority": {
       "type": "string",
       "description": "`normal` (default) queues for the target's next turn boundary; `urgent` steers the target's running step.",
@@ -3661,7 +3522,7 @@ Source: [`packages/uitstalie/workspace-tools/src/judgment.ts`](../packages/uitst
 }
 ```
 
-Source: [`packages/uitstalie/workspace-tools/src/messages.ts`](../packages/uitstalie/workspace-tools/src/messages.ts)
+Source: [`packages/uitstalie/workspace-taskmanager/src/messages.ts`](../packages/uitstalie/workspace-taskmanager/src/messages.ts)
 
 ### `workspace_message_edit`
 
@@ -3687,7 +3548,7 @@ Source: [`packages/uitstalie/workspace-tools/src/messages.ts`](../packages/uitst
 }
 ```
 
-Source: [`packages/uitstalie/workspace-tools/src/messages.ts`](../packages/uitstalie/workspace-tools/src/messages.ts)
+Source: [`packages/uitstalie/workspace-taskmanager/src/messages.ts`](../packages/uitstalie/workspace-taskmanager/src/messages.ts)
 
 ### `workspace_message_read`
 
@@ -3721,7 +3582,7 @@ Source: [`packages/uitstalie/workspace-tools/src/messages.ts`](../packages/uitst
 }
 ```
 
-Source: [`packages/uitstalie/workspace-tools/src/messages.ts`](../packages/uitstalie/workspace-tools/src/messages.ts)
+Source: [`packages/uitstalie/workspace-taskmanager/src/messages.ts`](../packages/uitstalie/workspace-taskmanager/src/messages.ts)
 
 ### `workspace_message_retract`
 
@@ -3743,7 +3604,7 @@ Source: [`packages/uitstalie/workspace-tools/src/messages.ts`](../packages/uitst
 }
 ```
 
-Source: [`packages/uitstalie/workspace-tools/src/messages.ts`](../packages/uitstalie/workspace-tools/src/messages.ts)
+Source: [`packages/uitstalie/workspace-taskmanager/src/messages.ts`](../packages/uitstalie/workspace-taskmanager/src/messages.ts)
 
 ### `workspace_message_retry`
 
@@ -3765,7 +3626,7 @@ Source: [`packages/uitstalie/workspace-tools/src/messages.ts`](../packages/uitst
 }
 ```
 
-Source: [`packages/uitstalie/workspace-tools/src/messages.ts`](../packages/uitstalie/workspace-tools/src/messages.ts)
+Source: [`packages/uitstalie/workspace-taskmanager/src/messages.ts`](../packages/uitstalie/workspace-taskmanager/src/messages.ts)
 
 ### `workspace_message_send`
 
@@ -3793,6 +3654,15 @@ Source: [`packages/uitstalie/workspace-tools/src/messages.ts`](../packages/uitst
       "enum": [
         "message",
         "followup"
+      ]
+    },
+    "channel": {
+      "type": "string",
+      "description": "`final` never expires or coalesces; `progress` is coalesced and bounded; `control` requires urgent priority. Defaults to `progress`.",
+      "enum": [
+        "final",
+        "progress",
+        "control"
       ]
     },
     "priority": {
@@ -3858,7 +3728,7 @@ Source: [`packages/uitstalie/workspace-tools/src/messages.ts`](../packages/uitst
 }
 ```
 
-Source: [`packages/uitstalie/workspace-tools/src/messages.ts`](../packages/uitstalie/workspace-tools/src/messages.ts)
+Source: [`packages/uitstalie/workspace-taskmanager/src/messages.ts`](../packages/uitstalie/workspace-taskmanager/src/messages.ts)
 
 ### `workspace_message_status`
 
@@ -3884,7 +3754,7 @@ Source: [`packages/uitstalie/workspace-tools/src/messages.ts`](../packages/uitst
 }
 ```
 
-Source: [`packages/uitstalie/workspace-tools/src/messages.ts`](../packages/uitstalie/workspace-tools/src/messages.ts)
+Source: [`packages/uitstalie/workspace-taskmanager/src/messages.ts`](../packages/uitstalie/workspace-taskmanager/src/messages.ts)
 
 ### `workspace_overview`
 
@@ -3914,64 +3784,7 @@ Source: [`packages/uitstalie/workspace-tools/src/messages.ts`](../packages/uitst
 }
 ```
 
-Source: [`packages/uitstalie/workspace-tools/src/overview.ts`](../packages/uitstalie/workspace-tools/src/overview.ts)
-
-### `workspace_records`
-
-读取或维护 `.dsh/projects/` 下的工作区项目记录：`terms.md`（工作区术语真源，每行一条 `- term → target｜证据：evidence｜确认：YYYY-MM-DD`）以及三份生成投影（`decisions.md`、`state.md`、`outputs.md`）。`read` 返回一份文档或报告它不存在；`append`/`upsert` 写入一条术语；`sync` 从真源（决策账、状态卡、任务回执、产物）显式重建三份投影，覆盖手改并报告漂移。真源写入从不自动刷新投影。文件通过 `.dsh/.gitignore` 排除在版本控制之外。
-
-```json
-{
-  "type": "object",
-  "properties": {
-    "action": {
-      "type": "string",
-      "description": "`read` a document, `append`/`upsert` a term, or `sync` the projections.",
-      "enum": [
-        "read",
-        "append",
-        "upsert",
-        "sync"
-      ]
-    },
-    "file": {
-      "type": "string",
-      "description": "`read`: which project document to read; defaults to `terms`.",
-      "enum": [
-        "terms",
-        "decisions",
-        "state",
-        "outputs"
-      ]
-    },
-    "term": {
-      "type": "string",
-      "description": "`append`/`upsert`: the settled term."
-    },
-    "target": {
-      "type": "string",
-      "description": "`append`/`upsert`: the object the term points at."
-    },
-    "evidence": {
-      "type": "string",
-      "description": "`append`/`upsert`: the evidence locating the object."
-    },
-    "confirmed": {
-      "type": "string",
-      "description": "`append`/`upsert`: the confirmation date `YYYY-MM-DD`, optionally a session/seq."
-    },
-    "workspace": {
-      "type": "string",
-      "description": "Workspace id; defaults to the caller's."
-    }
-  },
-  "required": [
-    "action"
-  ]
-}
-```
-
-Source: [`packages/uitstalie/workspace-tools/src/projects.ts`](../packages/uitstalie/workspace-tools/src/projects.ts)
+Source: [`packages/uitstalie/workspace-taskmanager/src/overview.ts`](../packages/uitstalie/workspace-taskmanager/src/overview.ts)
 
 ### `workspace_sessions`
 
@@ -4000,14 +3813,6 @@ Source: [`packages/uitstalie/workspace-tools/src/projects.ts`](../packages/uitst
         "delete",
         "job_kill",
         "job_adopt"
-      ]
-    },
-    "access": {
-      "type": "string",
-      "description": "Required by `run`, `start`, `append`, and `prompt`; no default. `write` acquires the workspace-root dispatch write reservation before delivery and refuses with `WORKSPACE_WRITE_RESERVED` when another Session holds it; `read` takes no reservation and binds the work read-only (`WORKSPACE_DISPATCH_READ_ONLY` for write-class tools).",
-      "enum": [
-        "read",
-        "write"
       ]
     },
     "workspace": {
@@ -4148,7 +3953,7 @@ Source: [`packages/uitstalie/workspace-tools/src/projects.ts`](../packages/uitst
 }
 ```
 
-Source: [`packages/uitstalie/workspace-tools/src/sessions.ts`](../packages/uitstalie/workspace-tools/src/sessions.ts)
+Source: [`packages/uitstalie/workspace-taskmanager/src/sessions.ts`](../packages/uitstalie/workspace-taskmanager/src/sessions.ts)
 
 ### `workspace_sessions_abort`
 
@@ -4174,7 +3979,7 @@ Source: [`packages/uitstalie/workspace-tools/src/sessions.ts`](../packages/uitst
 }
 ```
 
-Source: [`packages/uitstalie/workspace-tools/src/sessions.ts`](../packages/uitstalie/workspace-tools/src/sessions.ts)
+Source: [`packages/uitstalie/workspace-taskmanager/src/sessions.ts`](../packages/uitstalie/workspace-taskmanager/src/sessions.ts)
 
 ### `workspace_sessions_append`
 
@@ -4215,20 +4020,12 @@ Source: [`packages/uitstalie/workspace-tools/src/sessions.ts`](../packages/uitst
     "reasoning_effort": {
       "type": "string",
       "description": "`start`/`append`/`prompt`: optional adapter-owned reasoning effort; requires `provider` and `model`."
-    },
-    "access": {
-      "type": "string",
-      "description": "Required by `run`, `start`, `append`, and `prompt`; no default. `write` acquires the workspace-root dispatch write reservation before delivery and refuses with `WORKSPACE_WRITE_RESERVED` when another Session holds it; `read` takes no reservation and binds the work read-only (`WORKSPACE_DISPATCH_READ_ONLY` for write-class tools).",
-      "enum": [
-        "read",
-        "write"
-      ]
     }
   }
 }
 ```
 
-Source: [`packages/uitstalie/workspace-tools/src/sessions.ts`](../packages/uitstalie/workspace-tools/src/sessions.ts)
+Source: [`packages/uitstalie/workspace-taskmanager/src/sessions.ts`](../packages/uitstalie/workspace-taskmanager/src/sessions.ts)
 
 ### `workspace_sessions_archive`
 
@@ -4250,7 +4047,7 @@ Source: [`packages/uitstalie/workspace-tools/src/sessions.ts`](../packages/uitst
 }
 ```
 
-Source: [`packages/uitstalie/workspace-tools/src/sessions.ts`](../packages/uitstalie/workspace-tools/src/sessions.ts)
+Source: [`packages/uitstalie/workspace-taskmanager/src/sessions.ts`](../packages/uitstalie/workspace-taskmanager/src/sessions.ts)
 
 ### `workspace_sessions_compact`
 
@@ -4272,7 +4069,7 @@ Source: [`packages/uitstalie/workspace-tools/src/sessions.ts`](../packages/uitst
 }
 ```
 
-Source: [`packages/uitstalie/workspace-tools/src/sessions.ts`](../packages/uitstalie/workspace-tools/src/sessions.ts)
+Source: [`packages/uitstalie/workspace-taskmanager/src/sessions.ts`](../packages/uitstalie/workspace-taskmanager/src/sessions.ts)
 
 ### `workspace_sessions_delete`
 
@@ -4298,7 +4095,7 @@ Source: [`packages/uitstalie/workspace-tools/src/sessions.ts`](../packages/uitst
 }
 ```
 
-Source: [`packages/uitstalie/workspace-tools/src/sessions.ts`](../packages/uitstalie/workspace-tools/src/sessions.ts)
+Source: [`packages/uitstalie/workspace-taskmanager/src/sessions.ts`](../packages/uitstalie/workspace-taskmanager/src/sessions.ts)
 
 ### `workspace_sessions_fork`
 
@@ -4324,7 +4121,7 @@ Source: [`packages/uitstalie/workspace-tools/src/sessions.ts`](../packages/uitst
 }
 ```
 
-Source: [`packages/uitstalie/workspace-tools/src/sessions.ts`](../packages/uitstalie/workspace-tools/src/sessions.ts)
+Source: [`packages/uitstalie/workspace-taskmanager/src/sessions.ts`](../packages/uitstalie/workspace-taskmanager/src/sessions.ts)
 
 ### `workspace_sessions_get`
 
@@ -4346,7 +4143,7 @@ Source: [`packages/uitstalie/workspace-tools/src/sessions.ts`](../packages/uitst
 }
 ```
 
-Source: [`packages/uitstalie/workspace-tools/src/sessions.ts`](../packages/uitstalie/workspace-tools/src/sessions.ts)
+Source: [`packages/uitstalie/workspace-taskmanager/src/sessions.ts`](../packages/uitstalie/workspace-taskmanager/src/sessions.ts)
 
 ### `workspace_sessions_job_adopt`
 
@@ -4372,7 +4169,7 @@ Source: [`packages/uitstalie/workspace-tools/src/sessions.ts`](../packages/uitst
 }
 ```
 
-Source: [`packages/uitstalie/workspace-tools/src/sessions.ts`](../packages/uitstalie/workspace-tools/src/sessions.ts)
+Source: [`packages/uitstalie/workspace-taskmanager/src/sessions.ts`](../packages/uitstalie/workspace-taskmanager/src/sessions.ts)
 
 ### `workspace_sessions_job_kill`
 
@@ -4398,7 +4195,7 @@ Source: [`packages/uitstalie/workspace-tools/src/sessions.ts`](../packages/uitst
 }
 ```
 
-Source: [`packages/uitstalie/workspace-tools/src/sessions.ts`](../packages/uitstalie/workspace-tools/src/sessions.ts)
+Source: [`packages/uitstalie/workspace-taskmanager/src/sessions.ts`](../packages/uitstalie/workspace-taskmanager/src/sessions.ts)
 
 ### `workspace_sessions_list`
 
@@ -4434,7 +4231,7 @@ Source: [`packages/uitstalie/workspace-tools/src/sessions.ts`](../packages/uitst
 }
 ```
 
-Source: [`packages/uitstalie/workspace-tools/src/sessions.ts`](../packages/uitstalie/workspace-tools/src/sessions.ts)
+Source: [`packages/uitstalie/workspace-taskmanager/src/sessions.ts`](../packages/uitstalie/workspace-taskmanager/src/sessions.ts)
 
 ### `workspace_sessions_list_workspaces`
 
@@ -4447,7 +4244,7 @@ Source: [`packages/uitstalie/workspace-tools/src/sessions.ts`](../packages/uitst
 }
 ```
 
-Source: [`packages/uitstalie/workspace-tools/src/sessions.ts`](../packages/uitstalie/workspace-tools/src/sessions.ts)
+Source: [`packages/uitstalie/workspace-taskmanager/src/sessions.ts`](../packages/uitstalie/workspace-taskmanager/src/sessions.ts)
 
 ### `workspace_sessions_prompt`
 
@@ -4488,20 +4285,12 @@ Source: [`packages/uitstalie/workspace-tools/src/sessions.ts`](../packages/uitst
     "reasoning_effort": {
       "type": "string",
       "description": "`start`/`append`/`prompt`: optional adapter-owned reasoning effort; requires `provider` and `model`."
-    },
-    "access": {
-      "type": "string",
-      "description": "Required by `run`, `start`, `append`, and `prompt`; no default. `write` acquires the workspace-root dispatch write reservation before delivery and refuses with `WORKSPACE_WRITE_RESERVED` when another Session holds it; `read` takes no reservation and binds the work read-only (`WORKSPACE_DISPATCH_READ_ONLY` for write-class tools).",
-      "enum": [
-        "read",
-        "write"
-      ]
     }
   }
 }
 ```
 
-Source: [`packages/uitstalie/workspace-tools/src/sessions.ts`](../packages/uitstalie/workspace-tools/src/sessions.ts)
+Source: [`packages/uitstalie/workspace-taskmanager/src/sessions.ts`](../packages/uitstalie/workspace-taskmanager/src/sessions.ts)
 
 ### `workspace_sessions_run`
 
@@ -4602,20 +4391,12 @@ Source: [`packages/uitstalie/workspace-tools/src/sessions.ts`](../packages/uitst
     "reasoning_effort": {
       "type": "string",
       "description": "`start`/`append`/`prompt`: optional adapter-owned reasoning effort; requires `provider` and `model`."
-    },
-    "access": {
-      "type": "string",
-      "description": "Required by `run`, `start`, `append`, and `prompt`; no default. `write` acquires the workspace-root dispatch write reservation before delivery and refuses with `WORKSPACE_WRITE_RESERVED` when another Session holds it; `read` takes no reservation and binds the work read-only (`WORKSPACE_DISPATCH_READ_ONLY` for write-class tools).",
-      "enum": [
-        "read",
-        "write"
-      ]
     }
   }
 }
 ```
 
-Source: [`packages/uitstalie/workspace-tools/src/sessions.ts`](../packages/uitstalie/workspace-tools/src/sessions.ts)
+Source: [`packages/uitstalie/workspace-taskmanager/src/sessions.ts`](../packages/uitstalie/workspace-taskmanager/src/sessions.ts)
 
 ### `workspace_sessions_start`
 
@@ -4696,20 +4477,12 @@ Source: [`packages/uitstalie/workspace-tools/src/sessions.ts`](../packages/uitst
     "reasoning_effort": {
       "type": "string",
       "description": "`start`/`append`/`prompt`: optional adapter-owned reasoning effort; requires `provider` and `model`."
-    },
-    "access": {
-      "type": "string",
-      "description": "Required by `run`, `start`, `append`, and `prompt`; no default. `write` acquires the workspace-root dispatch write reservation before delivery and refuses with `WORKSPACE_WRITE_RESERVED` when another Session holds it; `read` takes no reservation and binds the work read-only (`WORKSPACE_DISPATCH_READ_ONLY` for write-class tools).",
-      "enum": [
-        "read",
-        "write"
-      ]
     }
   }
 }
 ```
 
-Source: [`packages/uitstalie/workspace-tools/src/sessions.ts`](../packages/uitstalie/workspace-tools/src/sessions.ts)
+Source: [`packages/uitstalie/workspace-taskmanager/src/sessions.ts`](../packages/uitstalie/workspace-taskmanager/src/sessions.ts)
 
 ### `workspace_sessions_stop`
 
@@ -4740,7 +4513,7 @@ Source: [`packages/uitstalie/workspace-tools/src/sessions.ts`](../packages/uitst
 }
 ```
 
-Source: [`packages/uitstalie/workspace-tools/src/sessions.ts`](../packages/uitstalie/workspace-tools/src/sessions.ts)
+Source: [`packages/uitstalie/workspace-taskmanager/src/sessions.ts`](../packages/uitstalie/workspace-taskmanager/src/sessions.ts)
 
 ### `workspace_tasks`
 
@@ -4895,7 +4668,7 @@ Source: [`packages/uitstalie/workspace-tools/src/sessions.ts`](../packages/uitst
 }
 ```
 
-Source: [`packages/uitstalie/workspace-tools/src/tasks.ts`](../packages/uitstalie/workspace-tools/src/tasks.ts)
+Source: [`packages/uitstalie/workspace-taskmanager/src/tasks.ts`](../packages/uitstalie/workspace-taskmanager/src/tasks.ts)
 
 ### `workspace_tasks_create`
 
@@ -4986,7 +4759,7 @@ Source: [`packages/uitstalie/workspace-tools/src/tasks.ts`](../packages/uitstali
 }
 ```
 
-Source: [`packages/uitstalie/workspace-tools/src/tasks.ts`](../packages/uitstalie/workspace-tools/src/tasks.ts)
+Source: [`packages/uitstalie/workspace-taskmanager/src/tasks.ts`](../packages/uitstalie/workspace-taskmanager/src/tasks.ts)
 
 ### `workspace_tasks_get`
 
@@ -5008,7 +4781,7 @@ Source: [`packages/uitstalie/workspace-tools/src/tasks.ts`](../packages/uitstali
 }
 ```
 
-Source: [`packages/uitstalie/workspace-tools/src/tasks.ts`](../packages/uitstalie/workspace-tools/src/tasks.ts)
+Source: [`packages/uitstalie/workspace-taskmanager/src/tasks.ts`](../packages/uitstalie/workspace-taskmanager/src/tasks.ts)
 
 ### `workspace_tasks_list`
 
@@ -5050,7 +4823,7 @@ Source: [`packages/uitstalie/workspace-tools/src/tasks.ts`](../packages/uitstali
 }
 ```
 
-Source: [`packages/uitstalie/workspace-tools/src/tasks.ts`](../packages/uitstalie/workspace-tools/src/tasks.ts)
+Source: [`packages/uitstalie/workspace-taskmanager/src/tasks.ts`](../packages/uitstalie/workspace-taskmanager/src/tasks.ts)
 
 ### `workspace_tasks_receipt`
 
@@ -5113,7 +4886,7 @@ Source: [`packages/uitstalie/workspace-tools/src/tasks.ts`](../packages/uitstali
 }
 ```
 
-Source: [`packages/uitstalie/workspace-tools/src/tasks.ts`](../packages/uitstalie/workspace-tools/src/tasks.ts)
+Source: [`packages/uitstalie/workspace-taskmanager/src/tasks.ts`](../packages/uitstalie/workspace-taskmanager/src/tasks.ts)
 
 ### `workspace_tasks_update`
 
@@ -5159,9 +4932,183 @@ Source: [`packages/uitstalie/workspace-tools/src/tasks.ts`](../packages/uitstali
 }
 ```
 
-Source: [`packages/uitstalie/workspace-tools/src/tasks.ts`](../packages/uitstalie/workspace-tools/src/tasks.ts)
+Source: [`packages/uitstalie/workspace-taskmanager/src/tasks.ts`](../packages/uitstalie/workspace-taskmanager/src/tasks.ts)
 
-super agent、派发与工作区治理类工具：读取在同一工作区的所有 agent 间共享，而派发与回执在工具内校验调用者角色。`ask_user_question_plus` 在别的 agent 开启的轮次里会拒绝。
+任务与消息工具：只有回执可以关闭任务；稳定 messageId 与 Session inbox/日志核对可防止重复呈现。
+
+<a id="deepseek-aidsh-workspace-file"></a>
+
+## `@deepseek-ai/dsh-workspace-file`
+
+### `read_inputs`
+
+在任何不可逆、生产或跨会话动作之前，调用本只读工具判断用户输入是否已确认。信号受两条规则约束：沉默从不代表同意（没有回复、使用默认选项或顺着你的意见都算未确认），强烈反弹是最强的负面信号（立即停止、撤回先前的确认，并询问误解了什么）。点击一个选项只表示授权，从不证明理解。对不可逆工作，只有用户用自己的话复述或与计划一致的独立证据才算确认。工具不写状态、不改文件、不阻断任何其它工具。
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "user_text": {
+      "type": "string",
+      "description": "The user message verbatim; do not paraphrase it."
+    },
+    "planned_action": {
+      "type": "string",
+      "description": "One line naming the heaviest action you plan (for example: change production service.py:172)."
+    },
+    "workspace": {
+      "type": "string",
+      "description": "Workspace id used for rules, records, and history; defaults to the caller's."
+    },
+    "history_hint": {
+      "type": "array",
+      "description": "Related session ids or document paths you already know.",
+      "items": {
+        "type": "string"
+      }
+    }
+  },
+  "required": [
+    "user_text",
+    "planned_action"
+  ]
+}
+```
+
+Source: [`packages/uitstalie/workspace-file/src/read-inputs.ts`](../packages/uitstalie/workspace-file/src/read-inputs.ts)
+
+super agent 的 workspace project 只读确认工具。
+
+<a id="deepseek-aidsh-workspace-tools"></a>
+
+## `@deepseek-ai/dsh-workspace-tools`
+
+### `ask_user_question_plus`
+
+在继续之前需要确认、选择或缺失信息时，向用户提一个简洁的问题。当这一轮由其他 agent 发起（带 `[workspace_message]` 或 `[workspace_session]` 头）时本工具会拒绝：请改用 `workspace_message_send` 把问题发给那个 Session，因为只有 super agent 才与人对话。super agent 的轮次总能触达用户。
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "questions": {
+      "type": "array",
+      "description": "Questions to ask the user before continuing.",
+      "items": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Stable id for this question; echoed in the answer."
+          },
+          "question": {
+            "type": "string",
+            "description": "The specific question to ask the user."
+          },
+          "header": {
+            "type": "string",
+            "description": "Optional short heading for the question, such as \"Confirm\" or \"Choose Mode\"."
+          },
+          "options": {
+            "type": "array",
+            "description": "Optional choices to show the user. If you recommend one, put it first and append \"(Recommended)\" to that label.",
+            "items": {
+              "type": "object",
+              "additionalProperties": true,
+              "properties": {
+                "label": {
+                  "type": "string",
+                  "description": "Short user-facing option label."
+                },
+                "description": {
+                  "type": "string",
+                  "description": "One sentence explaining the tradeoff or impact."
+                }
+              },
+              "required": [
+                "label"
+              ]
+            }
+          },
+          "multi_select": {
+            "type": "boolean",
+            "description": "Whether the user may select more than one option. Defaults to false."
+          }
+        },
+        "required": [
+          "id",
+          "question"
+        ]
+      }
+    }
+  },
+  "required": [
+    "questions"
+  ]
+}
+```
+
+Source: [`packages/uitstalie/workspace-tools/src/ask.ts`](../packages/uitstalie/workspace-tools/src/ask.ts)
+
+### `workspace_records`
+
+读取或维护 `.dsh/projects/` 下的工作区项目记录：`terms.md`（工作区术语真源，每行一条 `- term → target｜证据：evidence｜确认：YYYY-MM-DD`）以及三份生成投影（`decisions.md`、`state.md`、`outputs.md`）。`read` 返回一份文档或报告它不存在；`append`/`upsert` 写入一条术语；`sync` 从真源（决策账、状态卡、任务回执、产物）显式重建三份投影，覆盖手改并报告漂移。真源写入从不自动刷新投影。文件通过 `.dsh/.gitignore` 排除在版本控制之外。
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "action": {
+      "type": "string",
+      "description": "`read` a document, `append`/`upsert` a term, or `sync` the projections.",
+      "enum": [
+        "read",
+        "append",
+        "upsert",
+        "sync"
+      ]
+    },
+    "file": {
+      "type": "string",
+      "description": "`read`: which project document to read; defaults to `terms`.",
+      "enum": [
+        "terms",
+        "decisions",
+        "state",
+        "outputs"
+      ]
+    },
+    "term": {
+      "type": "string",
+      "description": "`append`/`upsert`: the settled term."
+    },
+    "target": {
+      "type": "string",
+      "description": "`append`/`upsert`: the object the term points at."
+    },
+    "evidence": {
+      "type": "string",
+      "description": "`append`/`upsert`: the evidence locating the object."
+    },
+    "confirmed": {
+      "type": "string",
+      "description": "`append`/`upsert`: the confirmation date `YYYY-MM-DD`, optionally a session/seq."
+    },
+    "workspace": {
+      "type": "string",
+      "description": "Workspace id; defaults to the caller's."
+    }
+  },
+  "required": [
+    "action"
+  ]
+}
+```
+
+Source: [`packages/uitstalie/workspace-tools/src/projects.ts`](../packages/uitstalie/workspace-tools/src/projects.ts)
+
+旧兼容门面：提供 workspace_records 与 ask_user_question_plus。
 
 <a id="deepseek-aidsh-token-calculator"></a>
 
@@ -5409,6 +5356,10 @@ Source: [`packages/uitstalie/memory/src/tools.ts`](../packages/uitstalie/memory/
 {
   "type": "object",
   "properties": {
+    "all": {
+      "type": "boolean",
+      "description": "Return the fixed self-review rules. Cannot be combined with list, help, item, or params."
+    },
     "list": {
       "type": "boolean",
       "description": "Return the available validation items with their names, owners, and descriptions."
@@ -5430,7 +5381,7 @@ Source: [`packages/uitstalie/memory/src/tools.ts`](../packages/uitstalie/memory/
 
 Source: [`packages/uitstalie/refresh/src/index.ts`](../packages/uitstalie/refresh/src/index.ts)
 
-FWK refresh：一个只读 agent 工具，提供 list（校验项：名称、所有者、说明）、help（名称、所有者、说明、参数、写作规则）与校验项路由。内置 project_overview 校验项用 P1-P9 机械格式 lint 与链接目标存在性探测校验 AGENTS.md 与 .dsh/workspace/index.md，绝不生成或修改文档，只返回 status 与 message。
+FWK refresh：一个只读 agent 工具，提供 all（固定自查规则文本）、list（校验项名称、所有者与说明）、help（校验项参数与写作规则）及校验项路由。all 不读取或修改工作区文档；内置 project_overview 校验项用 P1-P9 机械格式 lint 与链接目标存在性探测校验 AGENTS.md 与 .dsh/workspace/index.md，绝不生成或修改文档，只返回 status 与 message。
 
 <a id="deepseek-aidsh-models-dev"></a>
 

@@ -1360,7 +1360,7 @@ const SERVICE_ROLES: ServiceRole[] = [
   },
   {
     key: 'workspaceTasks',
-    pkg: 'workspace-tools',
+    pkg: 'workspace-taskmanager',
     title: 'Dispatch task records',
     mode: 'service',
     note: 'Creates and cancels dispatch task records through the task brief and idempotency rules; the model-facing tool and the dispatcher share it.',

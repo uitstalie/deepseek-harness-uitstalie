@@ -813,8 +813,8 @@
       "@deepseek-ai/dsh-settings": ["./packages/settings/settings/src"],
       "@deepseek-ai/dsh-shared-texture": ["./packages/shared-texture/shared-texture/src"],
       "@deepseek-ai/dsh-shell": ["./packages/shell/shell/src"],
-      "@deepseek-ai/dsh-shell-result-meta": ["./packages/util/shell-result-meta/src"],
       "@deepseek-ai/dsh-shell-local": ["./packages/shell/shell-local/src"],
+      "@deepseek-ai/dsh-shell-result-meta": ["./packages/util/shell-result-meta/src"],
       "@deepseek-ai/dsh-skill": ["./packages/skill/skill/src"],
       "@deepseek-ai/dsh-skill-badge": ["./packages/experimental/skill-badge/src"],
       "@deepseek-ai/dsh-skill-filesystem": ["./packages/skill/skill-filesystem/src"],
@@ -899,7 +899,9 @@
       "@deepseek-ai/dsh-working-directory-context": ["./packages/context/working-directory-context/src"],
       "@deepseek-ai/dsh-workspace": ["./packages/workspace/workspace/src"],
       "@deepseek-ai/dsh-workspace-changes": ["./packages/deliverables/workspace-changes/src"],
+      "@deepseek-ai/dsh-workspace-file": ["./packages/uitstalie/workspace-file/src"],
       "@deepseek-ai/dsh-workspace-storage": ["./packages/workspace/workspace-storage/src"],
+      "@deepseek-ai/dsh-workspace-taskmanager": ["./packages/uitstalie/workspace-taskmanager/src"],
       "@deepseek-ai/dsh-workspace-tools": ["./packages/uitstalie/workspace-tools/src"]
       // END generated package aliases
     }

@@ -44,7 +44,6 @@ function project(
  */
 export function registerListAgents(ctx: Context): ToolDefinition {
   const definition = defineTool({
-    lease: 'read',
     name: 'list_agents',
     host: 'independent',
     description:

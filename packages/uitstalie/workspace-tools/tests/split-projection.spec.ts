@@ -31,7 +31,6 @@ function composite(parameters: Record<string, unknown> = {
   return {
     name: 'workspace_sessions',
     description: 'composite sessions tool',
-    lease: 'read',
     parameters,
     output: { schema: { type: 'object' }, render: () => [] },
     execute: async (args: unknown) => args,
@@ -52,7 +51,6 @@ test('a projection fixes its action, role floor, and deferral', () => {
     description: 'Start a session.',
     minRole: 'agent',
     deferLoading: true,
-    lease: 'exempt',
   })
 })
 

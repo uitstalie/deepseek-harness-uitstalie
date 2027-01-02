@@ -419,7 +419,6 @@ export function apply(ctx: Context, config: Config): void {
   })
 
   ctx.tools.register(defineTool({
-    lease: 'read',
     name: 'job_output',
     host: 'independent',
     description: 'Read a background job: output since the previous read for stream jobs, or the result of a finished final-output job.',
@@ -540,7 +539,6 @@ export function apply(ctx: Context, config: Config): void {
   }))
 
   ctx.tools.register(defineTool({
-    lease: 'read',
     name: 'job_list',
     host: 'independent',
     description: 'List your background jobs (running and finished) with their ids, kinds, and statuses.',
@@ -568,7 +566,6 @@ export function apply(ctx: Context, config: Config): void {
   }))
 
   ctx.tools.register(defineTool({
-    lease: 'exempt',
     name: 'job_kill',
     host: 'independent',
     description: 'Request cancellation of a running background job.',

@@ -426,6 +426,7 @@ flowchart LR
   pkg_system_environment["system-environment"]
   svc_systemEnvironment["ctx.systemEnvironment<br/>Host environment facts"]
   svc_agentInstructionsApi["ctx.agentInstructionsApi<br/>Instruction baseline API"]
+  pkg_workspace_taskmanager["workspace-taskmanager"]
   svc_workspaceTasks["ctx.workspaceTasks<br/>Dispatch task records"]
   pkg_models_dev["models-dev"]
   svc_modelsDev["ctx.modelsDev<br/>models.dev catalog service"]
@@ -657,7 +658,7 @@ flowchart LR
   pkg_working_directory --> svc_workingDirectory
   pkg_workspace --> svc_workspaceRegistry
   pkg_workspace_changes --> svc_workspaceChanges
-  pkg_workspace_tools --> svc_workspaceTasks
+  pkg_workspace_taskmanager --> svc_workspaceTasks
   pkg_workspace_tools --> svc_workspaceTerms
   svc_actionCards --> pkg_client_ui_action_cards
   svc_actionCards --> pkg_creation_recommendations
@@ -1058,7 +1059,7 @@ flowchart LR
 | `ctx.dshStore` | `service` | [`store-atom`](../packages/uitstalie/store-atom) | - | [`memory`](../packages/uitstalie/memory), [`personality`](../packages/uitstalie/personality), [`workspace-tools`](../packages/uitstalie/workspace-tools), [`tool-dsh-store`](../packages/uitstalie/tool-dsh-store) | - | 负责限定路径的 .dsh 存储操作与按会话的策略门；领域工具、工作区记录与侧栏 Remote 消费它。 |
 | `ctx.systemEnvironment` | `service` | [`system-environment`](../packages/uitstalie/system-environment) | - | - | - | 负责平台事实、路径拼写与比较、环境查找，以及用户与 Harness 主目录；分支插件注入它，而不是第二次自行判断平台问题。 |
 | `ctx.agentInstructionsApi` | `service` | [`agent-instructions`](../packages/context/agent-instructions) | - | [`agent-instructions-plus`](../packages/uitstalie/agent-instructions-plus) | - | 向分支指令来源暴露原生指令基线状态、项目根发现与配置解析。 |
-| `ctx.workspaceTasks` | `service` | [`workspace-tools`](../packages/uitstalie/workspace-tools) | - | - | - | 按任务 brief 与幂等规则创建和取消派发任务记录；面向模型的工具与派发方共用它。 |
+| `ctx.workspaceTasks` | `service` | [`workspace-taskmanager`](../packages/uitstalie/workspace-taskmanager) | - | - | - | 按任务 brief 与幂等规则创建和取消派发任务记录；面向模型的工具与派发方共用它。 |
 | `ctx.modelsDev` | `service` | [`models-dev`](../packages/uitstalie/models-dev) | - | - | - | 提供 models.dev 提供方与模型目录、路由解析，以及 harness 形态的模型默认值与额外参数。 |
 | `ctx.liveshareShares` | `service` | [`experimental-liveshare`](../packages/experimental/liveshare) | - | - | - | 以单个 Typert Remote 命名空间发布 owner 分享管理操作，供 owner 客户端面调用；每个方法都委托给同源路由原先使用的同一组操作。 |
 

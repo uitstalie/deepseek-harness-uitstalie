@@ -452,7 +452,6 @@ function renderReadInputs(value: ReadInputsValue): string {
  */
 export function readInputsTool(ctx: Context): ToolDefinition {
   return defineTool({
-    lease: 'read',
     name: 'read_inputs',
     description:
       'Before any irreversible, production, or cross-session action, call this read-only tool to judge whether the '

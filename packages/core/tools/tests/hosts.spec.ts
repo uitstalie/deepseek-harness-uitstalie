@@ -73,7 +73,6 @@ function tool(name: string, options: Partial<ToolDefinition> = {}): ToolDefiniti
   const seen: (ToolHostTarget | undefined)[] = []
   const base: ToolDefinition = {
     name,
-    lease: 'exempt',
     description: `tool ${name}`,
     parameters: { type: 'object', properties: {} },
     output: { schema: { type: 'string' }, render: (_args, value) => [{ type: 'text', text: value as string }] },

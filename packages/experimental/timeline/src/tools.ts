@@ -43,7 +43,6 @@ export function installTools(ctx: Context, config: Config, storage: TimelineStor
     () =>
       ctx.tools.register(
         defineTool({
-          lease: 'write',
           name: 'timeline_tree',
           description:
             'Start and select a new task tree, or select an existing tree for the goal. Add or edit tasks with timeline_tasks.',
@@ -122,7 +121,6 @@ export function installTools(ctx: Context, config: Config, storage: TimelineStor
   )
   ctx.effect(() => {
     const tool = defineTool({
-      lease: 'write',
       name: 'timeline_tasks',
       description:
         'Patch tasks in one tree. Send parents and children in the same batch when adding a branch. Groups derive status and progress from their leaves. The batch is atomic and omitted tasks and fields stay unchanged.',
@@ -270,7 +268,6 @@ export function installTools(ctx: Context, config: Config, storage: TimelineStor
     () =>
       ctx.tools.register(
         defineTool({
-          lease: 'write',
           name: 'timeline_pull',
           description:
             'Check what remains before closing the current goal. Returns active or pending leaves in priority order, or blocked leaves if none are runnable. Paused leaves are counted but never suggested.',
@@ -352,7 +349,6 @@ export function installTools(ctx: Context, config: Config, storage: TimelineStor
     () =>
       ctx.tools.register(
         defineTool({
-          lease: 'write',
           name: 'timeline_read',
           description:
             'Read the selected plan, its discussions, and up to three recent reports. Filter by task for details or status for a short leaf list. Read a report or discussion by ID with report or annotation alone.',
@@ -503,7 +499,6 @@ export function installTools(ctx: Context, config: Config, storage: TimelineStor
     () =>
       ctx.tools.register(
         defineTool({
-          lease: 'write',
           name: 'timeline_reply',
           description:
             'Save one reply after addressing a discussion. For pause or continue, record the requested state on affected leaves before confirming it, or reply with the blocker. A reply alone leaves task state unchanged.',

@@ -1,0 +1,165 @@
+/**
+ * workspace-tools: the workspace information toolset provider.
+ *
+ * The provider registers one contribution with the dafeiyu organizer, which wires
+ * its tools onto every agent, and provides the `ctx.workspaceTasks` service so
+ * a trusted in-process caller records the same task instead of a second list.
+ * `ctx.workspaceDecisions` records a dispatch another package makes
+ * itself, and `ctx.workspaceDispatchRelations` answers whether one Session
+ * dispatched into another. It owns no records of its
+ * own beyond the task, message, and artifact state under
+ * `$DSH_HOME/workspaces/`; sessions come from the session store, workspaces
+ * from the workspace registry, and artifact content from the workspace
+ * directory.
+ * @module @deepseek-ai/dsh-workspace-tools
+ */
+
+import type { Context } from '@deepseek-ai/cordis'
+import z from '@deepseek-ai/schemastery'
+import type { Contribution } from '@deepseek-ai/dsh-dafeiyu'
+import type {} from '@deepseek-ai/dsh-fs'
+import type {} from '@deepseek-ai/dsh-session-query'
+import type {} from '@deepseek-ai/dsh-store-atom'
+import type {} from '@deepseek-ai/dsh-workspace'
+import { createWorkspaceTasksService } from './service.ts'
+import {
+  DECISION_POLICY_SERVICE,
+  DEFAULT_DECISION_POINTER_TTL_DAYS,
+  DEFAULT_RESIDENT_CLOSED_DECISIONS,
+} from './decision-policy.ts'
+import type { DecisionPolicy } from './decision-policy.ts'
+import { provideDispatchRelations } from './dispatch-relations.ts'
+import { provideWorkspaceDecisions } from './decision-service.ts'
+import { createDeliveryFactsService, createGitDeliveryFactsProvider } from './delivery-facts.ts'
+import {
+  WORKSPACE_DIRECTORY_SECTION_NAME,
+  WORKSPACE_DIRECTORY_SECTION_ORDER,
+  WORKSPACE_ROUTING_SECTION_NAME,
+  WORKSPACE_ROUTING_SECTION_ORDER,
+  workspaceDirectoryText,
+  workspaceRoutingText,
+} from './prompt.ts'
+import { workspaceTools } from './tools.ts'
+import { MessageQueueCoordinator, mountMessageQueue } from './messages.ts'
+import {
+  DEFAULT_BOUND_WORK_WINDOW_MS,
+  DEFAULT_MAX_RUNNING_SESSIONS,
+  DEFAULT_QUEUE_LIMIT,
+  DEFAULT_QUEUE_MESSAGE_TTL_MS,
+  DEFAULT_QUEUE_TURN_TTL,
+  DEFAULT_STOP_KILL_GRACE_MS,
+} from './defaults.ts'
+import type { WorkspaceToolOptions } from './defaults.ts'
+import {
+  DEFAULT_NOTICE_MAX_PER_TASK,
+  DEFAULT_NOTICE_TTL_MS,
+  mountCompletionNotices,
+} from './completion.ts'
+import type { CompletionNoticeMode } from './completion.ts'
+
+export const name = 'workspace-taskmanager'
+
+/** Services the toolset reads: the organizer, workspace state, sessions, files, and registry. */
+export const inject = ['tools', 'dafeiyu', 'dshStore', 'sessionQuery', 'workspaceRegistry', 'fs']
+
+/** Plugin configuration; every field is optional and the schema supplies the default. */
+export interface Config {
+  /** Deliver a task-bound completion notice to a dispatcher when its executor turn ends. */
+  completionNotice?: CompletionNoticeMode
+  /** Most notices one task may receive inside `noticeTtlMs`. */
+  noticeMaxPerTask?: number
+  /** Window for the per-task notice cap and duplicate guard, in milliseconds. */
+  noticeTtlMs?: number
+  /** Closed decisions kept resident by a ledger read; open ones are always resident. */
+  decisionResidentClosedRows?: number
+  /** Days after which a closed decision is answered without its reasoning pointer. */
+  decisionPointerTtlDays?: number
+  /** Simultaneous running Sessions per workspace before `run`/`append` return `WORKSPACE_PILEUP` (default 5). */
+  maxRunningSessions?: number
+  /** Pending queued messages per target Session before new ones merge into a digest (default 4). */
+  queueLimit?: number
+  /** Age after which a queued message for an idle Session degrades to a non-waking record (default 10 minutes). */
+  queueMessageTtlMs?: number
+  /** Turn count after which a queued message for an idle Session degrades to a non-waking record (default 2). */
+  queueTurnTtl?: number
+  /** Window during which work bound by a stopped turn may be killed or adopted (default 90 seconds). */
+  boundWorkWindowMs?: number
+  /** SIGTERM grace before SIGKILL for escaped process termination (default 1 second). */
+  stopKillGraceMs?: number
+}
+
+export const Config: z<Config> = z.object({
+  completionNotice: z.union([z.const('off'), z.const('task-bound')]).default('off'),
+  noticeMaxPerTask: z.number().step(1).min(1).default(DEFAULT_NOTICE_MAX_PER_TASK),
+  noticeTtlMs: z.number().step(1).min(1).default(DEFAULT_NOTICE_TTL_MS),
+  decisionResidentClosedRows: z.number().step(1).min(0).default(DEFAULT_RESIDENT_CLOSED_DECISIONS),
+  decisionPointerTtlDays: z.number().step(1).min(0).default(DEFAULT_DECISION_POINTER_TTL_DAYS),
+  maxRunningSessions: z.number().step(1).min(1).default(DEFAULT_MAX_RUNNING_SESSIONS),
+  queueLimit: z.number().step(1).min(1).default(DEFAULT_QUEUE_LIMIT),
+  queueMessageTtlMs: z.number().step(1).min(0).default(DEFAULT_QUEUE_MESSAGE_TTL_MS),
+  queueTurnTtl: z.number().step(1).min(0).default(DEFAULT_QUEUE_TURN_TTL),
+  boundWorkWindowMs: z.number().step(1).min(0).default(DEFAULT_BOUND_WORK_WINDOW_MS),
+  stopKillGraceMs: z.number().step(1).min(0).default(DEFAULT_STOP_KILL_GRACE_MS),
+})
+
+/**
+ * Register the workspace toolset with the organizer.
+ *
+ * The organizer owns per-agent wiring, so the contribution only declares what
+ * it provides. Tools capture this plugin's context, whose `inject` declaration
+ * admits the services they read.
+ * @param ctx - plugin context carrying the organizer and the read services.
+ * @param config - completion-notice switch and limits, plus workspace tool governance limits.
+ */
+export function apply(ctx: Context, config: Config = {}): void {
+  ctx.provide('workspaceTasks', createWorkspaceTasksService(ctx))
+  // uitstalie-deepseek-flash, 2026/12/06, P32, 把派发关系发布成服务，供会话回读授权判定
+  provideDispatchRelations(ctx)
+  // uitstalie-deepseek-flash, 2026/12/08, P35, 决策账写入面：供 subagent 等自派发方写行
+  provideWorkspaceDecisions(ctx)
+  const deliveryFacts = createDeliveryFactsService()
+  deliveryFacts.register(createGitDeliveryFactsProvider())
+  ctx.provide('workspaceDeliveryFacts', deliveryFacts)
+  mountCompletionNotices(ctx, {
+    mode: config.completionNotice ?? 'off',
+    maxPerTask: config.noticeMaxPerTask ?? DEFAULT_NOTICE_MAX_PER_TASK,
+    ttlMs: config.noticeTtlMs ?? DEFAULT_NOTICE_TTL_MS,
+  })
+  const toolOptions: WorkspaceToolOptions = {
+    maxRunningSessions: config.maxRunningSessions ?? DEFAULT_MAX_RUNNING_SESSIONS,
+    queueLimit: config.queueLimit ?? DEFAULT_QUEUE_LIMIT,
+    queueMessageTtlMs: config.queueMessageTtlMs ?? DEFAULT_QUEUE_MESSAGE_TTL_MS,
+    queueTurnTtl: config.queueTurnTtl ?? DEFAULT_QUEUE_TURN_TTL,
+    boundWorkWindowMs: config.boundWorkWindowMs ?? DEFAULT_BOUND_WORK_WINDOW_MS,
+    stopKillGraceMs: config.stopKillGraceMs ?? DEFAULT_STOP_KILL_GRACE_MS,
+  }
+  const messageQueue = new MessageQueueCoordinator()
+  mountMessageQueue(ctx, toolOptions, messageQueue)
+  ctx.provide(DECISION_POLICY_SERVICE, {
+    residentClosedRows: config.decisionResidentClosedRows ?? DEFAULT_RESIDENT_CLOSED_DECISIONS,
+    pointerTtlDays: config.decisionPointerTtlDays ?? DEFAULT_DECISION_POINTER_TTL_DAYS,
+  } satisfies DecisionPolicy)
+  const registration = ctx.dafeiyu.register({
+    id: 'workspace-taskmanager',
+    create: (): Contribution => {
+      // Host-plane tools: presets must be able to restrict them, and a restricted
+      // Agent scope cannot hide a tool its own scope registered. The disposers
+      // withdraw the tools when this contribution is disposed on reload or row unload.
+      const disposeTools = workspaceTools(ctx, toolOptions, messageQueue).map(tool => ctx.tools.register(tool))
+      return {
+        scope: 'all',
+        dispose: () => { for (const dispose of disposeTools) dispose() },
+        promptSections: () => [{
+          name: WORKSPACE_DIRECTORY_SECTION_NAME,
+          order: WORKSPACE_DIRECTORY_SECTION_ORDER,
+          text: () => workspaceDirectoryText(ctx),
+        }, {
+          name: WORKSPACE_ROUTING_SECTION_NAME,
+          order: WORKSPACE_ROUTING_SECTION_ORDER,
+          text: () => workspaceRoutingText(),
+        }],
+      }
+    },
+  })
+  ctx.effect(() => registration, 'workspace-taskmanager.register()')
+}

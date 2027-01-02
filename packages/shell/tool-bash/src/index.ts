@@ -536,7 +536,6 @@ export function apply(ctx: Context, config: Config = {}): void {
       return { kind: 'foreground' as const, ...canonicalBashResult(result, spec.workdir), ...stopped !== undefined ? { stopped } : {} }
     }
     const tool = defineTool({
-      lease: 'write',
       name: 'bash',
       description: bashDescription(),
       parameters: {

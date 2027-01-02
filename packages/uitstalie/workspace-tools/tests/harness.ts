@@ -39,6 +39,7 @@ import type { EnvironmentId, Workspace, WorkspaceId } from '@deepseek-ai/dsh-wor
 import { WorkspaceId as brandWorkspaceId } from '@deepseek-ai/dsh-workspace'
 import Dafeiyu from '@deepseek-ai/dsh-dafeiyu'
 import * as WorkspaceTools from '../src/api.ts'
+import * as WorkspaceTaskManager from '../../workspace-taskmanager/src/api.ts'
 
 /** Signal for tool calls that are not cancelled. */
 export const signal = new AbortController().signal
@@ -206,6 +207,8 @@ export interface WorkspaceToolsHarness {
 export interface WorkspaceToolsMountOptions {
   /** Plugin configuration; omitted fields take the schema defaults. */
   readonly config?: Partial<WorkspaceTools.Config>
+  /** Pre-mount the independent task manager so this row runs as its records facade. */
+  readonly taskmanagerMounted?: boolean
 }
 
 /**
@@ -228,6 +231,14 @@ export async function mountWorkspaceTools(
   const registry = new TestWorkspaceRegistry()
   ctx.provide('workspaceRegistry', registry)
   await ctx.plugin(Dafeiyu)
+  if (options.taskmanagerMounted === true) {
+    const taskmanager = {
+      name: WorkspaceTaskManager.name,
+      inject: WorkspaceTaskManager.inject,
+      apply(pluginCtx: Context) { WorkspaceTaskManager.apply(pluginCtx) },
+    }
+    await ctx.plugin(taskmanager as never, {} as never)
+  }
   const plugin = {
     name: WorkspaceTools.name,
     inject: WorkspaceTools.inject,

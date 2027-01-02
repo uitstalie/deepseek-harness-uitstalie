@@ -1425,3 +1425,22 @@ export async function runWorkspaceIndex(
   }
   return await runInspect(runtime, session, args.action, scope, indexRoot, signal)
 }
+
+/**
+ * Check the existing global project index and indexed structure files.
+ * @param runtime - filesystem, workspace registry, and store services.
+ * @param session - session whose workspace supplies the current project root.
+ * @param signal - cancellation for read operations.
+ * @returns the unchanged `workspace_index` check value.
+ */
+export async function runWorkspaceProjectIndexCheck(
+  runtime: WorkspaceIndexRuntime,
+  session: Session,
+  signal?: AbortSignal,
+): Promise<WorkspaceIndexCheckValue> {
+  const value = await runWorkspaceIndex(runtime, session, { action: 'check', scope: 'all' }, signal)
+  if (value.action !== 'check') {
+    throw new WorkspaceIndexError('workspace index check returned an unexpected action', 'WORKSPACE_INDEX_SCOPE_INVALID')
+  }
+  return value
+}

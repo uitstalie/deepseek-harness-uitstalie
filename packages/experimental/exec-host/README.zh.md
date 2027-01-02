@@ -88,7 +88,6 @@ export function apply(ctx: Context): void {
   })
   ctx.effect(() => ctx.tools.register(defineTool({
     name: 'read_exec_host',
-    lease: 'read',
     description: 'Read a file on the build execution host.',
     parameters: { path: { type: 'string', required: true } },
     output: {

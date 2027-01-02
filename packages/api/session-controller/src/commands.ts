@@ -101,6 +101,7 @@ export class SessionCommandController {
     offset: SessionLogOffset
     messages: Set<MessageId>
     requests: Set<SessionRequestId>
+    workspaceMessages: Set<string>
   }>()
 
   private continuation!: ProjectionHandle<ContinuationState>
@@ -358,7 +359,9 @@ export class SessionCommandController {
    */
   async prompt(request: SessionPromptRequest, source: MessageSource): Promise<SessionPromptValue> {
     const agent = await this.resolveAgent(request.sessionId)
-    if (this.hasPromptRequest(agent.session, request.requestId)) return { accepted: true }
+    const workspaceMessageId = source.kind === 'workspace-message' && 'messageId' in source ? source.messageId : undefined
+    if (this.hasPromptRequest(agent.session, request.requestId, workspaceMessageId)
+      || workspaceMessageId !== undefined && this.hasPendingWorkspaceMessage(agent, workspaceMessageId)) return { accepted: true }
     if (request.content.length === 0) {
       try {
         return await agent.runMaintenance(() => {
@@ -389,7 +392,8 @@ export class SessionCommandController {
     const admit = async (): Promise<SessionPromptValue> => {
       let admitted = false
       try {
-        if (this.hasPromptRequest(agent.session, request.requestId)) return { accepted: true }
+        if (this.hasPromptRequest(agent.session, request.requestId, workspaceMessageId)
+          || workspaceMessageId !== undefined && this.hasPendingWorkspaceMessage(agent, workspaceMessageId)) return { accepted: true }
         if (hasImage) {
           const current = agent.model.current()
           if (current !== undefined) {
@@ -404,7 +408,8 @@ export class SessionCommandController {
           }
         }
         const content = await this.ctx.attachments.admitPromptContent(admission.content)
-        if (this.hasPromptRequest(agent.session, request.requestId)) return { accepted: true }
+        if (this.hasPromptRequest(agent.session, request.requestId, workspaceMessageId)
+          || workspaceMessageId !== undefined && this.hasPendingWorkspaceMessage(agent, workspaceMessageId)) return { accepted: true }
         const message: UserMessage = createUserMessage({ content, source })
         if (this.ctx.agents.get(agent.id) !== agent) {
           throw new RemoteError(
@@ -420,7 +425,8 @@ export class SessionCommandController {
           && !agent.inbox.nextStep.some(queued => queued.id === message.id)
         binding.commit()
       } catch (error) {
-        if (this.hasPromptRequest(agent.session, request.requestId)) return { accepted: true }
+        if (this.hasPromptRequest(agent.session, request.requestId, workspaceMessageId)
+          || workspaceMessageId !== undefined && this.hasPendingWorkspaceMessage(agent, workspaceMessageId)) return { accepted: true }
         if (remoteErrorOf(error) !== undefined) throw error
         if (error instanceof AttachmentError) {
           throw new RemoteError('session/attachment-invalid', error.message, { reason: error.code })
@@ -436,10 +442,10 @@ export class SessionCommandController {
   }
 
   /** Recover first input acceptance, including claimed or removed messages, from unseen log entries. */
-  private hasPromptRequest(session: Session, requestId: SessionRequestId): boolean {
+  private hasPromptRequest(session: Session, requestId: SessionRequestId, workspaceMessageId?: string): boolean {
     let receipts = this.promptReceipts.get(session)
     if (receipts === undefined) {
-      receipts = { offset: SessionLogOffset(0), messages: new Set(), requests: new Set() }
+      receipts = { offset: SessionLogOffset(0), messages: new Set(), requests: new Set(), workspaceMessages: new Set() }
       this.promptReceipts.set(session, receipts)
     }
     if (receipts.offset !== session.seq) {
@@ -453,12 +459,21 @@ export class SessionCommandController {
           // A copied input is not a new request in the child, even if later reinserted there.
           if (event.seq < session.inheritedEventCount) continue
           const source = message.source
+          if (source.kind === 'workspace-message' && 'messageId' in source) receipts.workspaceMessages.add(source.messageId)
           if ((source.kind === 'user' || source.kind === 'retry') && 'rpcId' in source) receipts.requests.add(source.rpcId)
         }
       }
       receipts.offset = session.seq
     }
     return receipts.requests.has(requestId)
+      || workspaceMessageId !== undefined && receipts.workspaceMessages.has(workspaceMessageId)
+  }
+
+  /** Check the live inbox before a workspace message has reached the Session log. */
+  private hasPendingWorkspaceMessage(agent: Agent, messageId: string): boolean {
+    return [...agent.inbox.nextTurn, ...agent.inbox.nextStep].some(message =>
+      message.source.kind === 'workspace-message' && 'messageId' in message.source && message.source.messageId === messageId,
+    )
   }
 
   private async requireModel(selection: Pick<AgentModelSelection, 'provider' | 'model'>): Promise<void> {

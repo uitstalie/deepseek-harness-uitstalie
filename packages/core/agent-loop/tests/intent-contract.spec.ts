@@ -165,7 +165,6 @@ describe('intent contract row', () => {
     await ctx.plugin(NativeToolRegistry)
     // A tool the row must leave untouched, registered before the row mounts.
     const write = defineTool({
-      lease: 'write',
       name: 'write',
       description: 'Write a file.',
       parameters: { path: { type: 'string', required: true } },
@@ -185,8 +184,6 @@ describe('intent contract row', () => {
       ctx.tools.register(write)
       await ctx.plugin(intentContractPlugin, { intentContract: true })
 
-      expect(ctx.tools.get('intent_check')?.lease).toBe('read')
-      expect(ctx.tools.get('intent_heuristic')?.lease).toBe('exempt')
       expect(ctx.tools.get('write')).toBe(write)
 
       const assembly = await ctx.systemPrompt.assemble({})

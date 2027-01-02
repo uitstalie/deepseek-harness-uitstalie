@@ -25,6 +25,10 @@ export const DEFAULT_STOP_KILL_GRACE_MS = 1_000
 
 /** Runtime overrides the composite tools read; omitted fields take the design defaults. */
 export interface WorkspaceToolOptions {
+  /** The separate taskmanager owns task and messaging tools; keep only project-record compatibility here. */
+  readonly taskmanagerMounted?: boolean
+  /** Disable when workspace-file supplies read_inputs. */
+  readonly provideReadInputs?: boolean
   /** Simultaneous running Sessions one workspace may have. */
   readonly maxRunningSessions?: number
   /** Pending queued message limit per target Session. */

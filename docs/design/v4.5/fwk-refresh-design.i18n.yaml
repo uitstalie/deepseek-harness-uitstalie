@@ -3,14 +3,20 @@
 # After editing either side, bring the other along and re-record with:
 #   pnpm run verify-translation-pairing --write docs/design/v4.5/fwk-refresh-design.md
 /fwk-refresh-tool-design:
-  en: ecf4063e68689dd5
-  zh: f0ec06be82d12efe
+  en: 111fe03fb05e15d8
+  zh: 36c0fbff198928fc
 /fwk-refresh-tool-design/responsibilities:
-  en: 0b42ea78ee569500
-  zh: 1e1d70c3e507e6d6
+  en: 301bd7237d5e3f20
+  zh: fd2f97ebc7bfc52c
 /fwk-refresh-tool-design/calls:
-  en: c41e17ac03d2d7f7
-  zh: 5853b89adeba4f2e
+  en: 78403267c4a8ad6f
+  zh: 89e553eb4f4f584d
+/fwk-refresh-tool-design/owner-registered-project-index-item:
+  en: 7854c6a7e107d684
+  zh: d1b8b6db02efae7d
+/fwk-refresh-tool-design/fixed-all-rule-response:
+  en: 4852e261adf64748
+  zh: 1f65fbb74e932450
 /fwk-refresh-tool-design/return-contract:
   en: 06d8021a26efaa0f
   zh: f289a3e23e80d0cb
@@ -18,8 +24,8 @@
   en: c49813c9359c4b91
   zh: ff8f8fb6179fa5ab
 /fwk-refresh-tool-design/project-overview:
-  en: ee2954dc49760b97
-  zh: 607f6d8fbcf093b2
+  en: d19701e922973198
+  zh: 8415efb93a67bcd2
 /fwk-refresh-tool-design/writing-rules:
   en: 9d15a2ae02a2008c
   zh: 3661c6f67a87b3c5
@@ -27,11 +33,11 @@
   en: d5131f450ec5d0f4
   zh: 09a2bfa15c42bd52
 /fwk-refresh-tool-design/disposition-of-related-tools-and-the-legacy-kernel:
-  en: 9e7f47d45880e1a9
-  zh: ed6a1b2845d8277f
+  en: e5a7ffce48cecc01
+  zh: cdd2b1bf670cf48e
 /fwk-refresh-tool-design/implementation-and-documentation-impact-approved:
-  en: 8f8cc30b72f24612
-  zh: 7e1d53c0c21549a0
+  en: 1af8361e70639dc1
+  zh: 0c3dcfd7371ed8e6
 /fwk-refresh-tool-design/relationship-to-earlier-designs:
   en: 416302f50ec8bec5
   zh: c9e252786a5cd2df

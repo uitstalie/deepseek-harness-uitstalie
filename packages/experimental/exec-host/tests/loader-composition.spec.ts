@@ -91,7 +91,6 @@ const readTracked = {
       },
     })
     ctx.tools.register(defineTool({
-      lease: 'write',
       name: 'read_tracked',
       description: 'Read a file on the remote machine and record it as read.',
       parameters: { path: { type: 'string', required: true }, node: { type: 'string', required: true } },

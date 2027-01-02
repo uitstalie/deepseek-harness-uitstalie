@@ -166,7 +166,6 @@ export function apply(ctx: Context, input: Config): void {
 function mountTools(ctx: Context, resources: SessionResources<BrowserResource>): void {
   const names = new Set<string>()
   /** Methods that only inspect page state; every other method changes the browser or captures a screenshot. */
-  const readOnlyMethods = new Set<BrowserMethod>(['observe', 'extract'])
   const descriptions: Record<BrowserMethod, string> = {
     navigate: 'Navigate a Stagehand browser tab to a URL.',
     tabs: 'List, create, select, or close a Stagehand browser tab.',
@@ -190,7 +189,6 @@ function mountTools(ctx: Context, resources: SessionResources<BrowserResource>):
           return resource.native.execute(method, args, resource.operationSignal)
         },
       }),
-      lease: readOnlyMethods.has(method) ? 'read' : 'write',
     })
   }
   ctx.systemPrompt.section({

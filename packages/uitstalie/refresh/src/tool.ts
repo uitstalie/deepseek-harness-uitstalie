@@ -1,6 +1,6 @@
 /**
- * The single model-facing refresh tool: a read-only validation shell with list, help,
- * and validation-item routing.
+ * The single model-facing refresh tool: fixed all-rule output, list, help, and
+ * validation-item routing for read-only checks.
  * @module @deepseek-ai/dsh-refresh/tool
  */
 
@@ -16,6 +16,18 @@ import { resolveCallerWorkspace } from './workspace.ts'
 
 /** Short model-visible description of the read-only refresh validation tool. */
 export const REFRESH_DESCRIPTION = 'When you need to add, adjust, or modify content in AGENTS.md or .dsh/, use this tool to check writing rules.'
+
+/** Fixed self-review rules returned by refresh all. */
+const ALL_RULES_TEXT = [
+  '审查所有的面向agent的非结构化文本，包括项目设计文档，AGENTS.md或者CLAUDE.md，.dsh/下面的所有文档，找到那些可以被替换为固定测试项，代码，规范脚本，lint等的内容，然后通过评估证明那些文本是真的必要且符合当前现状的文本，应该被留在相关文档中。',
+  '首先列出当前的所有文档的清单。记录其文字数量（而非token数量），并将按照以下方面进行分类',
+  '1需要被删除的信息，包括错误引导，过期信息，重复信息，不符合现状的描述文档等',
+  '2.可以被转换为测试和脚本的信息，比如代码规范，写作规范，校验规则，固定化动作，等等',
+  '3.不可简化的信息，比如文笔规则，这种就无法转化为具体的脚本或者lint,但是是非常重要的信息，等等',
+  '4.矛盾信息，比如拧巴的记忆文档，历史和现状冲突的信息，等等',
+  '',
+  '对于这些信息，列出你认为的判断和做法，然后以表格的形式交付给用户让用户判断是否进行操作。',
+].join('\n')
 
 /** Whether a value is a plain non-array object record. */
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -102,10 +114,10 @@ function renderItemMessage(value: JsonValue): string {
  */
 export function createRefreshTool(ctx: Context, registry: RefreshItemRegistry): ToolDefinition {
   const tool = defineTool({
-    lease: 'exempt',
     name: 'refresh',
     description: REFRESH_DESCRIPTION,
     parameters: {
+      all: { type: 'boolean', description: 'Return the fixed self-review rules. Cannot be combined with list, help, item, or params.' },
       list: { type: 'boolean', description: 'Return the available validation items with their names, owners, and descriptions.' },
       help: { type: 'boolean', description: 'Return the selected validation item\'s name, owner, description, parameters, and writing rules; requires item.' },
       item: { type: 'string', description: 'Registered validation item name to run, or to describe with help.' },
@@ -114,6 +126,7 @@ export function createRefreshTool(ctx: Context, registry: RefreshItemRegistry): 
     output: {
       schema: { type: 'json' },
       render: (args, value) => {
+        if (args.all === true) return [{ type: 'text', text: ALL_RULES_TEXT }]
         if (args.list === true) return [{ type: 'text', text: renderList(value) }]
         if (args.help === true) return [{ type: 'text', text: renderHelp(value) }]
         return [{ type: 'text', text: renderItemMessage(value) }]
@@ -129,6 +142,18 @@ export function createRefreshTool(ctx: Context, registry: RefreshItemRegistry): 
         )
       }
       const workspace: RefreshWorkspace = { id: resolved.id, path: resolved.path }
+
+      if (args.all === true) {
+        const conflicting: string[] = []
+        if (args.list !== undefined) conflicting.push('list')
+        if (args.help !== undefined) conflicting.push('help')
+        if (args.item !== undefined) conflicting.push('item')
+        if (args.params !== undefined) conflicting.push('params')
+        if (conflicting.length > 0) {
+          throw new ToolArgsError([`all cannot be combined with ${conflicting.join(', ')}`])
+        }
+        return { kind: 'all', message: ALL_RULES_TEXT }
+      }
 
       if (args.list === true) {
         if (args.help === true || args.item !== undefined || args.params !== undefined) {

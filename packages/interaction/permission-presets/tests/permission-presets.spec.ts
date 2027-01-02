@@ -169,7 +169,7 @@ describe('PermissionPresetService', () => {
     const fiber = await mountAuto(ctx)
     let ran = 0
     ctx.tools.register(defineTool({
-      name: 'probe', description: 'Probe.', lease: 'read', parameters: {},
+      name: 'probe', description: 'Probe.', parameters: {},
       output: { schema: { type: 'json' }, render: () => [] },
       execute: () => { ran += 1; return Promise.resolve(null) },
     }))

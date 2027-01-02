@@ -1,0 +1,43 @@
+# Bilingual-pair consistency record for README.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write packages/uitstalie/workspace-file/README.md
+/:
+  en: 9808f7d25705a1f0
+  zh: 107b4b12380c78f4
+/deepseek-ai-dsh-workspace-file:
+  en: f4ef9f897c02fbfc
+  zh: a45dada6edeef43d
+/deepseek-ai-dsh-workspace-file/summary:
+  en: e5b3c6c624250d96
+  zh: 738c3fbbfd1c8eac
+/deepseek-ai-dsh-workspace-file/table-of-contents:
+  en: 122f0d41696980b1
+  zh: eaf311136c6f889d
+/deepseek-ai-dsh-workspace-file/use-this-package:
+  en: 034df9b8e9dc4549
+  zh: 5c8f19f4102dd356
+/deepseek-ai-dsh-workspace-file/understand-the-implementation:
+  en: 0fb7225301d35106
+  zh: a92ed39da3a153ac
+/deepseek-ai-dsh-workspace-file/model-experience:
+  en: 215e7ba838619b7b
+  zh: a311da3843709f90
+/deepseek-ai-dsh-workspace-file/model-experience/read-inputs:
+  en: dd50a1ba107f5542
+  zh: dd50a1ba107f5542
+/deepseek-ai-dsh-workspace-file/model-experience/read-inputs/what-the-model-sees:
+  en: a2ca967c9ca9ff0e
+  zh: e31b276c088e7ae6
+/deepseek-ai-dsh-workspace-file/model-experience/read-inputs/token-effect:
+  en: 9c0c4dd7d6b6a144
+  zh: 0bc17ba87fc6853c
+/deepseek-ai-dsh-workspace-file/model-experience/read-inputs/kv-cache-effect:
+  en: 8a7f6e5d3ee6a4d6
+  zh: ff221cd31957304f
+/deepseek-ai-dsh-workspace-file/known-limitations-and-deferred-work:
+  en: e93b4b336a5bdb1d
+  zh: 3911eb7be7050778
+/deepseek-ai-dsh-workspace-file/known-limitations-and-deferred-work/dev-note:
+  en: 0a1253c6f7b5e8b9
+  zh: 9f56528562c7c914

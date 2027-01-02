@@ -131,7 +131,6 @@ export function defineWorkspaceIndexTool(options: WorkspaceIndexToolOptions): To
     ...(options.now === undefined ? {} : { now: options.now }),
   }
   return defineTool({
-    lease: 'write',
     name: 'workspace_index',
     description:
       'Inspect, refresh, or check the workspace index: the global `.dsh/projects/index.md` four-column project index and '

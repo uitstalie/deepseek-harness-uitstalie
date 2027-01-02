@@ -99,7 +99,6 @@ async function setup(programs: readonly string[], platform = 'macos', selectorPi
       inject: ['tools'],
       apply(owner: Context) {
         owner.tools.register(defineTool({ name: 'outside_cua', description: 'A tool outside the CUA program.', parameters: {},
-          lease: 'write',
           output: { schema: { type: 'string' }, render: () => [] }, execute: async () => 'outside' }))
         owner.tools.guard((execution) => {
           if (execution.name !== 'cua') return
@@ -245,7 +244,7 @@ it('keeps late tool bindings but neither CUA form when a PTC preset omits tool-c
   await ctx.agentPresets.select(agent, 'ptc')
   ctx.tools.register(defineTool({
     name: 'late_tool', description: 'Available after preset selection.', parameters: {},
-    output: { schema: { type: 'string' }, render: () => [] }, lease: 'read', execute: async () => 'available',
+    output: { schema: { type: 'string' }, render: () => [] }, execute: async () => 'available',
   }))
   model.toolName = 'run_code'
   await run()
@@ -313,7 +312,6 @@ it('merges cuaPrograms extensions into cua_run_code and reloads on extension cha
     apply(owner: Context) {
       owner.effect(() => owner.cuaPrograms.registerExtension({
         tool: {
-          lease: 'read',
           name: 'browser_operation', description: 'Fixture browser transport', parameters: { type: 'object' },
           output: { schema: { type: 'array' }, render: () => [] },
           async execute(options) {
@@ -350,7 +348,6 @@ it.each(['before', 'after'])('keeps an extension when the first owner unregister
   const { ctx, agent, model, run } = await setup(['inspect(await cua.reloaded())'])
   const extension: Parameters<typeof ctx.cuaPrograms.registerExtension>[0] = {
     tool: {
-      lease: 'read',
       name: 'reloaded', description: 'Reloaded tool', parameters: { type: 'object' },
       output: { schema: { type: 'string' }, render: () => [] },
       async execute() { return 'still registered' },
@@ -381,7 +378,6 @@ it('applies pre-registered extensions on first mount and skips reload after disp
     apply(owner: Context) {
       disposeExt = owner.cuaPrograms.registerExtension({
         tool: {
-          lease: 'read',
           name: 'late_ext', description: 'Late extension', parameters: { type: 'object' },
           output: { schema: { type: 'string' }, render: () => [] },
           async execute() { return 'ok' },
@@ -399,7 +395,6 @@ it('applies pre-registered extensions on first mount and skips reload after disp
   // Second manual disposal is a no-op; disposal during teardown skips mounting a new stack.
   const extraDispose = ctx.cuaPrograms.registerExtension({
     tool: {
-      lease: 'read',
       name: 'extra_ext', description: 'Extra extension', parameters: { type: 'object' },
       output: { schema: { type: 'string' }, render: () => [] },
       async execute() { return 'ok' },
@@ -410,7 +405,6 @@ it('applies pre-registered extensions on first mount and skips reload after disp
   extraDispose()
   const lateDispose = ctx.cuaPrograms.registerExtension({
     tool: {
-      lease: 'read',
       name: 'teardown_ext', description: 'Teardown extension', parameters: { type: 'object' },
       output: { schema: { type: 'string' }, render: () => [] },
       async execute() { return 'ok' },

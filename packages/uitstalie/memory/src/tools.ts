@@ -59,7 +59,6 @@ export function memoryTools(
 /** Build `memory_write`: record one global fact or convention. */
 function defineMemoryWriteTool(ctx: Context): ToolDefinition {
   return defineTool({
-    lease: 'exempt',
     name: 'memory_write',
     description:
       'Record one cross-workspace fact or convention in the global memory store (`$DSH_HOME/memory/GLOBAL.md`) '
@@ -135,7 +134,6 @@ function defineMemoryWriteTool(ctx: Context): ToolDefinition {
 /** Build `memory_forget`: remove global entries by topic or entry id. */
 function defineMemoryForgetTool(ctx: Context): ToolDefinition {
   return defineTool({
-    lease: 'exempt',
     name: 'memory_forget',
     description:
       'Remove a global memory entry by `topic` or `entryId` and record the removal in `GLOBAL.archive.md`. '
@@ -196,7 +194,6 @@ function defineMemoryForgetTool(ctx: Context): ToolDefinition {
 /** Build `memory_search`: search the global file and, on request, its archive. */
 function defineMemorySearchTool(ctx: Context): ToolDefinition {
   return defineTool({
-    lease: 'read',
     name: 'memory_search',
     description:
       'Search the global memory store (cross-workspace facts and conventions) and, when `includeArchived` is set, '

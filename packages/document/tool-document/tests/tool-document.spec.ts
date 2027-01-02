@@ -182,7 +182,6 @@ async function agentOn(
 let calls = 0
 async function loadOffice(ctx: Context, agent: object): Promise<void> {
   const skill = defineTool({
-    lease: 'read',
     name: 'skill', description: 'Fixture skill', parameters: { name: { type: 'string', required: true } },
     output: { schema: { type: 'string' }, render: (_args, value) => [{ type: 'text', text: value }] },
     execute: async () => 'Office instructions',

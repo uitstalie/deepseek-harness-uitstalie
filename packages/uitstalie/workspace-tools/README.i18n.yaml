@@ -9,8 +9,8 @@
   en: e5b11f3366821795
   zh: e6b25929cb77fe77
 /deepseek-ai-dsh-workspace-tools/summary:
-  en: 79f374f611553532
-  zh: d77ce4e064766463
+  en: 9ce9f14dfcb9c0ba
+  zh: a039c689f2875541
 /deepseek-ai-dsh-workspace-tools/table-of-contents:
   en: 1189b9ecb56a56fd
   zh: 6a11e0a7a20b7a47
@@ -18,20 +18,14 @@
   en: 2a6eae4cc3a11805
   zh: 9709178f8dfcde63
 /deepseek-ai-dsh-workspace-tools/tools:
-  en: 534bcd48c0d7078c
-  zh: 3deeb5c8c18e7785
-/deepseek-ai-dsh-workspace-tools/write-lease:
-  en: 612c148e78bf9712
-  zh: b83f4082a45b705e
-/deepseek-ai-dsh-workspace-tools/dispatch-write-reservation:
-  en: bc0fa1dcb90bdfbd
-  zh: ece65cbb9615ffe2
+  en: b77b00e877af0f16
+  zh: a07c7b03057e2f5b
 /deepseek-ai-dsh-workspace-tools/scope:
   en: 7e90da70fd4f6746
   zh: bdc0f8a7749321f7
 /deepseek-ai-dsh-workspace-tools/storage:
-  en: 518b2ec8819d8816
-  zh: 665f13e8a85971a5
+  en: 2e43f38e4f8c8379
+  zh: da4ff8fcd3be83f2
 /deepseek-ai-dsh-workspace-tools/storage/workspace-registry-dual-write:
   en: 2fcf61a72dece842
   zh: f53b2024fedac783
@@ -42,8 +36,8 @@
   en: 760826e4b97b24a0
   zh: 238c89535cdba88a
 /deepseek-ai-dsh-workspace-tools/model-experience/the-workspace-toolset/what-the-model-sees:
-  en: bf13ace06aad7ad1
-  zh: 8268967cabf1282c
+  en: fc8499a8993aef12
+  zh: 92bd1965fd11369c
 /deepseek-ai-dsh-workspace-tools/model-experience/the-workspace-toolset/token-effect:
   en: 518e217382025804
   zh: cf36e520b4067ddf
@@ -51,8 +45,8 @@
   en: d939f14b34513625
   zh: 3799bbd3b7a63966
 /deepseek-ai-dsh-workspace-tools/known-limitations-and-deferred-work:
-  en: 81a812b6c0d83567
-  zh: b99c8ca7468055b4
+  en: 651c3a5d55e7cff0
+  zh: 36dcce6509406acd
 /deepseek-ai-dsh-workspace-tools/known-limitations-and-deferred-work/dev-note:
   en: df03420a1f1155c5
   zh: 08f5491e280ee063

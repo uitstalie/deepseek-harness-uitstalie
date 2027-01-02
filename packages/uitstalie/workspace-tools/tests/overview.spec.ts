@@ -3,8 +3,7 @@
  * ordering, attention rules, bounded paging, `since`/reset behavior, and
  * byte-identical stores.
  */
-import { spawn } from 'node:child_process'
-import { mkdir, mkdtemp, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readdir, readFile, rm, stat } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join, relative } from 'node:path'
 import { afterEach, beforeEach, expect, test } from 'vitest'
@@ -21,7 +20,6 @@ import {
   valueOf,
 } from './harness.ts'
 import type { TestWorkspace, WorkspaceToolsHarness } from './harness.ts'
-import type {} from '../src/reservation.ts'
 
 interface OverviewValue {
   readonly scope: { readonly kind: 'all' | 'workspace'; readonly workspaces: readonly string[] }
@@ -54,16 +52,6 @@ interface OverviewValue {
     readonly dispatcherSessionId?: string
     readonly updatedAt: string
     readonly latestReceipt?: unknown
-  }[]
-  readonly reservations: readonly {
-    readonly workspaceId: string
-    readonly root: string
-    readonly sessionId: string
-    readonly sessionTitle?: string
-    readonly taskId?: string
-    readonly title?: string
-    readonly acquiredAt: string
-    readonly generation: number
   }[]
   readonly attention: readonly Record<string, unknown>[]
   readonly totals: Record<string, number>
@@ -166,46 +154,6 @@ async function seedMessage(
   })
 }
 
-async function exitedPid(): Promise<number> {
-  for (let attempt = 0; attempt < 5; attempt += 1) {
-    const child = spawn(process.execPath, ['-e', ''], { stdio: 'ignore' })
-    await new Promise<void>((resolve, reject) => {
-      child.once('error', reject)
-      child.once('exit', () => { resolve() })
-    })
-    const pid = child.pid
-    if (pid === undefined) continue
-    try {
-      process.kill(pid, 0)
-    } catch (error: unknown) {
-      if ((error as NodeJS.ErrnoException).code === 'ESRCH') return pid
-    }
-  }
-  throw new Error('could not obtain an exited process id')
-}
-
-async function seedOrphanReservation(): Promise<void> {
-  const deadPid = await exitedPid()
-  await mkdir(join(home, 'workspaces', String(workspaceA.id)), { recursive: true })
-  await writeFile(join(home, 'workspaces', String(workspaceA.id), 'write-reservation.json'), `${JSON.stringify({
-    version: 1,
-    root: workspaceA.path,
-    workspaceId: String(workspaceA.id),
-    nextGeneration: 2,
-    holder: {
-      workspaceId: String(workspaceA.id),
-      root: workspaceA.path,
-      sessionId: 'orphan-session',
-      title: 'Orphan holder',
-      acquiredAt: '2026-12-25T00:00:00.000Z',
-      generation: 1,
-      hostId: 'dead-host',
-      pid: deadPid,
-    },
-    bindings: [],
-    conflicts: [],
-  }, undefined, 2)}\n`, 'utf8')
-}
 
 async function readTree(root: string): Promise<Record<string, string>> {
   const files: Record<string, string> = {}
@@ -246,29 +194,10 @@ async function preparePopulated(): Promise<{
   await updateTask(String(workspaceA.id), openTask, 'in_progress')
   await seedMessage(String(workspaceA.id), 'message-failed', String(agentA.session.id), 'failed')
   await seedMessage(String(workspaceB.id), 'message-queued', String(agentB.session.id), 'queued')
-  const guard = mounted.ctx.get('workspaceWriteReservations')
-  expect(guard).toBeDefined()
-  const acquired = await guard!.acquire({
-    workspaceId: String(workspaceB.id),
-    root: workspaceB.path,
-    sessionId: String(agentB.session.id),
-    title: 'Beta holder',
-    action: 'test',
-  })
-  expect(acquired.acquired).toBe(true)
-  const refused = await guard!.acquire({
-    workspaceId: String(workspaceB.id),
-    root: workspaceB.path,
-    sessionId: 'intruder-session',
-    title: 'Second writer',
-    action: 'test',
-  })
-  expect(refused.acquired).toBe(false)
-  await seedOrphanReservation()
   return { blockedTask, reviewTask, openTask }
 }
 
-test('super sees all workspaces with workspaces, sessions, open tasks, reservations, attention, and delivery facts', async () => {
+test('super sees all workspaces with sessions, open tasks, attention, and delivery facts', async () => {
   const { blockedTask, reviewTask, openTask } = await preparePopulated()
   const value = await overview(supervisor)
   expect(value.scope).toEqual({
@@ -299,33 +228,11 @@ test('super sees all workspaces with workspaces, sessions, open tasks, reservati
   expect(typeof rowA?.currentTurn).toBe('number')
   expect(value.tasks.map(task => task.taskId)).toEqual(expect.arrayContaining([blockedTask, reviewTask, openTask]))
   expect(value.tasks.every(task => !['done', 'cancelled'].includes(task.status))).toBe(true)
-  expect(value.reservations).toEqual([
-    expect.objectContaining({
-      workspaceId: String(workspaceB.id),
-      root: workspaceB.path,
-      sessionId: String(agentB.session.id),
-      title: 'Beta holder',
-    }),
-  ])
-  expect(typeof value.reservations[0]?.generation).toBe('number')
   const attentionKinds = value.attention.map(item => item.kind).sort()
-  expect(attentionKinds).toEqual(['message', 'message', 'reservation', 'task', 'task', 'write-conflict'])
+  expect(attentionKinds).toEqual(['message', 'message', 'task', 'task'])
   const taskAttention = value.attention.filter(item => item.kind === 'task')
   expect(taskAttention.map(item => item.taskId).sort()).toEqual([blockedTask, reviewTask].sort())
   expect(taskAttention.map(item => item.status).sort()).toEqual(['blocked', 'waiting_review'])
-  const reservationAttention = value.attention.find(item => item.kind === 'reservation')
-  expect(reservationAttention).toMatchObject({
-    workspaceId: String(workspaceA.id),
-    sessionId: 'orphan-session',
-    reason: 'owner_gone',
-  })
-  const conflictAttention = value.attention.find(item => item.kind === 'write-conflict')
-  expect(conflictAttention).toMatchObject({
-    workspaceId: String(workspaceB.id),
-    sessionId: 'intruder-session',
-    holderSessionId: String(agentB.session.id),
-    holderTitle: 'Beta holder',
-  })
 })
 
 test('a non-super agent sees only its own workspace and is refused another workspace', async () => {
@@ -336,7 +243,6 @@ test('a non-super agent sees only its own workspace and is refused another works
   expect(value.sessions.every(session => session.workspaceId === String(workspaceA.id))).toBe(true)
   expect(value.tasks.every(task => task.workspaceId === String(workspaceA.id))).toBe(true)
   expect(value.attention.every(item => item.workspaceId === String(workspaceA.id))).toBe(true)
-  expect(value.reservations).toEqual([])
 
   const own = await overview(agentA, { workspace: String(workspaceA.id) })
   expect(own.scope.workspaces).toEqual([String(workspaceA.id)])
@@ -373,7 +279,6 @@ test('bounded paging walks every section with a cursor and refuses an invalid cu
     workspaces: new Set<string>(),
     sessions: new Set<string>(),
     tasks: new Set<string>(),
-    reservations: new Set<string>(),
     attention: new Set<string>(),
   }
   let cursor: string | undefined
@@ -387,16 +292,14 @@ test('bounded paging walks every section with a cursor and refuses an invalid cu
     expect(page.workspaces.length).toBeLessThanOrEqual(1)
     expect(page.sessions.length).toBeLessThanOrEqual(1)
     expect(page.tasks.length).toBeLessThanOrEqual(1)
-    expect(page.reservations.length).toBeLessThanOrEqual(1)
     expect(page.attention.length).toBeLessThanOrEqual(1)
     for (const workspace of page.workspaces) seen.workspaces.add(workspace.id)
     for (const session of page.sessions) seen.sessions.add(`${session.workspaceId}/${session.sessionId}`)
     for (const task of page.tasks) seen.tasks.add(`${task.workspaceId}/${task.taskId}`)
-    for (const reservation of page.reservations) seen.reservations.add(reservation.workspaceId)
     for (const item of page.attention) seen.attention.add(JSON.stringify(item))
     if (page.nextCursor === undefined) {
       expect(page.truncated).toEqual({
-        workspaces: false, sessions: false, tasks: false, reservations: false, attention: false,
+        workspaces: false, sessions: false, tasks: false, attention: false,
       })
       break
     }
@@ -408,8 +311,7 @@ test('bounded paging walks every section with a cursor and refuses an invalid cu
   expect(seen.workspaces.size).toBe(2)
   expect(seen.sessions.size).toBe(3)
   expect(seen.tasks.size).toBe(3)
-  expect(seen.reservations.size).toBe(1)
-  expect(seen.attention.size).toBe(6)
+  expect(seen.attention.size).toBe(4)
 
   const invalid = await callTool(mounted.ctx, supervisor, 'workspace_overview', {
     workspace: String(workspaceA.id), cursor: 'not-a-cursor',
@@ -427,7 +329,6 @@ test('since returns only changes, resets on an unreliable cursor, and full-reset
   expect(unchanged.workspaces).toEqual([])
   expect(unchanged.sessions).toEqual([])
   expect(unchanged.tasks).toEqual([])
-  expect(unchanged.reservations).toEqual([])
   expect(unchanged.attention).toEqual([])
   expect(unchanged.totals).toEqual(initial.totals)
 
@@ -437,7 +338,6 @@ test('since returns only changes, resets on an unreliable cursor, and full-reset
   expect(changed.since?.reset).toBe(false)
   expect(changed.tasks.map(task => task.taskId)).toEqual([addedTask])
   expect(changed.sessions).toEqual([])
-  expect(changed.reservations).toEqual([])
   expect(changed.workspaces.map(workspace => workspace.id)).toEqual([String(workspaceA.id)])
 
   const bogus = await overview(supervisor, { since: 'not-a-valid-token' })

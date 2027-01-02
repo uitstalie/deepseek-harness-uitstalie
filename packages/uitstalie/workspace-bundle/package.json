@@ -28,9 +28,11 @@
     }
   },
   "dependencies": {
-    "@deepseek-ai/dsh-workspace-tools": "workspace:*"
+    "@deepseek-ai/dsh-workspace-tools": "workspace:*",
+    "@deepseek-ai/dsh-workspace-taskmanager": "workspace:*"
   },
   "bundledDependencies": [
-    "@deepseek-ai/dsh-workspace-tools"
+    "@deepseek-ai/dsh-workspace-tools",
+    "@deepseek-ai/dsh-workspace-taskmanager"
   ]
 }

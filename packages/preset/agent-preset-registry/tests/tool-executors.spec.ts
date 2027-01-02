@@ -24,7 +24,6 @@ import { agentOn, declare, harness } from './harness.ts'
 function labeledRoot(label: string): NativePlugin.NativeToolRegistry {
   const root = new NativePlugin.NativeToolRegistry()
   root.register(defineTool({
-    lease: 'write',
     name: 'root_label', description: 'Name the root that runs this call.', parameters: {},
     output: { schema: { type: 'string' }, render: (_args, value) => [{ type: 'text', text: value }] },
     execute: async () => label,
@@ -37,7 +36,6 @@ async function labeledRoots() {
   const ctx = await harness()
   onTestFinished(() => ctx.fiber.dispose())
   ctx.tools.register(defineTool({
-    lease: 'write',
     name: 'echo', description: 'Shared capability.', parameters: {},
     output: { schema: { type: 'string' }, render: (_args, value) => [{ type: 'text', text: value }] },
     execute: async () => 'shared',
@@ -233,7 +231,6 @@ it.each([true, false])('loads native and PTC roots from cordis.yml with the runt
   await ctx.use(WorkingDirectory, { defaultDirectory: root })
   if (hasRuntime) await ctx.use(ProgramFixture)
   ctx.tools.register(defineTool({
-    lease: 'write',
     name: 'echo', description: 'Shared capability.', parameters: { value: { type: 'string', required: true } },
     output: { schema: { type: 'string' }, render: (_args, value) => [{ type: 'text', text: value }] },
     execute: async args => `echo:${args.value}`,

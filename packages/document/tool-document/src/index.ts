@@ -183,7 +183,6 @@ export function apply(ctx: Context, config: Config): void {
   ctx.effect(() => tools.register(defineTool({
     // The Office renderer spawns and the rendered PNGs are saved through the
     // attachment service, so the call produces files rather than only reading.
-    lease: 'write',
     name: 'document_render',
     description: 'Render document pages, slides, or worksheet areas as images you can view.',
     parameters: RENDER_PARAMETERS,
@@ -213,7 +212,6 @@ export function apply(ctx: Context, config: Config): void {
     presentCall: args => ({ card: 'generic', title: `Render ${args.input}`, kind: 'read', locations: [{ path: args.input }] }),
   })), 'tool-document.document_render')
   ctx.effect(() => tools.register(defineTool({
-    lease: 'exempt',
     name: 'document_convert',
     description: 'Convert a document to another format. Return a temporary file to copy to its destination with the shell.',
     parameters: CONVERT_PARAMETERS,
@@ -229,7 +227,6 @@ export function apply(ctx: Context, config: Config): void {
     presentCall: args => ({ card: 'generic', title: `Convert ${args.input} to ${args.format}`, kind: 'other', locations: [{ path: args.input }] }),
   })), 'tool-document.document_convert')
   ctx.effect(() => tools.register(defineTool({
-    lease: 'exempt',
     name: 'document_recalculate',
     description: 'Recalculate spreadsheet formulas. Return a temporary workbook to copy to its destination with the shell.',
     parameters: RECALCULATE_PARAMETERS,

@@ -2,10 +2,9 @@
  * `workspace_overview`: one read-only, on-demand projection of active runtime
  * state across registered workspaces.
  *
- * It aggregates the workspace registry, the Session store, open tasks,
- * messages, write reservations, deterministic attention items, and optional
- * read-only delivery facts. It writes no store, calls no model, writes no
- * memory, and neither reads nor redraws `.dsh` workspace indexes or records.
+ * It aggregates the workspace registry, the Session store, open tasks, messages,
+ * deterministic attention items, and optional read-only delivery facts. It writes
+ * no store, calls no model, writes no memory, and neither reads nor redraws `.dsh` workspace indexes or records.
  * Results use stable ordering, bounded per-section pages with a cursor, and an
  * optional `since` token that returns only changed items or a full snapshot
  * with a reset marker when a reliable difference cannot be computed.
@@ -28,7 +27,6 @@ import type { SessionFacts, WorkspaceSessionStatus } from './sessions.ts'
 import { listMessages, listTasks } from './store.ts'
 import type { TaskRecord, TaskStatus } from './records.ts'
 import { oneLine, requireCallerSession } from './tooling.ts'
-import type { ReservationConflict, ReservationHolder, ReservationSnapshot } from './reservation.ts'
 
 /** Task statuses the overview treats as open. */
 const OPEN_TASK_STATUSES: ReadonlySet<TaskStatus> = new Set([
@@ -77,19 +75,6 @@ interface OverviewTaskRow {
   readonly latestReceipt?: { readonly at: string; readonly status: TaskStatus; readonly note?: string }
 }
 
-/** One write reservation row of the overview. */
-interface OverviewReservationRow {
-  readonly workspaceId: string
-  readonly scope: string
-  readonly root: string
-  readonly sessionId: string
-  readonly sessionTitle?: string
-  readonly taskId?: string
-  readonly title?: string
-  readonly acquiredAt: string
-  readonly generation: number
-}
-
 /** One deterministic attention row of the overview. */
 type OverviewAttentionRow =
   | {
@@ -108,30 +93,6 @@ type OverviewAttentionRow =
     readonly createdAt: string
     readonly error?: string
   }
-  | {
-    readonly kind: 'reservation'
-    readonly workspaceId: string
-    readonly root: string
-    readonly sessionId: string
-    readonly acquiredAt: string
-    readonly generation: number
-    readonly reason: string
-    readonly taskId?: string
-    readonly title?: string
-  }
-  | {
-    readonly kind: 'write-conflict'
-    readonly workspaceId: string
-    readonly root: string
-    readonly at: string
-    readonly sessionId?: string
-    readonly taskId?: string
-    readonly title?: string
-    readonly holderSessionId?: string
-    readonly holderTaskId?: string
-    readonly holderTitle?: string
-    readonly holderAcquiredAt?: string
-  }
 
 /** One fingerprinted overview entry. */
 interface Entry<Item> {
@@ -148,7 +109,6 @@ interface SincePayload {
     readonly workspaces: Record<string, string>
     readonly sessions: Record<string, string>
     readonly tasks: Record<string, string>
-    readonly reservations: Record<string, string>
     readonly attention: Record<string, string>
   }
 }
@@ -158,7 +118,6 @@ interface SectionOffsets {
   readonly w: number
   readonly s: number
   readonly t: number
-  readonly r: number
   readonly a: number
 }
 
@@ -185,7 +144,7 @@ function encodeOffsets(offsets: SectionOffsets): string {
 
 /** Parse a section-offset cursor. */
 function parseOffsets(cursor: string | undefined): SectionOffsets {
-  if (cursor === undefined) return { w: 0, s: 0, t: 0, r: 0, a: 0 }
+  if (cursor === undefined) return { w: 0, s: 0, t: 0, a: 0 }
   let parsed: unknown
   try {
     parsed = JSON.parse(Buffer.from(cursor, 'base64url').toString('utf8'))
@@ -196,11 +155,11 @@ function parseOffsets(cursor: string | undefined): SectionOffsets {
     throw new WorkspaceRecordError(`invalid cursor ${JSON.stringify(cursor)}; pass the cursor a previous page returned`, 'WORKSPACE_CURSOR_INVALID')
   }
   const record = parsed as Partial<SectionOffsets>
-  const fields = [record.w, record.s, record.t, record.r, record.a]
+  const fields = [record.w, record.s, record.t, record.a]
   if (!fields.every(value => typeof value === 'number' && Number.isSafeInteger(value) && value >= 0)) {
     throw new WorkspaceRecordError(`invalid cursor ${JSON.stringify(cursor)}; pass the cursor a previous page returned`, 'WORKSPACE_CURSOR_INVALID')
   }
-  return { w: record.w as number, s: record.s as number, t: record.t as number, r: record.r as number, a: record.a as number }
+  return { w: record.w as number, s: record.s as number, t: record.t as number, a: record.a as number }
 }
 
 /** Encode the previous snapshot fingerprint token. */
@@ -222,7 +181,7 @@ function parseSince(token: string): SincePayload | undefined {
     return undefined
   }
   const fp = candidate.fp as Partial<SincePayload['fp']>
-  for (const section of ['workspaces', 'sessions', 'tasks', 'reservations', 'attention'] as const) {
+  for (const section of ['workspaces', 'sessions', 'tasks', 'attention'] as const) {
     const map = fp[section]
     if (map === null || typeof map !== 'object' || Array.isArray(map)) return undefined
     if (!Object.values(map).every(value => typeof value === 'string')) return undefined
@@ -235,7 +194,6 @@ function fingerprintsOf(entries: {
   readonly workspaces: readonly Entry<OverviewWorkspaceRow>[]
   readonly sessions: readonly Entry<OverviewSessionRow>[]
   readonly tasks: readonly Entry<OverviewTaskRow>[]
-  readonly reservations: readonly Entry<OverviewReservationRow>[]
   readonly attention: readonly Entry<OverviewAttentionRow>[]
 }): SincePayload['fp'] {
   const map = <Item>(list: readonly Entry<Item>[]): Record<string, string> =>
@@ -244,7 +202,6 @@ function fingerprintsOf(entries: {
     workspaces: map(entries.workspaces),
     sessions: map(entries.sessions),
     tasks: map(entries.tasks),
-    reservations: map(entries.reservations),
     attention: map(entries.attention),
   }
 }
@@ -256,47 +213,6 @@ function attentionKey(row: OverviewAttentionRow): string {
       return `task|${row.workspaceId}|${row.taskId}`
     case 'message':
       return `message|${row.workspaceId}|${row.messageId}`
-    case 'reservation':
-      return `reservation|${row.workspaceId}|${row.root}|${row.sessionId}|${String(row.generation)}`
-    case 'write-conflict':
-      return `conflict|${row.workspaceId}|${row.at}|${row.sessionId ?? ''}|${row.holderSessionId ?? ''}|${row.holderAcquiredAt ?? ''}`
-  }
-}
-
-/** Map one reservation holder into its attention row. */
-function orphanedReservationRow(
-  workspaceId: string,
-  root: string,
-  holder: ReservationHolder,
-  reason: string,
-): OverviewAttentionRow {
-  return {
-    kind: 'reservation',
-    workspaceId,
-    root,
-    sessionId: holder.sessionId,
-    acquiredAt: holder.acquiredAt,
-    generation: holder.generation,
-    reason,
-    ...holder.taskId === undefined ? {} : { taskId: holder.taskId },
-    ...holder.title === undefined ? {} : { title: holder.title },
-  }
-}
-
-/** Map one conflict audit row into its attention row. */
-function conflictAttentionRow(conflict: ReservationConflict): OverviewAttentionRow {
-  return {
-    kind: 'write-conflict',
-    workspaceId: conflict.workspaceId,
-    root: conflict.root,
-    at: conflict.at,
-    ...conflict.sessionId === '' ? {} : { sessionId: conflict.sessionId },
-    ...conflict.taskId === undefined ? {} : { taskId: conflict.taskId },
-    ...conflict.title === undefined ? {} : { title: conflict.title },
-    ...conflict.holder?.sessionId === undefined ? {} : { holderSessionId: conflict.holder.sessionId },
-    ...conflict.holder?.taskId === undefined ? {} : { holderTaskId: conflict.holder.taskId },
-    ...conflict.holder?.title === undefined ? {} : { holderTitle: conflict.holder.title },
-    ...conflict.holder?.acquiredAt === undefined ? {} : { holderAcquiredAt: conflict.holder.acquiredAt },
   }
 }
 
@@ -326,17 +242,15 @@ async function overviewFactsOf(
 
 /**
  * Build `workspace_overview`.
- * @param ctx - context carrying the store, session-query, workspace registry, and reservation guard.
+ * @param ctx - context carrying the store, session-query, and workspace registry.
  * @returns the tool definition.
  */
 export function workspaceOverviewTool(ctx: Context): ToolDefinition {
   return defineTool({
-    lease: 'read',
     name: 'workspace_overview',
     description:
       'Read-only operating overview aggregated on demand from active stores: registered workspaces, active '
-      + 'sessions, open tasks, write reservations, deterministic attention items, and optional read-only '
-      + 'delivery facts. The super agent sees every registered workspace by default; any other agent sees only '
+      + 'sessions, open tasks, deterministic attention items, and optional read-only delivery facts. The super agent sees every registered workspace by default; any other agent sees only '
       + 'its own workspace. It writes nothing, calls no model, writes no memory, and neither reads nor redraws '
       + '`.dsh` workspace indexes or records. Missing or unknown delivery facts read `unknown`, never `clean`; the '
       + 'overview never commits or pushes. Results use stable ordering and bounded per-section pages; pass '
@@ -462,25 +376,6 @@ export function workspaceOverviewTool(ctx: Context): ToolDefinition {
               },
             },
           },
-          reservations: {
-            type: 'array',
-            required: true,
-            items: {
-              type: 'object',
-              additionalProperties: false,
-              properties: {
-                workspaceId: { type: 'string', required: true },
-                scope: { type: 'string', required: true },
-                root: { type: 'string', required: true },
-                sessionId: { type: 'string', required: true },
-                sessionTitle: { type: 'string' },
-                taskId: { type: 'string' },
-                title: { type: 'string' },
-                acquiredAt: { type: 'string', required: true },
-                generation: { type: 'integer', required: true },
-              },
-            },
-          },
           attention: {
             type: 'array',
             required: true,
@@ -488,7 +383,7 @@ export function workspaceOverviewTool(ctx: Context): ToolDefinition {
               type: 'object',
               additionalProperties: false,
               properties: {
-                kind: { type: 'string', required: true, enum: ['task', 'message', 'reservation', 'write-conflict'] },
+                kind: { type: 'string', required: true, enum: ['task', 'message'] },
                 workspaceId: { type: 'string', required: true },
                 taskId: { type: 'string' },
                 title: { type: 'string' },
@@ -497,16 +392,8 @@ export function workspaceOverviewTool(ctx: Context): ToolDefinition {
                 targetSessionId: { type: 'string' },
                 createdAt: { type: 'string' },
                 error: { type: 'string' },
-                root: { type: 'string' },
                 sessionId: { type: 'string' },
-                acquiredAt: { type: 'string' },
-                generation: { type: 'integer' },
                 reason: { type: 'string' },
-                at: { type: 'string' },
-                holderSessionId: { type: 'string' },
-                holderTaskId: { type: 'string' },
-                holderTitle: { type: 'string' },
-                holderAcquiredAt: { type: 'string' },
               },
             },
           },
@@ -518,7 +405,6 @@ export function workspaceOverviewTool(ctx: Context): ToolDefinition {
               workspaces: { type: 'integer', required: true },
               sessions: { type: 'integer', required: true },
               tasks: { type: 'integer', required: true },
-              reservations: { type: 'integer', required: true },
               attention: { type: 'integer', required: true },
             },
           },
@@ -530,7 +416,6 @@ export function workspaceOverviewTool(ctx: Context): ToolDefinition {
               workspaces: { type: 'boolean', required: true },
               sessions: { type: 'boolean', required: true },
               tasks: { type: 'boolean', required: true },
-              reservations: { type: 'boolean', required: true },
               attention: { type: 'boolean', required: true },
             },
           },
@@ -553,7 +438,6 @@ export function workspaceOverviewTool(ctx: Context): ToolDefinition {
                   workspaces: { type: 'array', required: true, items: { type: 'string' } },
                   sessions: { type: 'array', required: true, items: { type: 'string' } },
                   tasks: { type: 'array', required: true, items: { type: 'string' } },
-                  reservations: { type: 'array', required: true, items: { type: 'string' } },
                   attention: { type: 'array', required: true, items: { type: 'string' } },
                 },
               },
@@ -601,10 +485,8 @@ export function workspaceOverviewTool(ctx: Context): ToolDefinition {
       const workspaceEntries: Entry<OverviewWorkspaceRow>[] = []
       const sessionEntries: Entry<OverviewSessionRow>[] = []
       const taskEntries: Entry<OverviewTaskRow>[] = []
-      const reservationEntries: Entry<OverviewReservationRow>[] = []
       const attentionEntries: Entry<OverviewAttentionRow>[] = []
       const archived = new Set((directory.archivedSessionIds ?? []).map(id => String(id)))
-      const reservationGuard = ctx.get('workspaceWriteReservations')
 
       for (const workspace of selected) {
         const workspaceId = String(workspace.id)
@@ -709,55 +591,7 @@ export function workspaceOverviewTool(ctx: Context): ToolDefinition {
             fingerprint: '',
           })
         }
-        if (reservationGuard !== undefined) {
-          try {
-            const snapshot: ReservationSnapshot = await reservationGuard.inspect(workspaceId)
-            const holder = snapshot.holder
-            if (holder !== undefined) {
-              if (snapshot.stale) {
-                const attention = orphanedReservationRow(
-                  workspaceId,
-                  snapshot.root ?? workspaceMainDirectory(ctx, workspace),
-                  holder,
-                  snapshot.staleReason ?? 'stale',
-                )
-                attentionEntries.push({ key: attentionKey(attention), item: attention, fingerprint: '' })
-              } else {
-                const row: OverviewReservationRow = {
-                  workspaceId,
-                  scope: holder.root,
-                  root: holder.root,
-                  sessionId: holder.sessionId,
-                  ...holder.sessionTitle === undefined ? {} : { sessionTitle: holder.sessionTitle },
-                  ...holder.taskId === undefined ? {} : { taskId: holder.taskId },
-                  ...holder.title === undefined ? {} : { title: holder.title },
-                  acquiredAt: holder.acquiredAt,
-                  generation: holder.generation,
-                }
-                reservationEntries.push({
-                  key: `${workspaceId}|${row.root}`,
-                  item: row,
-                  fingerprint: '',
-                })
-              }
-            }
-            for (const conflict of snapshot.conflicts) {
-              const attention = conflictAttentionRow(conflict)
-              attentionEntries.push({ key: attentionKey(attention), item: attention, fingerprint: '' })
-            }
-          } catch (error: unknown) {
-            const attention: OverviewAttentionRow = {
-              kind: 'reservation',
-              workspaceId,
-              root: workspaceMainDirectory(ctx, workspace),
-              sessionId: '',
-              acquiredAt: '',
-              generation: 0,
-              reason: `record_unreadable: ${error instanceof Error ? error.message : String(error)}`,
-            }
-            attentionEntries.push({ key: attentionKey(attention), item: attention, fingerprint: '' })
-          }
-        }
+
       }
       const sorted = {
         workspaces: workspaceEntries.sort((left, right) => left.item.id.localeCompare(right.item.id)),
@@ -766,9 +600,6 @@ export function workspaceOverviewTool(ctx: Context): ToolDefinition {
         tasks: taskEntries.sort((left, right) => left.item.workspaceId.localeCompare(right.item.workspaceId)
           || right.item.updatedAt.localeCompare(left.item.updatedAt)
           || left.item.taskId.localeCompare(right.item.taskId)),
-        reservations: reservationEntries.sort((left, right) => left.item.workspaceId.localeCompare(right.item.workspaceId)
-          || left.item.root.localeCompare(right.item.root)
-          || left.item.sessionId.localeCompare(right.item.sessionId)),
         attention: attentionEntries.sort((left, right) => left.item.workspaceId.localeCompare(right.item.workspaceId)
           || left.item.kind.localeCompare(right.item.kind)
           || left.key.localeCompare(right.key)),
@@ -779,7 +610,6 @@ export function workspaceOverviewTool(ctx: Context): ToolDefinition {
       fingerprint(sorted.workspaces)
       fingerprint(sorted.sessions)
       fingerprint(sorted.tasks)
-      fingerprint(sorted.reservations)
       fingerprint(sorted.attention)
       const fp = fingerprintsOf(sorted)
       const revision = digest({
@@ -788,7 +618,6 @@ export function workspaceOverviewTool(ctx: Context): ToolDefinition {
           workspaces: sorted.workspaces.map(entry => [entry.key, entry.fingerprint]),
           sessions: sorted.sessions.map(entry => [entry.key, entry.fingerprint]),
           tasks: sorted.tasks.map(entry => [entry.key, entry.fingerprint]),
-          reservations: sorted.reservations.map(entry => [entry.key, entry.fingerprint]),
           attention: sorted.attention.map(entry => [entry.key, entry.fingerprint]),
         },
       })
@@ -808,7 +637,6 @@ export function workspaceOverviewTool(ctx: Context): ToolDefinition {
         workspaces: changedSection(sorted.workspaces, previous?.fp.workspaces),
         sessions: changedSection(sorted.sessions, previous?.fp.sessions),
         tasks: changedSection(sorted.tasks, previous?.fp.tasks),
-        reservations: changedSection(sorted.reservations, previous?.fp.reservations),
         attention: changedSection(sorted.attention, previous?.fp.attention),
       }
       const offsets = parseOffsets(args.cursor)
@@ -831,24 +659,21 @@ export function workspaceOverviewTool(ctx: Context): ToolDefinition {
       const w = slice(changed.workspaces.items, offsets.w, 'workspaces')
       const s = slice(changed.sessions.items, offsets.s, 'sessions')
       const t = slice(changed.tasks.items, offsets.t, 'tasks')
-      const r = slice(changed.reservations.items, offsets.r, 'reservations')
       const a = slice(changed.attention.items, offsets.a, 'attention')
       const truncated = {
         workspaces: w.truncated,
         sessions: s.truncated,
         tasks: t.truncated,
-        reservations: r.truncated,
         attention: a.truncated,
       }
       const totals = {
         workspaces: sorted.workspaces.length,
         sessions: sorted.sessions.length,
         tasks: sorted.tasks.length,
-        reservations: sorted.reservations.length,
         attention: sorted.attention.length,
       }
-      const nextCursor = w.truncated || s.truncated || t.truncated || r.truncated || a.truncated
-        ? encodeOffsets({ w: w.next, s: s.next, t: t.next, r: r.next, a: a.next })
+      const nextCursor = w.truncated || s.truncated || t.truncated || a.truncated
+        ? encodeOffsets({ w: w.next, s: s.next, t: t.next, a: a.next })
         : undefined
       const sinceToken = encodeSince({ v: 1, scope: scopeKey, fp })
       const since = args.since === undefined
@@ -860,18 +685,15 @@ export function workspaceOverviewTool(ctx: Context): ToolDefinition {
             || changed.workspaces.items.length > 0
             || changed.sessions.items.length > 0
             || changed.tasks.items.length > 0
-            || changed.reservations.items.length > 0
             || changed.attention.items.length > 0
             || changed.workspaces.removed.length > 0
             || changed.sessions.removed.length > 0
             || changed.tasks.removed.length > 0
-            || changed.reservations.removed.length > 0
             || changed.attention.removed.length > 0,
           removed: {
             workspaces: [...changed.workspaces.removed],
             sessions: [...changed.sessions.removed],
             tasks: [...changed.tasks.removed],
-            reservations: [...changed.reservations.removed],
             attention: [...changed.attention.removed],
           },
         }
@@ -883,7 +705,6 @@ export function workspaceOverviewTool(ctx: Context): ToolDefinition {
         workspaces: [...w.items],
         sessions: [...s.items],
         tasks: [...t.items],
-        reservations: [...r.items],
         attention: [...a.items],
         totals,
         truncated,
@@ -973,19 +794,8 @@ interface OverviewRenderValue {
     readonly updatedAt: string
     readonly latestReceipt?: { readonly at: string; readonly status: TaskStatus; readonly note?: string }
   }[]
-  readonly reservations: readonly {
-    readonly workspaceId: string
-    readonly scope: string
-    readonly root: string
-    readonly sessionId: string
-    readonly sessionTitle?: string
-    readonly taskId?: string
-    readonly title?: string
-    readonly acquiredAt: string
-    readonly generation: number
-  }[]
   readonly attention: readonly {
-    readonly kind: 'task' | 'message' | 'reservation' | 'write-conflict'
+    readonly kind: 'task' | 'message'
     readonly workspaceId: string
     readonly taskId?: string
     readonly title?: string
@@ -994,29 +804,17 @@ interface OverviewRenderValue {
     readonly targetSessionId?: string
     readonly createdAt?: string
     readonly error?: string
-    readonly root?: string
-    readonly sessionId?: string
-    readonly acquiredAt?: string
-    readonly generation?: number
-    readonly reason?: string
-    readonly at?: string
-    readonly holderSessionId?: string
-    readonly holderTaskId?: string
-    readonly holderTitle?: string
-    readonly holderAcquiredAt?: string
   }[]
   readonly totals: {
     readonly workspaces: number
     readonly sessions: number
     readonly tasks: number
-    readonly reservations: number
     readonly attention: number
   }
   readonly truncated: {
     readonly workspaces: boolean
     readonly sessions: boolean
     readonly tasks: boolean
-    readonly reservations: boolean
     readonly attention: boolean
   }
   readonly nextCursor?: string
@@ -1027,8 +825,7 @@ interface OverviewRenderValue {
 function renderOverview(value: OverviewRenderValue): string {
   const lines: string[] = [
     `workspace_overview (${value.scope.kind}; ${String(value.totals.workspaces)} workspaces, `
-    + `${String(value.totals.sessions)} sessions, ${String(value.totals.tasks)} open tasks, `
-    + `${String(value.totals.reservations)} write reservations, ${String(value.totals.attention)} attention)`,
+    + `${String(value.totals.sessions)} sessions, ${String(value.totals.tasks)} open tasks, `,
   ]
   if (value.since !== undefined) {
     lines.push(value.since.reset
@@ -1081,17 +878,6 @@ function renderOverview(value: OverviewRenderValue): string {
       )
     }
   }
-  if (value.reservations.length > 0) {
-    lines.push('Write reservations:')
-    for (const reservation of value.reservations) {
-      lines.push(
-        `- ${reservation.workspaceId} · scope ${reservation.scope} · session ${reservation.sessionId}`
-        + (reservation.taskId === undefined ? '' : ` · task ${reservation.taskId}`)
-        + (reservation.title === undefined ? '' : ` · ${reservation.title}`)
-        + ` · acquired ${reservation.acquiredAt} · generation ${String(reservation.generation)}`,
-      )
-    }
-  }
   if (value.attention.length > 0) {
     lines.push('Attention:')
     for (const item of value.attention) {
@@ -1103,23 +889,11 @@ function renderOverview(value: OverviewRenderValue): string {
           lines.push(`- [message] ${item.workspaceId}/${item.messageId} → ${item.targetSessionId} · ${item.status}`
             + (item.error === undefined ? '' : ` · ${oneLine(item.error, 100)}`))
           break
-        case 'reservation':
-          lines.push(`- [reservation] ${item.workspaceId} · root ${item.root} · session ${item.sessionId}`
-            + (item.taskId === undefined ? '' : ` · task ${item.taskId}`)
-            + ` · ${item.reason} · acquired ${item.acquiredAt}`)
-          break
-        case 'write-conflict':
-          lines.push(`- [write-conflict] ${item.workspaceId} · ${item.at} · requester ${item.sessionId ?? '(unknown)'}`
-            + ` ← holder ${item.holderSessionId ?? '(unknown)'}`
-            + (item.holderTaskId === undefined ? '' : ` · task ${item.holderTaskId}`)
-            + (item.holderAcquiredAt === undefined ? '' : ` · acquired ${item.holderAcquiredAt}`))
-          break
       }
     }
   }
   if (value.nextCursor !== undefined) lines.push(`(more: pass cursor ${value.nextCursor})`)
-  if (value.truncated.workspaces || value.truncated.sessions || value.truncated.tasks
-    || value.truncated.reservations || value.truncated.attention) {
+  if (value.truncated.workspaces || value.truncated.sessions || value.truncated.tasks || value.truncated.attention) {
     lines.push(`(truncated: ${Object.entries(value.truncated).filter(([, truncated]) => truncated).map(([name]) => name).join(', ')})`)
   }
   return lines.join('\n')

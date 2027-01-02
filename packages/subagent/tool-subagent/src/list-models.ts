@@ -100,7 +100,6 @@ async function listSubagentModels(
  */
 export function registerListSubagentModels(ctx: Context): void {
   ctx.tools.register(defineTool({
-    lease: 'read',
     name: 'list_subagent_models',
     host: 'independent',
     description:

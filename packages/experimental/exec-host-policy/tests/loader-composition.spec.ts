@@ -73,7 +73,7 @@ const independent = {
   inject: ['tools'],
   apply(ctx: Context) {
     ctx.tools.register(defineTool({
-      name: 'note_down', lease: 'exempt', description: 'Notes a thought.', parameters: {}, host: 'independent',
+      name: 'note_down', description: 'Notes a thought.', parameters: {}, host: 'independent',
       output: { schema: { type: 'null' }, render: () => [{ type: 'text', text: 'noted' }] },
       execute: (_args, exec) => {
         independentHosts.push(exec.host)
@@ -90,7 +90,7 @@ const localOnly = {
   inject: ['tools'],
   apply(ctx: Context) {
     ctx.tools.register(defineTool({
-      name: 'local_only', lease: 'exempt', description: 'Runs on this machine only.', parameters: {},
+      name: 'local_only', description: 'Runs on this machine only.', parameters: {},
       output: { schema: { type: 'null' }, render: () => [{ type: 'text', text: 'ran' }] },
       execute: () => Promise.resolve(null),
     }))

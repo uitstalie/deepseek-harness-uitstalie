@@ -58,7 +58,6 @@ describe('tool-policy real Loader composition', () => {
     await ctx.loader.await()
 
     const tool = (name: string): ToolDefinition => ({
-      lease: 'write',
       name,
       description: `fixture tool ${name}`,
       parameters: { type: 'object', properties: {} },

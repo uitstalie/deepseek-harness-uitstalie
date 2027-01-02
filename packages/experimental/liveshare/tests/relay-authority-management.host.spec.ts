@@ -79,7 +79,6 @@ async function fixture(mode: 'view' | 'write') {
   const delegated = vi.fn(async () => 'file contents')
   for (const name of ['read', 'write']) {
     ctx.effect(() => ctx.tools.register(defineTool({
-      lease: 'write',
       name,
       description: 'Use a file',
       parameters: { file_path: { type: 'string', required: true } },

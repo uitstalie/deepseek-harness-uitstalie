@@ -54,7 +54,7 @@ export function apply(ctx: Context): void {
   const registration = ctx.dafeiyu.register({
     id: 'refresh',
     create: (): Contribution => ({
-      tools: () => [{ ...tool, minRole: 'agent' }],
+      tools: () => [{ ...tool, minRole: 'subagent' }],
     }),
   })
   // The registry spans this plugin instance: dafeiyu rebuilds the contribution on a

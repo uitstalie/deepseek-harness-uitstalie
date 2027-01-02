@@ -25,7 +25,6 @@ import SqliteSessionQueryEngine from '@deepseek-ai/dsh-session-query-sqlite'
 import GoalService from '@deepseek-ai/dsh-goal'
 import SystemPrompt from '@deepseek-ai/dsh-system-prompt'
 import ToolRuntime, { projectToolSchema, RUN_CODE_NAME } from '@deepseek-ai/dsh-tools'
-import type { ToolLeaseClass } from '@deepseek-ai/dsh-tools'
 import { NativeToolRegistry } from '@deepseek-ai/dsh-tool-registry-native'
 import { PtcToolRegistry } from '@deepseek-ai/dsh-tool-registry-ptc'
 import NodePtcRuntime from '@deepseek-ai/dsh-ptc-runtime-node'
@@ -76,6 +75,10 @@ import * as ToolFsSearch from '@deepseek-ai/dsh-tool-fs-search'
 import * as ToolStrReplaceEditor from '@deepseek-ai/dsh-tool-str-replace-editor'
 // BEGIN uitstalie-k3, 2026/10/12, task28, 分支自有工具包 dsh-tool-dsh-store 此前未进目录清单，导致 verify-tool-catalog 直接失败
 import * as WorkspaceTools from '@deepseek-ai/dsh-workspace-tools'
+import type * as WorkspaceTaskManagerTypes from '../packages/uitstalie/workspace-taskmanager/lib/types/index.d.ts'
+import type * as WorkspaceFileTypes from '../packages/uitstalie/workspace-file/lib/types/index.d.ts'
+const WorkspaceTaskManager = await import(pathToFileURL(resolve(import.meta.dirname, '../packages/uitstalie/workspace-taskmanager/lib/index.js')).href) as typeof WorkspaceTaskManagerTypes
+const WorkspaceFile = await import(pathToFileURL(resolve(import.meta.dirname, '../packages/uitstalie/workspace-file/lib/index.js')).href) as typeof WorkspaceFileTypes
 import * as TokenCalculator from '@deepseek-ai/dsh-token-calculator'
 import * as Memory from '@deepseek-ai/dsh-memory'
 import ModelsDevCatalog from '@deepseek-ai/dsh-models-dev'
@@ -923,64 +926,94 @@ const TOOL_PACKAGES: ToolPackage[] = [
       'web_search and web_fetch keep provider selection behind ctx.web so model-visible schemas stay stable across backend swaps.',
   },
   {
-    pkg: '@deepseek-ai/dsh-workspace-tools',
-    dir: 'workspace-tools',
+    pkg: '@deepseek-ai/dsh-workspace-taskmanager',
+    dir: 'workspace-taskmanager',
     source: {
-      workspace_sessions: 'packages/uitstalie/workspace-tools/src/sessions.ts',
-      workspace_sessions_list_workspaces: 'packages/uitstalie/workspace-tools/src/sessions.ts',
-      workspace_sessions_list: 'packages/uitstalie/workspace-tools/src/sessions.ts',
-      workspace_sessions_get: 'packages/uitstalie/workspace-tools/src/sessions.ts',
-      workspace_sessions_run: 'packages/uitstalie/workspace-tools/src/sessions.ts',
-      workspace_sessions_start: 'packages/uitstalie/workspace-tools/src/sessions.ts',
-      workspace_sessions_append: 'packages/uitstalie/workspace-tools/src/sessions.ts',
-      workspace_sessions_prompt: 'packages/uitstalie/workspace-tools/src/sessions.ts',
-      workspace_sessions_stop: 'packages/uitstalie/workspace-tools/src/sessions.ts',
-      workspace_sessions_abort: 'packages/uitstalie/workspace-tools/src/sessions.ts',
-      workspace_sessions_fork: 'packages/uitstalie/workspace-tools/src/sessions.ts',
-      workspace_sessions_archive: 'packages/uitstalie/workspace-tools/src/sessions.ts',
-      workspace_sessions_compact: 'packages/uitstalie/workspace-tools/src/sessions.ts',
-      workspace_sessions_delete: 'packages/uitstalie/workspace-tools/src/sessions.ts',
-      workspace_sessions_job_kill: 'packages/uitstalie/workspace-tools/src/sessions.ts',
-      workspace_sessions_job_adopt: 'packages/uitstalie/workspace-tools/src/sessions.ts',
-      workspace_tasks: 'packages/uitstalie/workspace-tools/src/tasks.ts',
-      workspace_tasks_list: 'packages/uitstalie/workspace-tools/src/tasks.ts',
-      workspace_tasks_get: 'packages/uitstalie/workspace-tools/src/tasks.ts',
-      workspace_tasks_create: 'packages/uitstalie/workspace-tools/src/tasks.ts',
-      workspace_tasks_update: 'packages/uitstalie/workspace-tools/src/tasks.ts',
-      workspace_tasks_receipt: 'packages/uitstalie/workspace-tools/src/tasks.ts',
-      workspace_message: 'packages/uitstalie/workspace-tools/src/messages.ts',
-      workspace_message_send: 'packages/uitstalie/workspace-tools/src/messages.ts',
-      workspace_message_read: 'packages/uitstalie/workspace-tools/src/messages.ts',
-      workspace_message_status: 'packages/uitstalie/workspace-tools/src/messages.ts',
-      workspace_message_retry: 'packages/uitstalie/workspace-tools/src/messages.ts',
-      workspace_message_edit: 'packages/uitstalie/workspace-tools/src/messages.ts',
-      workspace_message_retract: 'packages/uitstalie/workspace-tools/src/messages.ts',
-      workspace_context: 'packages/uitstalie/workspace-tools/src/context.ts',
-      workspace_overview: 'packages/uitstalie/workspace-tools/src/overview.ts',
-      workspace_artifacts: 'packages/uitstalie/workspace-tools/src/artifacts.ts',
-      workspace_judgment: 'packages/uitstalie/workspace-tools/src/judgment.ts',
-      workspace_records: 'packages/uitstalie/workspace-tools/src/projects.ts',
-      read_inputs: 'packages/uitstalie/workspace-tools/src/read-inputs.ts',
-      ask_user_question_plus: 'packages/uitstalie/workspace-tools/src/ask.ts',
+      workspace_sessions: 'packages/uitstalie/workspace-taskmanager/src/sessions.ts',
+      workspace_sessions_list_workspaces: 'packages/uitstalie/workspace-taskmanager/src/sessions.ts',
+      workspace_sessions_list: 'packages/uitstalie/workspace-taskmanager/src/sessions.ts',
+      workspace_sessions_get: 'packages/uitstalie/workspace-taskmanager/src/sessions.ts',
+      workspace_sessions_run: 'packages/uitstalie/workspace-taskmanager/src/sessions.ts',
+      workspace_sessions_start: 'packages/uitstalie/workspace-taskmanager/src/sessions.ts',
+      workspace_sessions_append: 'packages/uitstalie/workspace-taskmanager/src/sessions.ts',
+      workspace_sessions_prompt: 'packages/uitstalie/workspace-taskmanager/src/sessions.ts',
+      workspace_sessions_stop: 'packages/uitstalie/workspace-taskmanager/src/sessions.ts',
+      workspace_sessions_abort: 'packages/uitstalie/workspace-taskmanager/src/sessions.ts',
+      workspace_sessions_fork: 'packages/uitstalie/workspace-taskmanager/src/sessions.ts',
+      workspace_sessions_archive: 'packages/uitstalie/workspace-taskmanager/src/sessions.ts',
+      workspace_sessions_compact: 'packages/uitstalie/workspace-taskmanager/src/sessions.ts',
+      workspace_sessions_delete: 'packages/uitstalie/workspace-taskmanager/src/sessions.ts',
+      workspace_sessions_job_kill: 'packages/uitstalie/workspace-taskmanager/src/sessions.ts',
+      workspace_sessions_job_adopt: 'packages/uitstalie/workspace-taskmanager/src/sessions.ts',
+      workspace_tasks: 'packages/uitstalie/workspace-taskmanager/src/tasks.ts',
+      workspace_tasks_list: 'packages/uitstalie/workspace-taskmanager/src/tasks.ts',
+      workspace_tasks_get: 'packages/uitstalie/workspace-taskmanager/src/tasks.ts',
+      workspace_tasks_create: 'packages/uitstalie/workspace-taskmanager/src/tasks.ts',
+      workspace_tasks_update: 'packages/uitstalie/workspace-taskmanager/src/tasks.ts',
+      workspace_tasks_receipt: 'packages/uitstalie/workspace-taskmanager/src/tasks.ts',
+      workspace_message: 'packages/uitstalie/workspace-taskmanager/src/messages.ts',
+      workspace_message_send: 'packages/uitstalie/workspace-taskmanager/src/messages.ts',
+      workspace_message_read: 'packages/uitstalie/workspace-taskmanager/src/messages.ts',
+      workspace_message_status: 'packages/uitstalie/workspace-taskmanager/src/messages.ts',
+      workspace_message_retry: 'packages/uitstalie/workspace-taskmanager/src/messages.ts',
+      workspace_message_edit: 'packages/uitstalie/workspace-taskmanager/src/messages.ts',
+      workspace_message_retract: 'packages/uitstalie/workspace-taskmanager/src/messages.ts',
+      workspace_context: 'packages/uitstalie/workspace-taskmanager/src/context.ts',
+      workspace_overview: 'packages/uitstalie/workspace-taskmanager/src/overview.ts',
+      workspace_artifacts: 'packages/uitstalie/workspace-taskmanager/src/artifacts.ts',
+      workspace_judgment: 'packages/uitstalie/workspace-taskmanager/src/judgment.ts',
     },
-    requires: [
-      'ctx.tools', 'ctx.dafeiyu', 'ctx.dshStore', 'ctx.sessionQuery', 'ctx.workspaceRegistry', 'ctx.fs',
-      'a calling Agent session',
-    ],
-    writes: ['tool/call', 'workspace dispatch, roster, task, artifact, and project-record documents', 'tool/result'],
+    requires: ['ctx.tools', 'ctx.dafeiyu', 'ctx.dshStore', 'ctx.sessionQuery', 'ctx.workspaceRegistry', 'ctx.fs', 'a calling Agent session'],
+    writes: ['tool/call', 'workspace dispatch, roster, task, artifact, and message inbox records', 'tool/result'],
     async mount(ctx) {
-      // Schema harvest never reads a Workspace or a Session: the registry and the
-      // in-memory query engine answer metadata only.
-      await mountCatalogOrganizerAgent(ctx, 'tool-catalog-workspace', async (inner) => {
+      await mountCatalogOrganizerAgent(ctx, 'tool-catalog-workspace-taskmanager', async (inner) => {
         await inner.plugin(SqliteSessionQueryEngine, { path: ':memory:' })
         await inner.plugin(CatalogWorkspaceRegistry)
         await inner.plugin(StoreAtom)
         await inner.plugin(Dafeiyu)
+        await inner.plugin(WorkspaceTaskManager)
+      })
+    },
+    note: 'Task and message tools: task receipts are the only path to done; durable messages use at-least-once transport and Session inbox/log deduplication.',
+  },
+  {
+    pkg: '@deepseek-ai/dsh-workspace-file',
+    dir: 'workspace-file',
+    source: { read_inputs: 'packages/uitstalie/workspace-file/src/read-inputs.ts' },
+    requires: ['ctx.tools', 'ctx.dafeiyu', 'ctx.dshStore', 'ctx.workspaceRegistry', 'ctx.fs', 'ctx.refresh', 'a calling super Agent session'],
+    writes: ['tool/call', 'bounded workspace project reads', 'tool/result'],
+    async mount(ctx) {
+      await mountCatalogOrganizerAgent(ctx, 'tool-catalog-workspace-file', async (inner) => {
+        await inner.plugin(SqliteSessionQueryEngine, { path: ':memory:' })
+        await inner.plugin(CatalogWorkspaceRegistry)
+        await inner.plugin(StoreAtom)
+        await inner.plugin(Dafeiyu)
+        inner.provide('refresh', { register: () => () => {} } as never)
+        await inner.plugin(WorkspaceFile)
+      })
+    },
+    note: 'The super-agent read_inputs advisor for workspace project facts.',
+  },
+  {
+    pkg: '@deepseek-ai/dsh-workspace-tools',
+    dir: 'workspace-tools',
+    source: {
+      workspace_records: 'packages/uitstalie/workspace-tools/src/projects.ts',
+      ask_user_question_plus: 'packages/uitstalie/workspace-tools/src/ask.ts',
+    },
+    requires: ['ctx.tools', 'ctx.dafeiyu', 'ctx.dshStore', 'ctx.workspaceRegistry', 'ctx.fs', 'a calling Agent session'],
+    writes: ['tool/call', 'legacy workspace project-record documents', 'tool/result'],
+    async mount(ctx) {
+      await mountCatalogOrganizerAgent(ctx, 'tool-catalog-workspace-records', async (inner) => {
+        await inner.plugin(SqliteSessionQueryEngine, { path: ':memory:' })
+        await inner.plugin(CatalogWorkspaceRegistry)
+        await inner.plugin(StoreAtom)
+        await inner.plugin(Dafeiyu)
+        inner.provide('workspaceTasks', {} as never)
         await inner.plugin(WorkspaceTools)
       })
     },
-    note:
-      'The super agent, dispatch, and workspace-governance tools: reads are shared by every agent in a workspace, while dispatch and receipts check the caller role inside the tool. `ask_user_question_plus` refuses inside a turn another agent started.',
+    note: 'workspace_records and ask_user_question_plus; task, message, session, and read_inputs tools belong to the split plugins.',
   },
   {
     pkg: '@deepseek-ai/dsh-token-calculator',
@@ -1041,7 +1074,7 @@ const TOOL_PACKAGES: ToolPackage[] = [
       })
     },
     note:
-      'FWK refresh: one read-only agent tool with list (validation items: names, owners, descriptions), help (name, owner, description, parameters, writing rules), and item routing. The built-in project_overview item validates AGENTS.md and .dsh/workspace/index.md with P1-P9 mechanical format lint and link-target existence probes, never generates or modifies documents, and returns only status and message.',
+      'FWK refresh: one read-only agent tool with all (fixed self-review rules), list (validation-item names, owners, descriptions), help (item parameters and writing rules), and item routing. The all response does not read or modify workspace documents. The built-in project_overview item validates AGENTS.md and .dsh/workspace/index.md with P1-P9 mechanical format lint and link-target existence probes, never generates or modifies documents, and returns only status and message.',
   },
   {
     pkg: '@deepseek-ai/dsh-models-dev',
@@ -1095,8 +1128,6 @@ interface CatalogPackage {
   writes: string[]
   shippedNames?: string[]
   schemas: ToolSchema[]
-  /** Workspace write-lease class each harvested tool declared at registration. */
-  leases: Readonly<Record<string, ToolLeaseClass>>
   /** A deployment note (see {@link ToolPackage.note}), rendered after the tools. */
   note?: string
 }
@@ -1155,29 +1186,6 @@ export function assertToolsHarvested(entry: ToolPackage, harvested: number): voi
   )
 }
 
-/**
- * Assert every harvested definition declares its workspace write-lease class.
- *
- * `ToolDefinition` requires the declaration, so only a definition built at
- * runtime from data can arrive without one; the workspace write lease would
- * then treat that tool's calls as writes. The gate fails here instead, naming
- * the package and the tools.
- * @param entry - the manifest entry that was booted.
- * @param definitions - the registrations its boot produced.
- * @throws when one or more registrations carry no lease class.
- */
-export function assertLeasesDeclared(
-  entry: ToolPackage,
-  definitions: readonly { readonly name: string; readonly lease?: ToolLeaseClass }[],
-): void {
-  const undeclared = definitions.filter(definition => definition.lease === undefined).map(definition => definition.name)
-  if (undeclared.length === 0) return
-  throw new Error(
-    `gen-tool-catalog: ${entry.pkg} registers tools with no lease class: ${undeclared.join(', ')}. `
-    + 'Declare it at registration (`defineTool({ lease: \'read\' | \'write\' | \'exempt\' })`); '
-    + 'the workspace write lease otherwise serializes the call as a write.',
-  )
-}
 
 /**
  * Boot each tool package on a fresh Context and harvest its model-facing
@@ -1206,7 +1214,6 @@ export async function collectToolCatalog(packages: ToolPackage[] = TOOL_PACKAGES
       const scope = entry.scope?.(ctx)
       const definitions = [...new Map([...ctx.tools.getAll(scope), ...root.getAll(scope)]
         .map(definition => [definition.name, definition])).values()]
-      assertLeasesDeclared(entry, definitions)
       const schemas = definitions
         .map(definition => projectToolSchema(definition, true))
         .sort((a, b) => a.name.localeCompare(b.name))
@@ -1220,7 +1227,6 @@ export async function collectToolCatalog(packages: ToolPackage[] = TOOL_PACKAGES
         requires: entry.requires,
         writes: entry.writes,
         schemas,
-        leases: Object.fromEntries(definitions.map(definition => [definition.name, definition.lease])),
         ...entry.shippedNames !== undefined ? { shippedNames: entry.shippedNames } : {},
         ...entry.note !== undefined ? { note: entry.note } : {},
       })
@@ -1256,13 +1262,6 @@ function codeList(values: string[] | undefined): string {
   return values?.length ? values.map(value => `\`${value}\``).join(', ') : '-'
 }
 
-/** Render one package's per-tool lease declarations. */
-function leaseList(entry: CatalogPackage): string {
-  return entry.schemas
-    .map(schema => `\`${schema.name}\`: ${entry.leases[schema.name]}`)
-    .join('<br>')
-}
-
 function tableCell(value: string | undefined): string {
   return value ? value.replace(/\|/g, '\\|').replace(/\n/g, '<br>') : '-'
 }
@@ -1285,9 +1284,9 @@ export function render(catalog: ToolCatalog): string {
     '',
     'This table connects model-visible tool names to the plugin package and service seams behind them. Exact JSON Schemas follow in the package sections below.',
     '',
-    '| Tool package | Model-visible names | Requires | Writes / affects | Lease classes | Shipped aliases | Deployment note |',
-    '| --- | --- | --- | --- | --- | --- | --- |',
-    ...catalog.map(entry => `| \`${entry.pkg}\` | ${codeList(entry.schemas.map(schema => schema.name))} | ${codeList(entry.requires)} | ${codeList(entry.writes)} | ${leaseList(entry)} | ${codeList(entry.shippedNames)} | ${tableCell(entry.note)} |`),
+    '| Tool package | Model-visible names | Requires | Writes / affects | Shipped aliases | Deployment note |',
+    '| --- | --- | --- | --- | --- | --- |',
+    ...catalog.map(entry => `| \`${entry.pkg}\` | ${codeList(entry.schemas.map(schema => schema.name))} | ${codeList(entry.requires)} | ${codeList(entry.writes)} | ${codeList(entry.shippedNames)} | ${tableCell(entry.note)} |`),
     '',
   ]
   for (const entry of catalog) {
