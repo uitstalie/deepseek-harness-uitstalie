@@ -3,20 +3,20 @@
 # After editing either side, bring the other along and re-record with:
 #   pnpm run verify-translation-pairing --write packages/uitstalie/fwk-core/README.md
 /:
-  en: f1a8c25ad48c48c2
-  zh: 61a23433a07428ae
+  en: a61cb2b4f9219b38
+  zh: 523ab981eb9879f9
 /deepseek-ai-dsh-uitstalie-fwk-core:
   en: 912153b9c4e78340
   zh: 6529929067f37e2e
 /deepseek-ai-dsh-uitstalie-fwk-core/summary:
-  en: 2e2d9c87d635cf74
-  zh: 8e1f1d710a3929d5
+  en: 72cf570fcff56461
+  zh: 617dba0846f53715
 /deepseek-ai-dsh-uitstalie-fwk-core/table-of-contents:
   en: 4e53164159b5ce41
   zh: b3e6d297c728dca9
 /deepseek-ai-dsh-uitstalie-fwk-core/use-this-package:
-  en: dd7f1def195b9d3c
-  zh: f2ee50e7307af721
+  en: 34a4ed41aa7e7bd7
+  zh: 36123cb6191794bd
 /deepseek-ai-dsh-uitstalie-fwk-core/model-experience:
   en: 79ac8df6be6f9a08
   zh: a56513eee66e644c

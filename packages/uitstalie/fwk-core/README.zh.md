@@ -1,5 +1,5 @@
 ---
-description: "FWK core 自研内置插件 bundle：通用贡献组织者、doctor 只读诊断、.dsh 存储、rules 工具、rules 侧栏入口与存储配置。"
+description: "FWK core: 贡献管理、只读诊断、工作区刷新、.dsh 存储、规则与技能。"
 kind: "package-bundle"
 ---
 
@@ -9,7 +9,7 @@ kind: "package-bundle"
 
 ## 概述
 
-`@deepseek-ai/dsh-uitstalie-fwk-core` 是合并后的 FWK core 自研内置插件 bundle。它的补丁把 `dafeiyu`、`doctor`、`refresh`、`ui-dafeiyu`、`system-environment`、`store-atom`、`tool-dsh-store`、`ui-tool-dsh-store` 与 `agent-instructions-plus` 九个内部插件行作为一个可移除 bundle 插入；随包携带的 `refresh-core` 包保留给 memory bundle 的 `refresh_global`，FWK `refresh` 工具不依赖它。该 bundle 没有自研 `dsh.bundle.requires` 依赖边，并在源码 tarball 内携带这些包。Web 与 Desktop profile 默认安装并选中它；Headless、ACP 与 SDK 不默认安装。它的插件页只是 `.dsh` 存储设置与规则浏览器的外壳，没有能力列表或组织者开关。
+`@deepseek-ai/dsh-uitstalie-fwk-core` 是合并后的 FWK core 自研内置插件 bundle。它的补丁把 `dafeiyu`、`doctor`、`refresh`、`ui-dafeiyu`、`system-environment`、`store-atom`、`tool-dsh-store` 与 `agent-instructions-plus` 八个内部插件行作为一个可移除 bundle 插入；随包携带的 `refresh-core` 包保留给 memory bundle 的 `refresh_global`，FWK `refresh` 工具不依赖它。该 bundle 没有自研 `dsh.bundle.requires` 依赖边，并在源码 tarball 内携带这些包。Web 与 Desktop profile 默认安装并选中它；Headless、ACP 与 SDK 不默认安装。
 
 ## 目录
 
@@ -25,7 +25,7 @@ kind: "package-bundle"
 
 该 bundle 声明 `dsh.bundle.patch`，不声明 `dsh.bundle.cleanup` 项。`.dsh` 规则、skills、projects、工作区记录、会话与用户项目文件都是共享用户数据，不是 bundle 自有清理路径；移除从不提供删除它们，唯一可选清理项是 profile 自有的 tarball 副本。
 
-`dafeiyu` 是无功能门、无配置的通用贡献组织者。每个功能的主开关是 Plugins 页上它自己的插件行或它自己的插件设置；提供方按自己的配置与生命周期注册、撤销通用贡献（提示词段、提示词变量、工具、agent 或回合钩子、disposer 与作用域）。组织者拥有宿主层中立的 `name` 提示词变量（`an AI agent`）与按 agent 的 `promptVariables` 接口点，因此其他所有自研 bundle 都可以依赖 FWK core 获得 prompt 提供方接线，而无需改动 core 包。`doctor` 通过同一只读诊断核心注册 `doctor` 工具与 `/doctor` 命令；两个入口随 bundle 启停而撤下与恢复。原能力页以 `@deepseek-ai/dsh-uitstalie-fwk-core` 为键注册 `plugins.bundle.config`，现在只渲染 `fwkCore.dsh` 子 slot；`ui-tool-dsh-store` 通过该 slot 贡献 `.dsh` 存储设置（`store-atom.ensureRoot`、`tool-dsh-store.indexRoot`）与只读工作区规则浏览器，功能插件之间不需要运行时导入。不再保留独立的 `uitstalie-dsh` bundle、页面或依赖边。
+`dafeiyu` 是无功能门、无配置的通用贡献组织者。每个功能的主开关是 Plugins 页上它自己的插件行或它自己的插件设置；提供方按自己的配置与生命周期注册、撤销通用贡献（提示词段、提示词变量、工具、agent 或回合钩子、disposer 与作用域）。组织者拥有宿主层中立的 `name` 提示词变量（`an AI agent`）与按 agent 的 `promptVariables` 接口点，因此其他所有自研 bundle 都可以依赖 FWK core 获得 prompt 提供方接线，而无需改动 core 包。`doctor` 通过同一只读诊断核心注册 `doctor` 工具与 `/doctor` 命令；两个入口随 bundle 启停而撤下与恢复。`ui-dafeiyu` 提供 FWK 和大肥鱼插件目录。
 
 `refresh` 注册 FWK 拥有的 `refresh` 工具，作为提供 `list`、`help` 与校验项路由的只读校验外壳，并带内置 `project_overview` 校验项：用 P1-P9 lint 与链接目标存在性探测校验 `AGENTS.md` 与 `.dsh/workspace/index.md`，只返回 `status` 与 `message`，绝不生成或修改文档，也不读写 `.dsh/state.json`。工具、校验项注册服务与注册随 bundle 行的加载/卸载生命周期存在或撤下。`doctor` 保持不变且只读，从不调用 refresh。refresh 没有 UI、斜杠命令、RPC 或确认卡片，也没有自动清理钩子。
 

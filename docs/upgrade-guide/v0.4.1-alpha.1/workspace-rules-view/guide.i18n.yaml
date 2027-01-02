@@ -1,0 +1,16 @@
+# Bilingual-pair consistency record for guide.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write docs/upgrade-guide/v0.4.1-alpha.1/workspace-rules-view/guide.md
+/:
+  en: 19a1f37192615124
+  zh: 22557b2fc71e1e7c
+/workspace-rules-viewer-removal:
+  en: 6cfaabd873715b9e
+  zh: 4bf8ed3fc0953196
+/workspace-rules-viewer-removal/change:
+  en: b6630f8e5d0fc5e4
+  zh: e903538d42b0b619
+/workspace-rules-viewer-removal/migration:
+  en: d1b601899c774ba6
+  zh: 66a6dd9300e2a9c3

@@ -9,7 +9,7 @@ kind: "package-reference"
 
 ## 概述
 
-`store-atom` 拥有 `ctx.dshStore` 背后的 `.dsh` 存储：项目根发现、路径围栏、存储操作、`rules`、`skills` 与 `projects` 命名空间作者校验，以及按会话的沙箱门。它只认两个根：`$DSH_HOME`（`global`）与 `<projectRoot>/.dsh`（`workspace`）。**存储写默认条件写：** 创建走 `createIfAbsent`，替换必须携带观察到的 `expected` 版本，文件删除也必须携带观察到的版本，无条件覆盖不是受支持路径。领域工具与侧边栏 Remote 复用本接口。
+`store-atom` 拥有 `ctx.dshStore` 背后的 `.dsh` 存储：项目根发现、路径围栏、存储操作、`rules`、`skills` 与 `projects` 命名空间作者校验，以及按会话的沙箱门。它只认两个根：`$DSH_HOME`（`global`）与 `<projectRoot>/.dsh`（`workspace`）。**存储写默认条件写：** 创建走 `createIfAbsent`，替换必须携带观察到的 `expected` 版本，文件删除也必须携带观察到的版本，无条件覆盖不是受支持路径。领域工具 复用本接口。
 
 它提供 `ctx.dshStore`，自身没有模型面。分支组合层在 `web-app` 里把它挂在消费它的工具行之前；消费方声明 `inject: ['dshStore']`。
 
@@ -67,7 +67,7 @@ const globalWrite = await ctx.dshStore.writeObserved(session, 'personality/PERSO
 - `src/namespaces.ts`：`rules/**`、`skills/**` 与 `projects/**` 的作者校验，以及保留给 memory 能力的 `memory` 区域（产物发布会拒绝它）。
 - `src/policy.ts`：解析会话的沙箱策略，并对 `read-only` 会话的变更抛出共享拒绝标记。
 - `src/rules.ts`：`.dsh/rules/**` 的工作区规则发现（路径顺序、按去空白内容去重、逐文件上限、集合 digest）。atom 自己的重复校验与指令加载器共用同一份扫描，因此 atom 拥有 rules 区域，却不依赖指令 provider。
-- `src/store-ops.ts`：服务与 Remote 共用的文件系统操作。
+- `src/store-ops.ts`：服务使用的文件系统操作。
 - 命名空间校验与文件系统操作由 `src/namespaces.ts` 和 `src/service.ts` 负责。
 
 `projects/**` 只接受 `projects/terms.md`、`projects/decisions.md`、`projects/state.md` 与 `projects/outputs.md`。`terms.md` 必须以固定头开始，只允许标题、空行与符合既定格式的条目行，且至多 200 条。每份生成投影以固定投影头开始，后接一行摘要行，其 12 位十六进制 `body-sha256` 必须与后面的正文一致。模块导出 `isProjectsPath`、`PROJECTS_DIRECTORY`、`PROJECT_DOCUMENT_NAMES`、`PROJECTS_NAMESPACE_PATTERN`、`TERMS_DOCUMENT_HEADER`、`TERMS_ENTRY_PATTERN`、`MAX_TERMS_ENTRIES`、`PROJECTION_HEADERS`、`projectionBodyDigest` 与 `renderProjectionDocument`，以及 `ProjectDocumentName` 与 `ProjectionDocumentName` 两个类型。
@@ -103,6 +103,6 @@ const globalWrite = await ctx.dshStore.writeObserved(session, 'personality/PERSO
 <details>
 <summary>维护者工作上下文：点击展开</summary>
 
-本包从 `@deepseek-ai/dsh-tool-dsh-store` 抽出，让存储实现被复用，而不是从工具包导入。面向模型的领域工具与 Remote 留在工具包里作为消费方。
+本包从 `@deepseek-ai/dsh-tool-dsh-store` 抽出，让存储实现被复用，而不是从工具包导入。面向模型的领域工具留在工具包里作为消费方。
 
 </details>

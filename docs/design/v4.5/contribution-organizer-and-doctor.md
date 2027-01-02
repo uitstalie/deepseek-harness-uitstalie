@@ -40,7 +40,7 @@ Feature commands stay owned by their plugin and start and stop with the same plu
 
 ### FWK core page
 
-`ui-dafeiyu` contributes only the `plugins.bundle.config` page shell for `@deepseek-ai/dsh-uitstalie-fwk-core` and declares the `fwkCore.dsh` child slot. The page renders no capability list, status list, toggle, organizer form, or provider settings link. `ui-tool-dsh-store` still contributes the `.dsh` settings (`store-atom.ensureRoot`, `tool-dsh-store.indexRoot`) and the read-only workspace rules browser through that slot, so the `.dsh` settings and rules browsing remain available.
+`ui-dafeiyu` registers the FWK and Dafeiyu catalogs on the Plugins page. Installed bundles use the standard detail page. Missing bundles offer an install action.
 
 ### Read-only doctor
 

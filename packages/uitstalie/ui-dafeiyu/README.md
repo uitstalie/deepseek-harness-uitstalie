@@ -1,5 +1,5 @@
 ---
-description: "The FWK core bundle page shell hosting the .dsh rules and store configuration section; it renders no capability list, status list, or organizer switch."
+description: "FWK and Dafeiyu plugin catalogs."
 kind: "package-reference"
 ---
 
@@ -9,7 +9,7 @@ English | [中文](README.zh.md)
 
 ## Summary
 
-`dsh-client-ui-dafeiyu` contributes the FWK core bundle page to `plugins.bundle.config` and declares its `fwkCore.dsh` child slot. The page renders only that child slot, where `ui-tool-dsh-store` contributes the `.dsh` rules browser and store configuration. It renders no capability list, status list, enable switch, organizer form, or provider settings link: each plugin is enabled and disabled from the Plugins page, and each plugin's own options are on its own plugin page.
+`ui-dafeiyu` lists built-in bundles in the FWK and Dafeiyu sections of the Plugins page.
 
 ## Table of Contents
 
@@ -20,11 +20,11 @@ English | [中文](README.zh.md)
 
 ## Use this package
 
-The browser plugin requires `slots` and contributes `CoreBundlePage` under the key `@deepseek-ai/dsh-uitstalie-fwk-core` with the `fwkCore.dsh` child slot. `ui-tool-dsh-store` registers into that slot independently; the page has no runtime import from it and no provider navigation. Disabling or removing the plugin's row withdraws the page registration with the fiber.
+Select an installed bundle to open its standard detail page. For a missing bundle, select Install to open the installation dialog.
 
 ## Understand the implementation
 
-`src/client/index.ts` registers the `plugins.bundle.config` page through the slot registry and declares the `fwkCore.dsh` child slot. `src/client/CoreBundlePage.tsx` renders the page container and `renderSlot('fwkCore.dsh', {})`. `src/section.ts` holds the shared bundle and slot names. The package has no Remote namespace, no config form, no locale dictionary, and no capability status store.
+`src/client/index.ts` registers both catalogs with `pluginSections` and their install views with `plugins.section.detail`. Cordis withdraws the registrations when the plugin stops.
 
 ## Model Experience
 
@@ -32,7 +32,7 @@ The browser plugin requires `slots` and contributes `CoreBundlePage` under the k
 
 #### What the model sees
 
-Nothing. The `CoreBundlePage` settings shell registers no tool, prompt section, context source, or session message, and it never writes the session.
+The catalogs registered through `pluginSections` add no tools, prompt sections or session messages.
 
 #### Token effect
 
@@ -44,7 +44,7 @@ No KV-cache prefix effect.
 
 ## Known Limitations and Deferred Work
 
-- **Only the `.dsh` section is hosted** — the page exists for the `.dsh` rules and store configuration; other feature settings live on their own bundle pages, and plugin enablement lives on the Plugins page.
+- Installation uses the local package supplied by the running Host.
 
 <a id="dev-note"></a>
 ### Dev Note
@@ -52,6 +52,6 @@ No KV-cache prefix effect.
 <details>
 <summary>Working context for maintainers — click to expand</summary>
 
-The page owns only the slot-based shell. The `.dsh` section and each feature's settings stay in their own packages.
+`src/client/bundled-plugin-catalog.tsx` defines the membership and order of each catalog.
 
 </details>

@@ -343,7 +343,6 @@ const SENTENCE_MODEL_EXPERIENCE: Readonly<Record<string, SentenceContract>> = {
   'packages/uitstalie/ui-memory': { kind: 'none', reason: 'The settings page edits the memory row volatile fields; the memory provider owns every prompt section, tool schema, and memory write.' },
   'packages/uitstalie/ui-personality': { kind: 'none', reason: 'The settings pages edit output-style and writing-rules files through the personality Remote; the personality provider owns every prompt section and tool.' },
   'packages/uitstalie/ui-models-dev': { kind: 'none', reason: 'The browser settings section edits catalog-backed routes; the host services that register and serve them own every model-visible effect.' },
-  'packages/uitstalie/ui-tool-dsh-store': { kind: 'none', reason: 'The sidebar panel reads workspace rules through the store Remote namespace and writes nothing.' },
 }
 
 interface Failure {

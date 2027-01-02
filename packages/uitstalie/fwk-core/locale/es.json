@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "FWK core",
-    "description": "Lista de capacidades, reglas y configuración de .dsh, y acceso a reglas del espacio de trabajo."
+    "description": "Gestión de contribuciones, diagnóstico, actualización del espacio de trabajo, almacenamiento .dsh, reglas y habilidades"
   }
 }

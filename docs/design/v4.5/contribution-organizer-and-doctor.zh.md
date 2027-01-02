@@ -40,7 +40,7 @@
 
 ### FWK core 页面
 
-`ui-dafeiyu` 只为 `@deepseek-ai/dsh-uitstalie-fwk-core` 贡献 `plugins.bundle.config` 页面外壳，并声明 `fwkCore.dsh` 子 slot。页面不渲染能力列表、状态列表、开关、组织者表单或提供方设置链接。`ui-tool-dsh-store` 仍通过该 slot 贡献 `.dsh` 设置（`store-atom.ensureRoot`、`tool-dsh-store.indexRoot`）与只读工作区规则浏览器，因此 `.dsh` 设置与规则浏览保持可用。
+`ui-dafeiyu` 在插件页注册 FWK 和大肥鱼两个目录。已安装的插件包使用标准详情页，未安装的插件包显示安装入口。
 
 ### 只读 doctor
 

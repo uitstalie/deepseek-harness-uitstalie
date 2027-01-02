@@ -3,14 +3,14 @@
 # After editing either side, bring the other along and re-record with:
 #   pnpm run verify-translation-pairing --write packages/uitstalie/tool-dsh-store/README.md
 /:
-  en: 0a4f42b5510afa78
-  zh: 9f7404b48c1c9635
+  en: 1e4a86d33a056187
+  zh: 92863cdf7d71246f
 /deepseek-ai-dsh-tool-dsh-store:
   en: 1821d1628f167bdb
   zh: d11dc28046b7206a
 /deepseek-ai-dsh-tool-dsh-store/summary:
-  en: 54d03920446ee38e
-  zh: 807982e1b0b60cca
+  en: f207241a2c300615
+  zh: e11991f595701b87
 /deepseek-ai-dsh-tool-dsh-store/table-of-contents:
   en: 76368b6b1da79c80
   zh: 52384aee991ac542
@@ -21,11 +21,11 @@
   en: 44f9c8de835af0fd
   zh: c2c286c71ee901a6
 /deepseek-ai-dsh-tool-dsh-store/use-this-package/what-the-tool-does:
-  en: 3effc6eb1d391d5d
-  zh: 386bf1ffb7b9c3bb
+  en: 01ad63e868bf351b
+  zh: 6b5080067b8cacaa
 /deepseek-ai-dsh-tool-dsh-store/use-this-package/model-capabilities:
-  en: 906035672fd22e0f
-  zh: c92fb70e236a4f4c
+  en: ae139967423cc1ee
+  zh: ab12235eb9412b53
 /deepseek-ai-dsh-tool-dsh-store/use-this-package/paths-are-validated-before-they-are-used:
   en: 50e775592f9dd94b
   zh: c6b11a0edd2c92cf
@@ -36,8 +36,8 @@
   en: caacfa2f470da3a3
   zh: f91c32a0e1634095
 /deepseek-ai-dsh-tool-dsh-store/understand-the-implementation:
-  en: 0ecb1420fdd1e71f
-  zh: 92bc14ed52794504
+  en: 954f843d8bdc57c9
+  zh: 6c6ee37a5a5efce9
 /deepseek-ai-dsh-tool-dsh-store/model-experience:
   en: 215e7ba838619b7b
   zh: a311da3843709f90
@@ -45,11 +45,11 @@
   en: acaa26bce69ab3db
   zh: f62328a167cd936c
 /deepseek-ai-dsh-tool-dsh-store/model-experience/workspace-store-tool/what-the-model-sees:
-  en: c5b397db6f6b1bc8
-  zh: 30a195aeb7009185
+  en: f1efb2467f47d522
+  zh: ecdd7036740a41ae
 /deepseek-ai-dsh-tool-dsh-store/model-experience/workspace-store-tool/token-effect:
-  en: 8e55d3b9e5ab296c
-  zh: c21157e73153ae20
+  en: 875fa32184e6f817
+  zh: 7f16c6049388aaf2
 /deepseek-ai-dsh-tool-dsh-store/model-experience/workspace-store-tool/kv-cache-effect:
   en: 9b2e5dd487872860
   zh: daa3e477eb17847c

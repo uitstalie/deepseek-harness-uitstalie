@@ -1,5 +1,5 @@
 ---
-description: "面向模型的 .dsh 领域工具（manage_rules、manage_skills 与 workspace_index）与只读侧边栏 Remote，驱动存储原子包提供的 dshStore 服务。"
+description: "工作区 .dsh 规则与技能管理工具。"
 kind: "package-reference"
 ---
 
@@ -9,7 +9,7 @@ kind: "package-reference"
 
 ## 概述
 
-`dsh-tool-dsh-store` 是工作区 `.dsh` 目录（项目规则、技能与运行时快照）的模型面与侧边栏面。其实现位于 [`@deepseek-ai/dsh-store-atom`](../store-atom/README.zh.md)。插件行启用期间，它注册三条通用 dafeiyu 贡献：`store.rules`（`manage_rules`）、`store.skills`（`manage_skills`）与 `store.index`（`workspace_index`）；卸载该行撤下三者，重新加载恢复。前两者拥有各自的 `.dsh` 命名空间；`workspace_index` 拥有其 `indexRoot`（默认 `$DSH_HOME`）下生成的 `index.md`、`structure.md` 与当前工作区 `AGENTS.md` 中的指针块。Web 侧边栏使用的 `remote.dshStore` 保持独立。
+`tool-dsh-store` 通过 [`store-atom`](../store-atom/README.zh.md) 读写工作区规则和技能。启用插件时，`store.rules` 注册 `manage_rules`，`store.skills` 注册 `manage_skills`。停用插件会撤销两项注册。
 
 ## 目录
 
@@ -30,9 +30,9 @@ kind: "package-reference"
 
 ### 工具做什么
 
-三个工具覆盖 `.dsh` 模型面。`manage_rules` 作用于 `.dsh/rules/`，`manage_skills` 作用于 `.dsh/skills/`；二者都接收 `list`、`read`、`write` 或 `delete` 的 `action` 以及相对 `.dsh` 的路径，写操作须以 `expect: create` 或 `expect: replace` 声明预期。每次写都经过存储原子的领域原子：创建走 `createIfAbsent`，替换先读取文件版本再走 `replaceIfVersion`，删除使用观察到的版本走 `deleteFile`；校验、查重（规则去空白正文、技能声明的名称）与按根串行化都在这些原子内完成。规则写入必须指定 `rules/` 下的 Markdown 文件、携带非空正文，且不得与其他规则文件的去空白正文重复。技能写入必须指定 `skills/<name>.md` 或 `skills/<name>/SKILL.md`，并携带含 `name` 与非空 `description` 的 YAML frontmatter；路径名必须与 frontmatter 的 `name` 一致。两个工具都拒绝自己命名空间之外的路径，包括 `.dsh/memory`。通用 `write` / `edit` / `apply_patch` / `str_replace_editor` 工具以及原始 `ctx.fs` 对 `.dsh/rules` 或 `.dsh/skills` 的变更会在写入边界被拒绝，并指向这两个工具；读取与其他 `.dsh` 路径不受影响。
+`manage_rules` 作用于 `.dsh/rules/`，`manage_skills` 作用于 `.dsh/skills/`；二者都接收 `list`、`read`、`write` 或 `delete` 的 `action` 以及相对 `.dsh` 的路径，写操作须以 `expect: create` 或 `expect: replace` 声明预期。每次写都经过存储原子的领域原子：创建走 `createIfAbsent`，替换先读取文件版本再走 `replaceIfVersion`，删除使用观察到的版本走 `deleteFile`；校验、查重（规则去空白正文、技能声明的名称）与按根串行化都在这些原子内完成。规则写入必须指定 `rules/` 下的 Markdown 文件、携带非空正文，且不得与其他规则文件的去空白正文重复。技能写入必须指定 `skills/<name>.md` 或 `skills/<name>/SKILL.md`，并携带含 `name` 与非空 `description` 的 YAML frontmatter；路径名必须与 frontmatter 的 `name` 一致。两个工具都拒绝自己命名空间之外的路径，包括 `.dsh/memory`。通用 `write` / `edit` / `apply_patch` / `str_replace_editor` 工具以及原始 `ctx.fs` 对 `.dsh/rules` 或 `.dsh/skills` 的变更会在写入边界被拒绝，并指向这两个工具；读取与其他 `.dsh` 路径不受影响。
 
-`workspace_index` 接收必填的 `action`（`status`、`refresh` 或 `check`）、可选的 `scope`（`global`、`workspace` 或 `all`，默认 `all`）、用于 `refresh` 的可选 `dryRun`，以及用于列表上限的可选 `maxEntries`。它没有 `path` 参数：目标固定相对工具的 `indexRoot` 配置（默认存储的 `$DSH_HOME`）与调用工作区的 `AGENTS.md`。`refresh` 在写入任何索引、structure 或 `AGENTS.md` 标记之前先构建并校验完整模型（注册表、同级目录发现、工作区扫描与标记），再只通过带守卫的原子文件系统写入（`createIfAbsent` 或带观察版本的 `replaceIfVersion`）先写 structure 后写全局 index，并返回行变更计数与显式截断记录。`global` 只写索引；`workspace` 只写当前工作区的 structure 与 `AGENTS.md` 块；`all` 两者都写。任何 refresh 都不写其他工作区的 structure：跨工作区写入 structure 的请求以 `WORKSPACE_INDEX_SCOPE_INVALID` 拒绝。`AGENTS.md` 块重复、嵌套或不成对会让每次 refresh 在写入任何内容之前以 `WORKSPACE_INDEX_MARKER_INVALID` 中止。`workspaceRegistry` 服务未挂载才视为空注册表；服务存在而 `list()` 抛错时，所有动作都以 `WORKSPACE_INDEX_REGISTRY_FAILED` 失败，注册表或必需扫描失败会让 `refresh` 与 `dryRun` 以 `WORKSPACE_INDEX_MODEL_INCOMPLETE` 失败，而不是发布空索引或部分索引。
+索引实现未注册为模型工具。`workspace_index` 接收必填的 `action`（`status`、`refresh` 或 `check`）、可选的 `scope`（`global`、`workspace` 或 `all`，默认 `all`）、用于 `refresh` 的可选 `dryRun`，以及用于列表上限的可选 `maxEntries`。它没有 `path` 参数：目标固定相对工具的 `indexRoot` 配置（默认存储的 `$DSH_HOME`）与调用工作区的 `AGENTS.md`。`refresh` 在写入任何索引、structure 或 `AGENTS.md` 标记之前先构建并校验完整模型（注册表、同级目录发现、工作区扫描与标记），再只通过带守卫的原子文件系统写入（`createIfAbsent` 或带观察版本的 `replaceIfVersion`）先写 structure 后写全局 index，并返回行变更计数与显式截断记录。`global` 只写索引；`workspace` 只写当前工作区的 structure 与 `AGENTS.md` 块；`all` 两者都写。任何 refresh 都不写其他工作区的 structure：跨工作区写入 structure 的请求以 `WORKSPACE_INDEX_SCOPE_INVALID` 拒绝。`AGENTS.md` 块重复、嵌套或不成对会让每次 refresh 在写入任何内容之前以 `WORKSPACE_INDEX_MARKER_INVALID` 中止。`workspaceRegistry` 服务未挂载才视为空注册表；服务存在而 `list()` 抛错时，所有动作都以 `WORKSPACE_INDEX_REGISTRY_FAILED` 失败，注册表或必需扫描失败会让 `refresh` 与 `dryRun` 以 `WORKSPACE_INDEX_MODEL_INCOMPLETE` 失败，而不是发布空索引或部分索引。
 
 ### 模型能力
 
@@ -40,9 +40,8 @@ kind: "package-reference"
 |---|---|---|---|
 | `store.rules` | `manage_rules` | 启用 | `.dsh/rules/` 上的规则领域工具 |
 | `store.skills` | `manage_skills` | 启用 | `.dsh/skills/` 上的技能领域工具 |
-| `store.index` | `workspace_index` | 启用 | 全局索引、当前工作区结构与 `AGENTS.md` 指针块 |
 
-租约分类按 action 决定：`manage_rules` 与 `manage_skills` 的 `list`/`read` 属于读类，`workspace_index` 的 `status`/`check` 属于读类；变更动作（`write`/`delete` 与 `refresh`）属于写类。
+`list` 和 `read` 读取文件，`write` 和 `delete` 修改文件。
 
 ### 路径先校验再使用
 
@@ -76,7 +75,7 @@ kind: "package-reference"
 <details>
 <summary>实现细节：点击展开</summary>
 
-路径层、存储操作、命名空间撰写校验、策略门禁与 `dshStore` 服务都位于 [`@deepseek-ai/dsh-store-atom`](../store-atom/README.zh.md)，由该包的 README 记录；本包保留领域工具与 Remote。`src/rules.ts` 与 `src/skills.ts` 构建 `manage_rules` 与 `manage_skills`，各自限定在自己的命名空间。`src/index-tool.ts` 在 `src/workspace-index.ts`（标记解析、工作区发现、扫描、校验、带守卫的原子写）之上构建 `workspace_index`；`src/render/index.ts` 与 `src/render/structure.ts` 是两份生成文档的纯渲染/解析器。`src/remote.ts` 是侧边栏使用的只读 Remote 命名空间：因为工作区行可能还没有会话，它按**工作区根**寻址；读取前先拿宿主的工作区注册表核对该根；它的列表就是指令加载器自己的保留集合，因此面板显示的正是进入模型的那一组。`src/index.ts` 注入 `ctx.dafeiyu`、`ctx.dshStore`、`ctx.tools` 与 `ctx.fs`，以 `minRole: 'agent'` 向 `ctx.dafeiyu` 注册三条通用贡献并挂载 Remote；`workspace_index` 在组合提供 `ctx.workspaceRegistry` 时也读取它。注册的贡献为组织者接线的 agent 与 super 调用方暴露工具；插件行是唯一启用开关。
+`src/api.ts` 把 `src/rules.ts` 和 `src/skills.ts` 定义的工具注册到 `ctx.dafeiyu`，两者的最低角色均为 `agent`。`src/workspace-index.ts` 负责项目索引的扫描和校验。
 
 </details>
 
@@ -89,11 +88,11 @@ kind: "package-reference"
 
 #### 模型看到的内容
 
-模型看到三个工具。`manage_rules` 与 `manage_skills` 各带必填的 `action`（取 `list`、`read`、`write` 或 `delete`）、在动作指名目标时相对 `.dsh` 的 `path`、`write` 用的 `text`，以及 `write` 用的 `expect`（`create` 或 `replace`）。规则的列表渲染为 `- .dsh/rules/api.md (24 bytes)`，规则读取打印 `.dsh/rules/api.md:` 后接正文，写入回答 `Created file .dsh/rules/api.md.` 或 `Replaced file .dsh/rules/api.md.`，删除回答 `Deleted file .dsh/rules/api.md.`，读取不存在的规则回答 `Not found: .dsh/rules/absent.md.`；技能工具渲染同样的形态，但不带字节数。`workspace_index` 接收必填的 `action`（`status` / `refresh` / `check`）与可选的 `scope`、`dryRun`、`maxEntries`；结果渲染为一行紧凑标题、逐文件变更/状态行以及 `[code] path: message` 问题行，其 `presentCall` 卡片为 `workspace index: <action>`。
+模型看到两个工具。`manage_rules` 与 `manage_skills` 各带必填的 `action`（取 `list`、`read`、`write` 或 `delete`）、在动作指名目标时相对 `.dsh` 的 `path`、`write` 用的 `text`，以及 `write` 用的 `expect`（`create` 或 `replace`）。规则的列表渲染为 `- .dsh/rules/api.md (24 bytes)`，规则读取打印 `.dsh/rules/api.md:` 后接正文，写入回答 `Created file .dsh/rules/api.md.` 或 `Replaced file .dsh/rules/api.md.`，删除回答 `Deleted file .dsh/rules/api.md.`，读取不存在的规则回答 `Not found: .dsh/rules/absent.md.`；技能工具渲染同样的形态，但不带字节数。
 
 #### Token 影响
 
-工具可见时每次请求都有固定的 schema 开销。结果本身很小：列表随匹配文件数量增长，读取返回该文件的完整正文；`workspace_index` 返回计数、头部与有界问题清单，截断行保留完整清单坐标。生成文件本身受配置的列表上限约束。
+每次请求携带可见工具的定义。列表长度随文件数增长，读取操作返回整个文件。
 
 #### KV Cache 影响
 

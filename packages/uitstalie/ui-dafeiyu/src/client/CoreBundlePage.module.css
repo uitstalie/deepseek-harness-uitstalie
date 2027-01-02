@@ -1,8 +1,0 @@
-/* FWK core plugin page: capabilities and .dsh configuration stack with consistent spacing. */
-
-.page {
-  display: flex;
-  flex-direction: column;
-  gap: 24px;
-  max-width: 760px;
-}

@@ -7,7 +7,6 @@
   },
   "include": [
     "src/client",
-    "src/section.ts",
     "src/css-modules.d.ts"
   ],
   "references": [

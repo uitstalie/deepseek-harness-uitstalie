@@ -1,5 +1,5 @@
 ---
-description: "The .dsh domain tools (manage_rules, manage_skills, and workspace_index) and the read-only sidebar Remote over the store atom's dshStore service."
+description: "Workspace rule and skill management tools over the .dsh store."
 kind: "package-reference"
 ---
 
@@ -9,7 +9,7 @@ English | [中文](README.zh.md)
 
 ## Summary
 
-`dsh-tool-dsh-store` is the model-facing and sidebar surface over a workspace's `.dsh` directory (project rules, skills, and runtime snapshots). Its implementation lives in [`@deepseek-ai/dsh-store-atom`](../store-atom/README.md). While its plugin row is enabled, it registers three generic dafeiyu contributions: `store.rules` (`manage_rules`), `store.skills` (`manage_skills`), and `store.index` (`workspace_index`); unloading the row withdraws all three and loading it restores them. The first two own their `.dsh` namespaces; `workspace_index` owns generated `index.md` and `structure.md` under its `indexRoot` (default `$DSH_HOME`) and the current workspace's `AGENTS.md` pointer block. `remote.dshStore` for the Web sidebar stays separate.
+`tool-dsh-store` reads and writes workspace rules and skills through [`store-atom`](../store-atom/README.md). The `store.rules` and `store.skills` contributions register `manage_rules` and `manage_skills` respectively. Disabling the plugin withdraws both contributions.
 
 ## Table of Contents
 
@@ -30,9 +30,9 @@ English | [中文](README.zh.md)
 
 ### What the tool does
 
-Three tools cover the `.dsh` model surface. `manage_rules` operates on `.dsh/rules/` and `manage_skills` operates on `.dsh/skills/`; both take an `action` of `list`, `read`, `write`, or `delete` and a path relative to `.dsh`, and a write states its expectation as `expect: create` or `expect: replace`. Every write goes through the store atom's domain atoms: create uses `createIfAbsent`, replace reads the file version and uses `replaceIfVersion`, and delete uses the observed version with `deleteFile`; validation, duplicate refusal (trimmed rule text; declared skill name), and per-root serialization run inside those atoms. A rule write must name a Markdown file under `rules/`, carry non-empty text, and not repeat the trimmed text of another rule file. A skill write must name `skills/<name>.md` or `skills/<name>/SKILL.md` and carry YAML frontmatter with `name` and a non-empty `description`; the path name must match the frontmatter `name`. Both tools refuse a path outside their own namespace, including `.dsh/memory`. Generic `write` / `edit` / `apply_patch` / `str_replace_editor` tools and raw `ctx.fs` mutations that target `.dsh/rules` or `.dsh/skills` are refused at the write boundary and pointed at these two tools; reads and other `.dsh` paths stay unaffected.
+`manage_rules` operates on `.dsh/rules/` and `manage_skills` operates on `.dsh/skills/`; both take an `action` of `list`, `read`, `write`, or `delete` and a path relative to `.dsh`, and a write states its expectation as `expect: create` or `expect: replace`. Every write goes through the store atom's domain atoms: create uses `createIfAbsent`, replace reads the file version and uses `replaceIfVersion`, and delete uses the observed version with `deleteFile`; validation, duplicate refusal (trimmed rule text; declared skill name), and per-root serialization run inside those atoms. A rule write must name a Markdown file under `rules/`, carry non-empty text, and not repeat the trimmed text of another rule file. A skill write must name `skills/<name>.md` or `skills/<name>/SKILL.md` and carry YAML frontmatter with `name` and a non-empty `description`; the path name must match the frontmatter `name`. Both tools refuse a path outside their own namespace, including `.dsh/memory`. Generic `write` / `edit` / `apply_patch` / `str_replace_editor` tools and raw `ctx.fs` mutations that target `.dsh/rules` or `.dsh/skills` are refused at the write boundary and pointed at these two tools; reads and other `.dsh` paths stay unaffected.
 
-`workspace_index` takes a required `action` of `status`, `refresh`, or `check`, an optional `scope` (`global`, `workspace`, or `all`, default `all`), optional `dryRun` for `refresh`, and optional `maxEntries` for list caps. It has no `path` parameter: targets are fixed relative to the tool's `indexRoot` configuration (default the store's `$DSH_HOME`) and the calling workspace's `AGENTS.md`. `refresh` builds and validates the complete model (registry, sibling discovery, workspace scan, and marker) before writing any index, structure, or `AGENTS.md` marker, writes structures before the global index only through guarded atomic filesystem writes (`createIfAbsent` or `replaceIfVersion` with the observed version), and returns line-change counts plus explicit truncation records. `global` targets only the index; `workspace` targets only the current workspace's structure and `AGENTS.md` block; `all` writes both. No refresh writes another workspace's structure: a cross-workspace structure request is refused with `WORKSPACE_INDEX_SCOPE_INVALID`. A duplicate, nested, or unpaired `AGENTS.md` block aborts every refresh with `WORKSPACE_INDEX_MARKER_INVALID` before anything is written. A missing `workspaceRegistry` service means an empty registry; a mounted registry whose `list()` throws fails every action with `WORKSPACE_INDEX_REGISTRY_FAILED`, and a failed registry or required scan fails `refresh` and `dryRun` with `WORKSPACE_INDEX_MODEL_INCOMPLETE` instead of publishing an empty or partial index.
+The index implementation is not registered as a model tool. `workspace_index` takes a required `action` of `status`, `refresh`, or `check`, an optional `scope` (`global`, `workspace`, or `all`, default `all`), optional `dryRun` for `refresh`, and optional `maxEntries` for list caps. It has no `path` parameter: targets are fixed relative to the tool's `indexRoot` configuration (default the store's `$DSH_HOME`) and the calling workspace's `AGENTS.md`. `refresh` builds and validates the complete model (registry, sibling discovery, workspace scan, and marker) before writing any index, structure, or `AGENTS.md` marker, writes structures before the global index only through guarded atomic filesystem writes (`createIfAbsent` or `replaceIfVersion` with the observed version), and returns line-change counts plus explicit truncation records. `global` targets only the index; `workspace` targets only the current workspace's structure and `AGENTS.md` block; `all` writes both. No refresh writes another workspace's structure: a cross-workspace structure request is refused with `WORKSPACE_INDEX_SCOPE_INVALID`. A duplicate, nested, or unpaired `AGENTS.md` block aborts every refresh with `WORKSPACE_INDEX_MARKER_INVALID` before anything is written. A missing `workspaceRegistry` service means an empty registry; a mounted registry whose `list()` throws fails every action with `WORKSPACE_INDEX_REGISTRY_FAILED`, and a failed registry or required scan fails `refresh` and `dryRun` with `WORKSPACE_INDEX_MODEL_INCOMPLETE` instead of publishing an empty or partial index.
 
 ### Model capabilities
 
@@ -40,9 +40,8 @@ Three tools cover the `.dsh` model surface. `manage_rules` operates on `.dsh/rul
 |---|---|---|---|
 | `store.rules` | `manage_rules` | enabled | Rules domain tool over `.dsh/rules/` |
 | `store.skills` | `manage_skills` | enabled | Skills domain tool over `.dsh/skills/` |
-| `store.index` | `workspace_index` | enabled | Global index, current-workspace structure, and AGENTS.md pointer block |
 
-Lease classification is action-scoped: `list`/`read` for `manage_rules` and `manage_skills` are read-class; `status`/`check` for `workspace_index` are read-class; the mutating actions (`write`/`delete`, and `refresh`) are write-class.
+`list` and `read` inspect files. `write` and `delete` modify them.
 
 ### Paths are validated before they are used
 
@@ -76,7 +75,7 @@ Each `structure.md` carries `updated`, `commit`, `workspace`, `root`, `generator
 <details>
 <summary>Implementation internals — click to expand</summary>
 
-The path layer, the store operations, the namespace authoring checks, the policy gate, and the `dshStore` service live in [`@deepseek-ai/dsh-store-atom`](../store-atom/README.md), whose README documents them; this package keeps the domain tools and the Remote. `src/rules.ts` and `src/skills.ts` build `manage_rules` and `manage_skills`, each confined to its own namespace. `src/index-tool.ts` builds `workspace_index` over `src/workspace-index.ts` (marker parsing, workspace discovery, scanning, validation, atomic guarded writes); `src/render/index.ts` and `src/render/structure.ts` are pure renderers/parsers for the two generated documents. `src/remote.ts` is the read-only Remote namespace the sidebar uses: it is addressed by workspace root because a workspace row may have no session, it checks that root against the Host's workspace registry before reading anything, and its listing is the instruction loader's own retained set, so the panel shows exactly what reaches the model. `src/index.ts` injects `ctx.dafeiyu`, `ctx.dshStore`, `ctx.tools`, and `ctx.fs`, registers the three generic contributions with `ctx.dafeiyu` at `minRole: 'agent'`, and mounts the Remote; `workspace_index` also reads `ctx.workspaceRegistry` when the composition provides it. A registered contribution exposes its tool to the agent and super callers the organizer wires; the plugin row is the only enable switch.
+`src/api.ts` registers the tools from `src/rules.ts` and `src/skills.ts` with `ctx.dafeiyu` at `minRole: 'agent'`. `src/workspace-index.ts` scans and validates the project index.
 
 </details>
 
@@ -89,11 +88,11 @@ The path layer, the store operations, the namespace authoring checks, the policy
 
 #### What the model sees
 
-The model sees three tools. `manage_rules` and `manage_skills` each take a required `action` of `list`, `read`, `write`, or `delete`, a `path` relative to `.dsh` when the action names a target, `text` for `write`, and `expect` of `create` or `replace` for `write`. A rules list renders `- .dsh/rules/api.md (24 bytes)`, a rule read prints `.dsh/rules/api.md:` followed by its text, a write answers `Created file .dsh/rules/api.md.` or `Replaced file .dsh/rules/api.md.`, a delete answers `Deleted file .dsh/rules/api.md.`, and a missing read answers `Not found: .dsh/rules/absent.md.`; the skills tool renders the same shapes without byte counts. `workspace_index` takes the required `action` (`status` / `refresh` / `check`) and optional `scope`, `dryRun`, `maxEntries`; its result renders a compact header plus per-file change/state lines and `[code] path: message` problem lines, and its `presentCall` card is `workspace index: <action>`.
+The model sees two tools. `manage_rules` and `manage_skills` each take a required `action` of `list`, `read`, `write`, or `delete`, a `path` relative to `.dsh` when the action names a target, `text` for `write`, and `expect` of `create` or `replace` for `write`. A rules list renders `- .dsh/rules/api.md (24 bytes)`, a rule read prints `.dsh/rules/api.md:` followed by its text, a write answers `Created file .dsh/rules/api.md.` or `Replaced file .dsh/rules/api.md.`, a delete answers `Deleted file .dsh/rules/api.md.`, and a missing read answers `Not found: .dsh/rules/absent.md.`; the skills tool renders the same shapes without byte counts.
 
 #### Token effect
 
-Fixed schema cost for every visible tool on each request. Results stay small: a list grows with the number of matching files, a read returns that file's complete text, and `workspace_index` returns counts, headers, and a bounded problem list while truncation lines keep the full-list coordinates. The generated files themselves are bounded by the configured list caps.
+Each request includes the visible tool definitions. Lists grow with the number of files. A read returns the complete file.
 
 #### KV Cache effect
 

@@ -9,7 +9,7 @@ English | [中文](README.zh.md)
 
 ## Summary
 
-`store-atom` owns the `.dsh` store behind `ctx.dshStore`: project-root discovery, path confinement, store operations, `rules`, `skills`, and `projects` checks, and the session sandbox gate. It recognizes exactly two roots: `$DSH_HOME` (`global`) and `<projectRoot>/.dsh` (`workspace`). **Store writes are conditional:** creation uses `createIfAbsent`, replacement requires the observed `expected` version, file deletion uses the observed version, and unconditional overwrite is unsupported. Domain tools and the sidebar Remote reuse this interface.
+`store-atom` owns the `.dsh` store behind `ctx.dshStore`: project-root discovery, path confinement, store operations, `rules`, `skills`, and `projects` checks, and the session sandbox gate. It recognizes exactly two roots: `$DSH_HOME` (`global`) and `<projectRoot>/.dsh` (`workspace`). **Store writes are conditional:** creation uses `createIfAbsent`, replacement requires the observed `expected` version, file deletion uses the observed version, and unconditional overwrite is unsupported. Domain tools reuse this interface.
 
 It provides `ctx.dshStore` and has no model surface of its own. The branch composition mounts it in the `web-app` layer before the tool that consumes it; consumers declare `inject: ['dshStore']`.
 
@@ -63,7 +63,7 @@ const globalWrite = await ctx.dshStore.writeObserved(session, 'personality/PERSO
 - `src/namespaces.ts` — authoring checks for `rules/**`, `skills/**`, and `projects/**`, and the `memory` area reserved for the memory capability (artifact publication refuses it).
 - `src/policy.ts` — resolves the session's sandbox policy and refuses mutations for a `read-only` session with the shared denial marker.
 - `src/rules.ts` — workspace-rules discovery for `.dsh/rules/**` (path order, trimmed-content deduplication, per-file cap, set digest). The atom's own duplicate check and the instructions loader consume the same scan, so the atom owns the rules area without depending on an instruction provider.
-- `src/store-ops.ts` — the filesystem operations shared by the service and the Remote.
+- `src/store-ops.ts` — the filesystem operations used by the service.
 - Namespace validation, duplicate checks, and filesystem operations are implemented in `src/namespaces.ts` and `src/service.ts`.
 
 `projects/**` accepts only `projects/terms.md`, `projects/decisions.md`, `projects/state.md`, and `projects/outputs.md`. `terms.md` must start with its fixed header, accept only headings, blank lines, and entry lines of the documented shape, and hold at most 200 entries. Each generated projection starts with its fixed projection header and a digest line whose 12-hex `body-sha256` matches the body after it. The module exports `isProjectsPath`, `PROJECTS_DIRECTORY`, `PROJECT_DOCUMENT_NAMES`, `PROJECTS_NAMESPACE_PATTERN`, `TERMS_DOCUMENT_HEADER`, `TERMS_ENTRY_PATTERN`, `MAX_TERMS_ENTRIES`, `PROJECTION_HEADERS`, `projectionBodyDigest`, and `renderProjectionDocument`, plus the `ProjectDocumentName` and `ProjectionDocumentName` types.
@@ -95,6 +95,6 @@ Rules that reach the prompt through the instruction source extend the reusable p
 <details>
 <summary>Working context for maintainers — click to expand</summary>
 
-The package was extracted from `@deepseek-ai/dsh-tool-dsh-store` so the store implementation is reused rather than imported from a tool package. The model-facing domain tools and the Remote stay in the tool package as consumers.
+The package was extracted from `@deepseek-ai/dsh-tool-dsh-store` so the store implementation is reused rather than imported from a tool package. The model-facing domain tools stay in the tool package as consumers.
 
 </details>

@@ -618,11 +618,10 @@ Every package below exports a Cordis plugin that a bundle patch can name in a Lo
 | Package | Config | Description |
 |---|---|---|
 | `@deepseek-ai/dsh-agent-instructions-plus` | yes | Always-on agent-context seam: appends registered sources (workspace rules today) to the native AGENTS.md/CLAUDE.md baseline, with a registry for memory and personality context |
-| `@deepseek-ai/dsh-client-ui-dafeiyu` | no | The FWK core bundle page shell hosting the .dsh rules and store configuration section |
+| `@deepseek-ai/dsh-client-ui-dafeiyu` | no | FWK and Dafeiyu plugin catalogs |
 | `@deepseek-ai/dsh-client-ui-memory` | no | The memory capability's plugin configuration page: edits the volatile window, budget and summary-model fields of the memory row |
 | `@deepseek-ai/dsh-client-ui-models-dev` | no | models.dev catalog settings section: browse fetched providers, pick some, customize, and materialize them as llm-pi-ai providers |
 | `@deepseek-ai/dsh-client-ui-personality` | no | Personality plugin page: output-style slots, writing rules, and persona-card configuration on the personality bundle page |
-| `@deepseek-ai/dsh-client-ui-tool-dsh-store` | no | .dsh settings and rules browser on the FWK core bundle page plus the Web sidebar rules button for a workspace's .dsh rules |
 | `@deepseek-ai/dsh-dafeiyu` | yes | Host-side contribution organizer: generic contribution registry, per-agent wiring, turn-end dispatch, failure isolation, reload cleanup, and a read-only health snapshot for providers |
 | `@deepseek-ai/dsh-doctor` | no | Read-only doctor diagnostic for the self-developed plugin bundles: shared structured health report behind the doctor agent tool and the /doctor command |
 | `@deepseek-ai/dsh-home-backup` | yes | Scheduled snapshots of the harness home: sessions, storages, and profile configuration copied outside $DSH_HOME with a retention window |
@@ -635,7 +634,7 @@ Every package below exports a Cordis plugin that a bundle patch can name in a Lo
 | `@deepseek-ai/dsh-store-atom` | yes | The .dsh store atom: the dshStore base interface with project-root discovery, path confinement, namespace authoring checks, and version-guarded reads and writes |
 | `@deepseek-ai/dsh-system-environment` | yes | The host environment atom: one provider for platform facts, path spelling and comparison rules, environment lookup, and the user and Harness home directories |
 | `@deepseek-ai/dsh-token-calculator` | no | DeepSeek V4 token calculator: an offline byte-level BPE tokenizer and the count_tokens tool for budgeting prompts |
-| `@deepseek-ai/dsh-tool-dsh-store` | yes | The .dsh domain tools (manage_rules, manage_skills, and workspace_index) and the read-only sidebar Remote over the store atom's dshStore service |
+| `@deepseek-ai/dsh-tool-dsh-store` | yes | Workspace rule and skill management tools over the .dsh store |
 | `@deepseek-ai/dsh-tool-writing-lint` | no | Model-facing writing_lint tool: word, sentence, and structure checks from a bundled rules.yaml |
 
 ## web
@@ -653,4 +652,4 @@ Every package below exports a Cordis plugin that a bundle patch can name in a Lo
 | Package | Config | Description |
 |---|---|---|
 | `@deepseek-ai/dsh-workspace` | yes | Workspace entity registry (ctx.workspaceRegistry): durable workspace records, their saved environments, and session membership by id over the domain data form for the DeepSeek Harness |
-| `@deepseek-ai/dsh-workspace-storage` | yes | Built-in workspace storage component: the workspace-route backend, dual-write mirror, migration helpers, and active-work removal guard used by the base composition |
+| `@deepseek-ai/dsh-workspace-storage` | no | Built-in workspace storage component: the workspace-route backend, dual-write mirror, migration helpers, and active-work removal guard used by the base composition |

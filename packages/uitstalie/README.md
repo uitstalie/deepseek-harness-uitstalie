@@ -9,7 +9,7 @@ English | [中文](README.zh.md)
 
 ## Summary
 
-`uitstalie` is the branch-owned package group: capabilities and plugins this branch adds to the upstream harness, not upstream product packages. The host side contributes an always-on instruction source, the `.dsh` store service and its model tools, a self-owned multi-protocol LLM adapter with the models.dev catalog, and an organizer that wires memory and personality onto root agents. The client side adds the models.dev settings section and a sidebar rules panel. Each package README owns its contract; the design records live under [goal/](../../goal/).
+`uitstalie` is the branch-owned package group: capabilities and plugins this branch adds to the upstream harness, not upstream product packages. The host side contributes an always-on instruction source, the `.dsh` store service and its model tools, a self-owned multi-protocol LLM adapter with the models.dev catalog, and an organizer that wires memory and personality onto root agents. The client side adds the models.dev settings section and the FWK and Dafeiyu plugin catalogs. Each package README owns its contract; the design records live under [goal/](../../goal/).
 
 ## Table of Contents
 
@@ -29,7 +29,7 @@ Each row names the package's contribution and the `ctx` key or surface it attach
 | [`agent-instructions-plus`](agent-instructions-plus/README.md) | Appends registered always-on context sources, starting with `.dsh/rules`, to the native instruction baseline | `ctx.agentContextSources` |
 | [`dafeiyu`](dafeiyu/README.md) | Generic contribution organizer: registry, per-agent wiring including prompt variables, host-level neutral `name` fallback, turn dispatch, failure isolation, reload cleanup, and a read-only health snapshot; no feature gate or configuration | `ctx.dafeiyu` |
 | [`doctor`](doctor/README.md) | Read-only diagnostic for the self-developed plugin bundles: shared structured health report behind the `doctor` tool and `/doctor` | `ctx.dafeiyu` contribution; `/doctor` command |
-| [`fwk-core`](fwk-core/README.md) | Merged FWK core self-developed built-in plugin bundle: generic contribution organizer and prompt interface points, doctor diagnostic, and `.dsh` store, rules tools, rules sidebar entry, and store configuration | `dsh.bundle.patch` rows |
+| [`fwk-core`](fwk-core/README.md) | Merged FWK core self-developed built-in plugin bundle: generic contribution organizer and prompt interface points, doctor diagnostic, and `.dsh` store, rule and skill tools | `dsh.bundle.patch` rows |
 | [`refresh`](refresh/README.md) | FWK-owned read-only `refresh` validation shell with `list`/`help` and item routing, plus the `project_overview` item with P1-P9 lint and link-target existence probes returning only `status`/`message` | `ctx.dafeiyu` contribution; `ctx.refresh` registration |
 | [`refresh-core`](refresh-core/README.md) | Neutral refresh protocol kernel retained for memory refresh_global: candidates, evidence verification, immutable archives and audits | plain library |
 | [`home-backup`](home-backup/README.md) | Scheduled snapshots of sessions, storages, and profile configuration outside `$DSH_HOME`, with a retention window | host timers; no `ctx` key |
@@ -46,13 +46,12 @@ Each row names the package's contribution and the `ctx` key or surface it attach
 | [`system-environment`](system-environment/README.md) | Host environment atom: platform facts, path spelling and comparison, environment lookup, and the user and Harness home directories | `ctx.systemEnvironment` |
 | [`token-calculator`](token-calculator/README.md) | Offline DeepSeek V4 token calculator internal package: bundled byte-level BPE tokenizer, the `count_tokens` tool, and the `/tokens` command for budgeting prompts | registers on `ctx.dafeiyu` |
 | [`token-calculator-bundle`](token-calculator-bundle/README.md) | FWK token calculator self-developed built-in plugin bundle composing `token-calculator` and requiring FWK core | `dsh.bundle.patch` rows |
-| [`tool-dsh-store`](tool-dsh-store/README.md) | Model-facing `.dsh` domain tools (`manage_rules`, `manage_skills`, and `workspace_index`) and the read-only rules Remote over the store atom | `ctx.dshStore` consumer |
+| [`tool-dsh-store`](tool-dsh-store/README.md) | Model-facing `.dsh` domain tools (`manage_rules` and `manage_skills`) | `ctx.dshStore` consumer |
 | [`tool-writing-lint`](tool-writing-lint/README.md) | Registers the `writing_lint` tool that runs the bundled writing checker and reads user writing rules through its own bundled reader | registers on `ctx.tools` |
-| [`ui-dafeiyu`](ui-dafeiyu/README.md) | FWK core bundle page shell hosting the `.dsh` rules and store configuration section; no capability list or organizer switch | `plugins.bundle.config` |
+| [`ui-dafeiyu`](ui-dafeiyu/README.md) | FWK and Dafeiyu plugin catalogs | `pluginSections`, `plugins.section.detail` |
 | [`ui-memory`](ui-memory/README.md) | Memory plugin page that edits the provider's volatile window, retention, budget and summary-model fields | `plugins.bundle.config` |
 | [`ui-personality`](ui-personality/README.md) | Personality bundle page with output-style, writing-rules, and persona-card tabs backed by the personality Remote namespace and configuration form | `plugins.bundle.config` |
 | [`ui-models-dev`](ui-models-dev/README.md) | Bundle configuration page that browses the catalog and materializes chosen providers as `llm-plus` routes | `plugins.bundle.config` |
-| [`ui-tool-dsh-store`](ui-tool-dsh-store/README.md) | `.dsh` settings, rules browser, and Web sidebar Rules entry for a workspace's `.dsh/rules` | `fwkCore.dsh` slot; workspace row menu |
 | [`writing-lint-bundle`](writing-lint-bundle/README.md) | FWK writing lint self-developed built-in plugin bundle composing `tool-writing-lint` and requiring FWK core | `dsh.bundle.patch` rows |
 
 -----
