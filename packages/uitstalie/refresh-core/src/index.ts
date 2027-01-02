@@ -20,7 +20,6 @@ export {
 export type { ResolvedWorkspace } from './context.ts'
 export {
   GLOBAL_DOMAIN_TOOLS,
-  TERM_DOMAIN_TOOLS,
   pointsAtTarget,
   resolveEvidence,
 } from './evidence.ts'

@@ -45,7 +45,6 @@ If the Start menu entry is missing, launch the installed application once so the
 | 1 | Turn complete | In a workspace session, send a prompt that runs one tool call and finishes the turn; keep the window behind another application. | A "Turn complete" toast appears; its body names the session id. |
 | 2 | Approval needed | Set the approval policy to ask, then run a command that needs approval. | A "Needs your input" toast appears before the approval is answered. |
 | 3 | Question needed | Ask the agent to call `ask_user_question` and wait for the answer. | A "Needs your input" toast appears while the question is open. |
-| 4 | Cross-session message | From another session or workspace, dispatch a task or send a `workspace_message` to the observed session. | A "New workspace message" toast appears with the task and session ids. |
 | 5 | Failure | Force a turn to end in error, for example by routing the next request to a provider that rejects it. | A "Task failed" toast appears. |
 | 6 | Subagent silent | Dispatch a subagent task and let it finish while the parent session stays open. | No toast for the subagent completion; only the parent turn-end rules apply. |
 | 7 | Click routing | Minimize or hide the window, then click a toast. | The window is restored and focused. Session jump is not wired yet; see §5. |
@@ -61,5 +60,4 @@ If the Start menu entry is missing, launch the installed application once so the
 - Microsoft Defender may hold the first launch or block network access for the unsigned installer; allow the file and retry.
 - The notification settings copy is translated for English and Chinese only; the other six client locales fall back to English.
 - A toast click restores and focuses the window, but the session jump is not wired yet in the renderer.
-- Cross-session notification detection uses the `[workspace_message]` and `[task-report]` message prefixes, so a message without either prefix is not classified.
 - These items were not executed on real Windows hardware by the authoring agent; this document is the acceptance script, and the pass/fail record belongs to the person accepting the release.

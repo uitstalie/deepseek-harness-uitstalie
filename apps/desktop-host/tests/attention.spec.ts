@@ -33,11 +33,7 @@ describe('desktop attention classification', () => {
     expect(classifyAttentionEvent(session(), event({ type: 'tool/call', data: { name: 'bash' } }))).toBeUndefined()
   })
 
-  it('maps workspace deliveries to cross-session signals', () => {
-    const delivery = event({ type: 'user/message', data: { content: [{ type: 'text', text: '[workspace_message] from super' }] } })
-    expect(classifyAttentionEvent(session(), delivery)).toEqual({ category: 'crossSession', sessionId: 'session-attention' })
-    const report = event({ type: 'user/message', data: { content: [{ type: 'text', text: '[task-report] task-1' }] } })
-    expect(classifyAttentionEvent(session(), report)).toEqual({ category: 'crossSession', sessionId: 'session-attention' })
+  it('ignores plain user messages', () => {
     const plain = event({ type: 'user/message', data: { content: [{ type: 'text', text: 'hello' }] } })
     expect(classifyAttentionEvent(session(), plain)).toBeUndefined()
   })

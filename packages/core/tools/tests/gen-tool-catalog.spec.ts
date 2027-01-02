@@ -27,7 +27,7 @@ describe('gen-tool-catalog collectToolCatalog', () => {
     const catalog = await collectToolCatalog()
     const names = catalog.flatMap(entry => entry.schemas.map(s => s.name)).sort()
     expect(names).toEqual([
-      'apply_patch', 'ask_user_question', 'ask_user_question_plus', 'bash', 'bash', 'change_host', 'cordis_inspect', 'count_tokens',
+      'apply_patch', 'ask_user_question', 'bash', 'bash', 'change_host', 'cordis_inspect', 'count_tokens',
       'create_goal', 'cua_run_code', 'doctor', 'document_convert', 'document_recalculate', 'document_render', 'edit', 'enter_worktree', 'exit_plan_mode', 'exit_worktree', 'get_goal', 'glob', 'grep',
       'im_history', 'im_members', 'im_read', 'im_read_file', 'im_read_image', 'im_reply', 'im_send', 'im_send_file', 'intent_check', 'intent_heuristic',
       'interrupt_agent', 'job_kill', 'job_list', 'job_output',
@@ -36,7 +36,7 @@ describe('gen-tool-catalog collectToolCatalog', () => {
       'manage_rules', 'manage_skills',
       'memory_forget', 'memory_search', 'memory_write', 'models_route',
       'plugin_manager', 'plugin_market', 'present', 'pwsh', 'pwsh',
-      'read', 'read_image', 'read_inputs', 'read_mcp_resource', 'refresh', 'refresh_global', 'run_code', 'schedule_create', 'schedule_edit',
+      'read', 'read_image', 'read_mcp_resource', 'refresh', 'refresh_global', 'run_code', 'schedule_create', 'schedule_edit',
       'schedule_list', 'schedule_view', 'send_message', 'session_event_read', 'session_event_search',
       'session_event_trace', 'session_search', 'session_send_message', 'session_trace', 'skill',
       'stagehand_act', 'stagehand_extract', 'stagehand_navigate', 'stagehand_observe', 'stagehand_screenshot', 'stagehand_tabs',
@@ -44,18 +44,8 @@ describe('gen-tool-catalog collectToolCatalog', () => {
       'team_task_get', 'team_task_list', 'team_task_update', 'terminal_close', 'terminal_list',
       'terminal_open', 'terminal_read', 'terminal_send', 'terminal_signal', 'todo_write',
       'update_goal', 'user_terminal_list', 'user_terminal_read', 'wait_agent', 'web_fetch', 'web_search',
-      'workspace_artifacts', 'workspace_context',
-      'workspace_judgment', 'workspace_message', 'workspace_message_edit', 'workspace_message_read',
-      'workspace_message_retract', 'workspace_message_retry', 'workspace_message_send',
-      'workspace_message_status', 'workspace_overview', 'workspace_records', 'workspace_sessions', 'workspace_sessions_abort', 'workspace_sessions_append',
-      'workspace_sessions_archive', 'workspace_sessions_compact', 'workspace_sessions_delete',
-      'workspace_sessions_fork', 'workspace_sessions_get', 'workspace_sessions_job_adopt', 'workspace_sessions_job_kill', 'workspace_sessions_list',
-      'workspace_sessions_list_workspaces', 'workspace_sessions_prompt', 'workspace_sessions_run',
-      'workspace_sessions_start', 'workspace_sessions_stop', 'workspace_tasks', 'workspace_tasks_create',
-      'workspace_tasks_get', 'workspace_tasks_list', 'workspace_tasks_receipt', 'workspace_tasks_update',
       'write', 'writing_lint',
     ])
-    expect(names.some(name => name.startsWith('workspace_intents'))).toBe(false)
     // Every tool carries a JSON-Schema `parameters` object (what the model sees).
     for (const entry of catalog) {
       for (const schema of entry.schemas) {

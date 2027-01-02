@@ -9,7 +9,6 @@ import type { Volatile } from '@deepseek-ai/cordis'
 
 import { Context, Service } from '@deepseek-ai/cordis'
 import type {} from '@deepseek-ai/dsh-feature'
-import { FEATURE_SERVICE, WORKSPACE_DECISIONS_SERVICE } from '@deepseek-ai/dsh-feature/constant'
 import z from '@deepseek-ai/schemastery'
 import type {} from '@deepseek-ai/dsh-working-directory'
 import type {} from '@deepseek-ai/dsh-attachment'
@@ -18,7 +17,7 @@ import { scopeTarget } from '@deepseek-ai/dsh-scope'
 import type { Scoped } from '@deepseek-ai/dsh-scope'
 import type { ContentBlock, MessageId, ReasoningEffortId } from '@deepseek-ai/dsh-llm'
 import type { Agent, ModelSelection } from '@deepseek-ai/dsh-agent'
-import type { Session, SessionId } from '@deepseek-ai/dsh-session'
+import type { SessionId } from '@deepseek-ai/dsh-session'
 import { canonicalClientTimeZone } from '@deepseek-ai/dsh-util-time'
 import { Remote, RemoteError, TypertRemoteService, principalOf, type Principal } from '@deepseek-ai/dsh-typert-protocol'
 import {
@@ -175,24 +174,6 @@ export interface Config {
   cancelGraceMs: Volatile<number>
 }
 
-/**
- * The workspace decision seam, when the workspace toolset is mounted.
- *
- * Declared here rather than imported: the row belongs to the workspace
- * ledger's owner, and this package must not depend on that owner to start a
- * child. An assembly without the seam simply records no row.
- */
-interface WorkspaceDecisionSeam {
-  recordDispatch(
-    input: {
-      readonly request: string
-      readonly targetSessionId: string
-      readonly dispatcher: Session
-    },
-    signal?: AbortSignal,
-  ): Promise<{ readonly decisionId: string; readonly workspaceId: string }>
-}
-
 /** Named provider registry with managed activations, durable discovery, and local child messaging. */
 export class SubagentRuntime extends TypertRemoteService {
   static Config = z.object({
@@ -289,10 +270,6 @@ export class SubagentRuntime extends TypertRemoteService {
         this.assertProviderCurrent(provider)
         return provider
       })
-      // The child exists at this point, so the dispatch decision can name it.
-      // The row lands inside this call, before the delegation tool returns,
-      // which is the boundary the compaction unload pass reads.
-      await this.recordDispatchDecision(spec, local)
       return local
     }
     // oxlint-disable-next-line typescript/no-non-null-assertion -- registerProvider requires start without the continuable declaration.
@@ -301,7 +278,6 @@ export class SubagentRuntime extends TypertRemoteService {
       this.assertProviderCurrent(provider)
       return start(request)
     })
-    await this.recordDispatchDecision(spec, external)
     return external
   }
 
@@ -437,43 +413,6 @@ export class SubagentRuntime extends TypertRemoteService {
     signal: AbortSignal,
   ): Promise<ModelSelection> {
     return this.requireManager().selectModel(childId, selection, authority, signal)
-  }
-
-  /**
-   * Record the dispatch decision of one delegation, when the workspace toolset
-   * is mounted.
-   *
-   * The row names the parent Session as the dispatcher and the child as the
-   * target, so the ledger answers "this Session, this turn delegated here"
-   * beside the rows a `workspace_sessions` dispatch writes. A refused row is
-   * logged and the delegation stands: the child is already running, and
-   * disposing it would discard work over a ledger write the person can retry
-   * from the log. The seam is optional, so an assembly without the workspace
-   * toolset records nothing.
-   * @param spec - the delegation request that just started.
-   * @param activation - the started child, whose identity the row names.
-   */
-  private async recordDispatchDecision(
-    spec: SubagentActivationSpec,
-    activation: SubagentActivation,
-  ): Promise<void> {
-    if (this.ctx.get(FEATURE_SERVICE)?.isEnabled('workspaceDecisionSeam') !== true) return
-    const seam = this.ctx.get(WORKSPACE_DECISIONS_SERVICE) as WorkspaceDecisionSeam | undefined
-    if (seam === undefined || typeof seam.recordDispatch !== 'function') return
-    try {
-      await seam.recordDispatch({
-        request: spec.label,
-        targetSessionId: String(activation.childId),
-        // proxy-exempt: `dispatcher` is the decision record's parent Session, not an HTTP transport.
-        dispatcher: spec.parent.session,
-      }, spec.signal)
-    } catch (error: unknown) {
-      this.ctx.logger.warn(
-        'subagents: the dispatch decision for child %s was not recorded: %s',
-        String(activation.childId),
-        error instanceof Error ? error.message : String(error),
-      )
-    }
   }
 
   /**

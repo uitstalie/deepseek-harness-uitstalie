@@ -34,8 +34,6 @@ test('every defined feature defaults to enabled', async () => {
   expect(service.subagentPresetDefault.isEnabled()).toBe(true)
   expect(service.headlessPolicy.isEnabled()).toBe(true)
   expect(service.alwaysVisibleTools.isEnabled()).toBe(true)
-  expect(service.workspaceDecisionSeam.isEnabled()).toBe(true)
-  expect(service.workspaceDispatchRelations.isEnabled()).toBe(true)
   expect(service.workspaceStorageMirror.isEnabled()).toBe(true)
   expect(service.providerDeveloperInstructions.isEnabled()).toBe(true)
   expect(service.systemReminderFence.isEnabled()).toBe(true)

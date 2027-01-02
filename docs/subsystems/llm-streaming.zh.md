@@ -86,7 +86,6 @@ type Message = MessageRoleMap[keyof MessageRoleMap]
  */
 interface MessageSourceMap {
   user: { kind: 'user' }
-  'workspace-message': WorkspaceMessageSource
   model: ModelMessageSource
   tool: ToolMessageSource
   'system-prompt': SystemPromptMessageSource

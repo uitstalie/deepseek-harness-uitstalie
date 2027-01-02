@@ -3,17 +3,14 @@
 # After editing either side, bring the other along and re-record with:
 #   pnpm run verify-translation-pairing --write docs/design/v4.5/fwk-refresh-design.md
 /fwk-refresh-tool-design:
-  en: 111fe03fb05e15d8
-  zh: 36c0fbff198928fc
+  en: a82c497c20b6ac6f
+  zh: 30c13354ed94930b
 /fwk-refresh-tool-design/responsibilities:
   en: 301bd7237d5e3f20
   zh: fd2f97ebc7bfc52c
 /fwk-refresh-tool-design/calls:
   en: 78403267c4a8ad6f
   zh: 89e553eb4f4f584d
-/fwk-refresh-tool-design/owner-registered-project-index-item:
-  en: 7854c6a7e107d684
-  zh: d1b8b6db02efae7d
 /fwk-refresh-tool-design/fixed-all-rule-response:
   en: 4852e261adf64748
   zh: 1f65fbb74e932450
@@ -24,8 +21,8 @@
   en: c49813c9359c4b91
   zh: ff8f8fb6179fa5ab
 /fwk-refresh-tool-design/project-overview:
-  en: d19701e922973198
-  zh: 8415efb93a67bcd2
+  en: bac0e85a74622266
+  zh: 28fd66a39277794a
 /fwk-refresh-tool-design/writing-rules:
   en: 9d15a2ae02a2008c
   zh: 3661c6f67a87b3c5
@@ -33,11 +30,11 @@
   en: d5131f450ec5d0f4
   zh: 09a2bfa15c42bd52
 /fwk-refresh-tool-design/disposition-of-related-tools-and-the-legacy-kernel:
-  en: e5a7ffce48cecc01
-  zh: cdd2b1bf670cf48e
+  en: eac61e7a793c42da
+  zh: fa8e572de6d7dd8c
 /fwk-refresh-tool-design/implementation-and-documentation-impact-approved:
-  en: 1af8361e70639dc1
-  zh: 0c3dcfd7371ed8e6
+  en: 316f00812d1cf3a4
+  zh: 85216f770a0fdb82
 /fwk-refresh-tool-design/relationship-to-earlier-designs:
   en: 416302f50ec8bec5
   zh: c9e252786a5cd2df

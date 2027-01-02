@@ -22,18 +22,6 @@ import type {
   ResolvedEvidence,
 } from './types.ts'
 
-/** Tools owned by the workspace toolset, allowed as term observations. */
-export const TERM_DOMAIN_TOOLS: ReadonlySet<string> = new Set([
-  'workspace_context',
-  'workspace_artifacts',
-  'workspace_records',
-  'workspace_judgment',
-  'workspace_message',
-  'workspace_sessions',
-  'workspace_tasks',
-  'workspace_intents',
-])
-
 /** Tools owned by the memory provider, allowed as global-memory observations. */
 export const GLOBAL_DOMAIN_TOOLS: ReadonlySet<string> = new Set([
   'memory_write',
@@ -231,7 +219,7 @@ export async function resolveEvidence(
   }
 
   // Tool result evidence: successful, non-error, owned by the target domain, and
-  // only for terms or global entries declared as observable facts.
+  // only for global entries declared as observable facts.
   const protectedByKind = target.protectedTarget || target.kind === 'rule' || target.kind === 'skill'
   const protectedByCategory = category !== 'fact' || target.topic === 'global-convention'
   if (protectedByKind || protectedByCategory) {
@@ -255,10 +243,10 @@ export async function resolveEvidence(
     throw new RefreshError('tool/call lookup returned a non-call event', 'REFRESH_EVIDENCE_INVALID')
   }
   const toolName = call.data.name
-  const allowed = target.kind === 'term' ? TERM_DOMAIN_TOOLS : GLOBAL_DOMAIN_TOOLS
-  if (!allowed.has(toolName)) {
+  const allowed = target.kind !== 'term' && GLOBAL_DOMAIN_TOOLS.has(toolName)
+  if (!allowed) {
     throw new RefreshError(
-      `tool ${JSON.stringify(toolName)} does not belong to the ${target.kind === 'term' ? 'workspace-tools (term)' : 'memory (global)'} domain`,
+      `tool ${JSON.stringify(toolName)} does not belong to the ${target.kind === 'term' ? 'workspace (term)' : 'memory (global)'} domain`,
       'REFRESH_EVIDENCE_INVALID',
     )
   }

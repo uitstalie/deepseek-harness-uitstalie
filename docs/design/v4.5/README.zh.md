@@ -2,7 +2,7 @@
 
 [English](README.md) | 中文
 
-> 2027-01-01（FWK refresh all 扩展已写入设计并实现；基础能力已实现）：[FWK refresh 工具设计](fwk-refresh-design.zh.md) 取代 [以工具为中心的 FWK 重设计](fwk-tool-first.zh.md) 与 [refresh project_overview 子命令](refresh-project-overview.zh.md)，并整体作废 [refresh state.json](refresh-state-json.zh.md)。`refresh` 只做只读操作：`list` 列出校验项，`help` 说明校验项，`all` 返回固定自查规则文本，校验项调用只返回 `status`（`ok` 或 `needs_changes`）与 `message`，不读写 `.dsh/state.json`，不保存状态；`project_overview` 检查 `AGENTS.md` 与 `.dsh/workspace/index.md` 并探测索引链接目标是否存在。设计中的 `project_index` 由 workspace-file 注册，无参数，复用既有项目索引/结构检查且不写文件；它不改变 `project_overview` 或 `all`。`workspace_index`、`manage_rules`、`manage_skills`、`agent-instructions-plus` 的规则注入、`refresh-core` 与旧 `refresh` 的退场含义随之退场；`refresh_global` 保持全局记忆范围，`doctor` 仍是宿主只读诊断。实现位于 `packages/uitstalie/refresh`；旧三篇保留为历史记录。
+> [FWK refresh 工具设计](fwk-refresh-design.zh.md) 定义只读校验与自查规则。`refresh_global` 仍负责全局记忆，`doctor` 负责只读诊断。
 
 > 2026-12-31（历史记录，已被 [FWK refresh 工具设计](fwk-refresh-design.zh.md) 取代；FWK 设计拆分；第一片已实现）：用户要求按子命令拆分 FWK 设计，并澄清设计只约定文档协作规则与位置：Agent 用常规工作区文件工具自己写 `AGENTS.md` 与 `.dsh/workspace/index.md`，写完后运行 `refresh project_overview` 校验，`project_overview` 只校验，绝不生成、写入、更新、归档、删除或修改文档。[以工具为中心的 FWK 重设计](fwk-tool-first.zh.md) 是总命令与路由外壳设计：`refresh` 只提供 `list`（子维护项、总数、所有者、说明）与 `help`（子项参数与说明），子插件自行定义子项参数、写作规范、校验逻辑与子项操作。[refresh project_overview 子命令](refresh-project-overview.zh.md) 设计对 `AGENTS.md` 与 `.dsh/workspace/index.md` 的纯校验，包括只报告诊断而不写入的机械格式 lint 脚本；[refresh state.json](refresh-state-json.zh.md) 设计 `.dsh/state.json` 中按子命令的 `sha256` 条目，纯校验子项仅在校验通过且覆盖范围不同时更新。只有原生对 `AGENTS.md` 的加载是自动的；规则是普通工作区文档，由只被 `AGENTS.md` 引用的 `.dsh/workspace/index.md` 管理，FWK 绝不把规则或文档注入每次请求。第一片实现已在源码与 `origin/cli-desktop`：`refresh` 总命令外壳（`list`/`help`/路由与 `ctx.refresh`）、带 P1-P9 lint 的纯校验 `project_overview` 子项，以及 `.dsh/state.json` 按子命令条目。其他所有者子项、规则迁移、旧工具退场与真实工作区试用仍未实施。较早的 FWK 设计记录仍是当前实现和历史材料。
 
@@ -13,8 +13,6 @@
 > 2026-12-24（状态同步于 2026-12-26）：用户决定并已实施通用贡献组织者与只读 doctor 诊断：删除能力列表与通用能力门，`dafeiyu` 只提供通用贡献接口，各功能主开关走所属插件自己的逻辑或设置，doctor 提供 `doctor` 工具与 `/doctor` 命令两个同源只读入口；审计报告 P1 第一条随之撤回，涉及能力门或开关的后续改进方向不再适用。该实现已进入源码与 `origin/cli-desktop`，包含在当前安装的 Windows 构建中，没有开放的设计问题。设计见 [通用贡献组织者与只读 doctor 诊断](contribution-organizer-and-doctor.zh.md)。
 
 > 2026-12-24（状态同步于 2026-12-26）：用户批准并已实现为 V4.5 FWK 新增知识 refresh 与全局记忆 refresh：`refresh` 只让调用者所在工作区的过期知识退场，`refresh_global` 只处理全局记忆，两者都先只读 scan、提出待审候选，再显式 apply。terms 逐词条退场，`refresh_global` 与现有 memory 工具调用者范围相同（根 agent，子 agent 不可用），没有待决事项。实现已进入源码与 `origin/cli-desktop`，并包含在当前安装的 Windows 构建中。文档见 [知识 refresh 与全局记忆 refresh_global](knowledge-refresh-and-refresh-global.zh.md)。
-
-> 2026-12-25（状态同步于 2026-12-26）：用户方向是 dev 需要改进调度能力与大局观。开放点 a–f 按推荐确认；g 按用户「现状就挺好」保留 2026-12-24 审计现状。实现代码与离线测试覆盖已进入源码和 `origin/cli-desktop`，没有待定的产品决策。最终的隔离场景重放与完成通知噪音观察尚未执行，需授权后进行。当前安装的 Windows 构建不包含该实现。文档见[派发控制与全局总览](dispatch-control-and-overview.zh.md)。
 
 > 2026-12-26（调研登记）：已登记打包 smoke `/desktop-smoke-install` 120 秒超时插桩调研：调研/诊断已完成，仅取证；无代码、超时阈值或交付产物改动；待决定事项未批准；附带缺陷待用户决定。调查完成不表示产品修复或验收通过。文档见[打包 smoke `/desktop-smoke-install` 120 秒超时插桩调研](packaged-smoke-install-timeout-investigation.zh.md)。
 
@@ -28,7 +26,7 @@
 
 ### 意图检查工具的必要性
 
-- 状态：待评估｜2026-12-19｜两工具保持原样挂载，本轮不移除。工作区意图卡退役针对 `workspace_intents`，不影响 `intent_check` 与 `intent_heuristic`。
+- 状态：待评估；两个工具均保持挂载。
 - 待评估：`intent_check` 与 `intent_heuristic` 是否有必要保留，依据其声明成本与实际使用判断。
 - 实测依据（2026-12-19）：super 会话 77 轮次、404 次工具调用中，`intent_check` 调用 1 次、`intent_heuristic` 调用 0 次；写本项时复读会话日志为 79 轮次、416 次工具调用，两项计数不变。`$DSH_HOME/data/agent-loop/intent-heuristics.json` 不存在，没有已学习条目。两个工具声明约 672 token（`intent_heuristic` 486、`intent_check` 186），约占 commander ~9,040 token 工具面的 7%（2026-12-20 bcc 后计数；此前 ~9,596 为 bcc 前旧值）。
 - 耦合关系：除 `intent_heuristic` 自身的管理动作外，其条目只被 `intent_check` 读取。将来移除宜成对移除两个工具，并保留静态的提问纪律提示段。
@@ -47,8 +45,8 @@
 ### 自研插件外置为可安装 bundle
 
 - 状态：已实施，决策冻结｜2026-12-23；状态同步于 2026-12-26｜实施完成：models、合并后的 FWK core、token-calculator、home-backup、memory、personality、writing-lint 与 workspace 八个自研 bundle 已实现，工作区存储路由与镜像已拆为内置组件，common-view 已移除。实现已进入源码与 `origin/cli-desktop`，八个 bundle 已安装到当前 Windows profile，并包含在当前安装的 Windows 构建中；没有开放的设计问题。原子动作审查已于 2026-12-24 完成，报告见 [插件原子动作审查报告](plugin-atomic-action-audit.zh.md)；三项优化项并未全部关闭，见上文各条目。2026-12-23 增补：原 `uitstalie-fwk-core` 与原 `uitstalie-dsh` 合并为一个 FWK bundle（工作名沿用 `uitstalie-fwk-core`），只在 bundle/插件页层合并，内部包仍各自保留；最后决策仍移除 `common-view`，并把 `persona-card` 先并入 personality 插件。
-- 方向：2026-12-21 用户决定，自研 uitstalie 插件（personality、memory、dafeiyu、workspace-tools 等）从内置 bundle 拆出，成为普通可安装、可卸载插件，设置随插件页；官方内置插件保持不变。
-- 决策：2026-12-21 用户决定包括连接器式目录安装；默认开启并允许插件依赖；拆成 FWK 与大肥鱼两部分；保留内置的功能开关与需修改源码的部分；所有设置放到插件页面；卸载时显示清理方案；workspace-tools 移除保护看情况；版本跟随 DSH 源码、不单独发布；`tool-writing-lint` 独立插件。2026-12-22 最终确认：按主题重组插件（models 合并 `llm-plus` 与 `models-dev`；`.dsh`、memory、personality、workspace 与 super agent 相关分别放一起；审查 common-view 与可删除项），跟 DSH 源码一起打包，清理默认保留并提供可见的可选删除，接受 `dsh.bundle.requires` 与依赖感知的安装、启用、停用、移除，默认启用仅限 Web 与 Desktop profile。2026-12-22 的最后 2 项决策移除 `common-view`，并把 `persona-card` 先并入 personality 插件。2026-12-23 增补：原 `uitstalie-fwk-core`（dafeiyu、ui-dafeiyu、system-environment）与原 `uitstalie-dsh`（store-atom、tool-dsh-store、ui-tool-dsh-store、agent-instructions-plus）合并为一个 FWK bundle，工作名沿用 `uitstalie-fwk-core`；合并只在 bundle 与插件页层，内部包仍各自保留，不再有独立的 `uitstalie-dsh` bundle、插件页或依赖边。
+- 方向：2026-12-21 用户决定，自研 uitstalie 插件（personality、memory、dafeiyu 等）从内置 bundle 拆出，成为普通可安装、可卸载插件，设置随插件页；官方内置插件保持不变。
+- 决策：2026-12-21 用户决定包括连接器式目录安装；默认开启并允许插件依赖；拆成 FWK 与大肥鱼两部分；保留内置的功能开关与需修改源码的部分；所有设置放到插件页面；卸载时显示清理方案；移除保护看情况；版本跟随 DSH 源码、不单独发布；`tool-writing-lint` 独立插件。2026-12-22 最终确认：按主题重组插件（models 合并 `llm-plus` 与 `models-dev`；`.dsh`、memory、personality、workspace 与 super agent 相关分别放一起；审查 common-view 与可删除项），跟 DSH 源码一起打包，清理默认保留并提供可见的可选删除，接受 `dsh.bundle.requires` 与依赖感知的安装、启用、停用、移除，默认启用仅限 Web 与 Desktop profile。2026-12-22 的最后 2 项决策移除 `common-view`，并把 `persona-card` 先并入 personality 插件。2026-12-23 增补：原 `uitstalie-fwk-core`（dafeiyu、ui-dafeiyu、system-environment）与原 `uitstalie-dsh`（store-atom、tool-dsh-store、ui-tool-dsh-store、agent-instructions-plus）合并为一个 FWK bundle，工作名沿用 `uitstalie-fwk-core`；合并只在 bundle 与插件页层，内部包仍各自保留，不再有独立的 `uitstalie-dsh` bundle、插件页或依赖边。
 - 文档：[自研插件外置为可安装 bundle](uitstalie-plugin-externalization.zh.md)。文档记录最终分组、common-view 与删除证据、DSH 源码打包及安装/卸载解析、依赖约定、清理、风险与阶段计划。
 
 ### 通用贡献组织者与只读 doctor 诊断
@@ -69,20 +67,6 @@
 - 决定：在每个随附组合挂载点禁用 `command-goal` 与 `tool-goal` 两行，隐藏内置 `/goal` 命令及 `get_goal`、`create_goal`、`update_goal` 模型工具；保留 Goal 服务、`goal-round-driver`、GoalBar/UI、上游代码、包与已有 Goal 数据不变。无需修改 profile；这种隐藏是组合选择，不是对 Goal 服务或自定义插件的权限规则。
 - 文档：[隐藏 Goal 命令与模型工具](hide-goal-command-and-tools.zh.md)。文档列出所有命令与工具暴露点、受影响的 profile 与 preset、行禁用机制、保留的 Goal 行为、风险与已记录的验证结果。
 
-### 派发控制与全局总览
-
-- 状态：已实施｜2026-12-25；状态同步于 2026-12-26｜开放点 a–f 按推荐确认；g 保留 2026-12-24 审计现状；没有待定的产品决策。实现代码与离线测试覆盖已进入源码和 `origin/cli-desktop`。最终的隔离场景重放与完成通知噪音观察尚未执行，需授权后进行；当前安装的 Windows 构建不包含该实现。
-- 方向：2026-12-25 用户指示，调度能力与大局观已经变差，dev 需要改进。
-- 范围：总览与监督能力保留，单写者预留设计已成为历史。当前派发与工具不会锁定工作区根；写入可能竞争。文档保留此前的预留提案及其验证记录。
-- 文档：[派发控制与全局总览](dispatch-control-and-overview.zh.md)。写预留章节描述的是已退役行为；总览仍属于当前工具集。
-
-### workspace-file 与 workspace-taskmanager 拆分
-
-- 状态：FWK Core 随附 `workspace-file`，提供注册、布局、索引、投影只读视图、`read_inputs` 和 `refresh` 的 `project_index` 校验。代理使用普通工具编辑文档。下文资源租约提案仅作历史记录。
-- 方向：用户要求先移除写入锁与写入保护。工作区派发不锁定或预留根目录；通用写入可能竞争；领域级校验与文件系统条件操作保留。
-- 范围：此提案不是当前代码。当前工作区工具没有写租约、预留或读写绑定。领域工具仍校验自身路径与内容；共享文件操作可能竞争。
-- 文档：[workspace-file 与 workspace-taskmanager 的历史提案](coordination-runtime-decoupling.zh.md)。它保留早前的任务与消息讨论，不代表当前租约计划。
-
 ### code_lint 规则与工具
 
 - 状态：仅设计，未实现｜2026-12-28｜当前不存在 `code_lint` 工具、插件、规则、适配器、CLI 或 CI 集成；本文记录规则、工具与 CLI/CI 架构、工作流与分期，待评审。
@@ -92,9 +76,9 @@
 
 ### FWK refresh 工具设计
 
-- 状态：v4.5 交付设计，基础能力与 `all` 扩展已在 `packages/uitstalie/refresh` 实现；所有者注册的 `project_index` 已设计但尚未实现｜2027-01-01｜取代 [以工具为中心的 FWK 重设计](fwk-tool-first.zh.md) 与 [refresh project_overview 子命令](refresh-project-overview.zh.md)，并整体作废 [refresh state.json](refresh-state-json.zh.md)。
-- 范围：`refresh` 只做只读操作，不保存状态；`list` 列出校验项，`help` 说明校验项，`all` 返回固定自查规则文本，校验项调用只返回 `status`（`ok` 或 `needs_changes`）与 `message`。`project_overview` 保持既有 `AGENTS.md` 与 `.dsh/workspace/index.md` 检查；所有者注册的 `project_index` 用既有规则无参数检查 `.dsh/projects/index.md` 与索引结构文件。两项均只读，`project_index` 不改变 `project_overview` 或 `all`。`workspace_index`、`manage_rules`、`manage_skills`、`agent-instructions-plus` 的规则注入、`refresh-core` 与旧 `refresh` 的退场含义退场；`refresh_global` 与 `doctor` 的范围见设计。
-- 文档：[FWK refresh 工具设计](fwk-refresh-design.zh.md)。文档记录职责、调用、固定 `all` 规则响应、返回契约、校验项注册契约、`project_overview`、所有者注册的 `project_index`、写作规范、删掉的机制、相关工具与历史内核的去留、实现与文档影响以及和旧设计的关系。
+- 状态：`refresh` 基础能力和 `all` 已在 `packages/uitstalie/refresh` 实现。
+- 范围：`list` 列出校验项，`help` 说明用法，`all` 返回自查规则，`project_overview` 检查项目文档。
+- 文档：[FWK refresh 工具设计](fwk-refresh-design.zh.md)。
 
 ### 以工具为中心的 FWK 重设计
 
@@ -140,5 +124,3 @@ v4.5 期间完成的调研与诊断记录。登记记录本身不改代码、超
 
 - 状态：调研/诊断已完成，仅取证；无代码、超时阈值或交付产物改动；待决定事项未批准，附带缺陷待用户决定｜2026-12-26｜同环境有效整链 6 次到达安装，其中 2 次被 120 秒客户端超时截断，4 次返回 HTTP 200 但安装结果为 failed/enable。调查完成不表示产品修复或验收通过。
 - 文档：[打包 smoke `/desktop-smoke-install` 120 秒超时插桩调研](packaged-smoke-install-timeout-investigation.zh.md)。记录失败背景与交付产物、6 次有效样本与超时调用链边界、通过样本耗时拆解与重复整树校验/重物化发现、smoke 假阳与 rename EPERM 等附带发现，以及结论边界与待决定事项。
-
-> 2026-12-27：架构收敛波次。feature 服务迁至原生包 `@deepseek-ai/dsh-feature`（`packages/core/feature`）；四个零读取空壳开关（`writableRoots`、`sandboxSoftPolicy`、`bashGuards`、`workspaceSlots`）已删除；`FEATURE_NAMES`（权威定义在 `packages/core/feature/src/feature.ts`）共 15 项：`softToolPolicy`、`agentInstructions`、`toolPairRepair`、`compactionUnload`、`compactionWholeTurnUnload`、`signalDiscipline`、`workspaceRole`、`subagentPresetDefault`、`headlessPolicy`、`alwaysVisibleTools`、`workspaceDecisionSeam`、`workspaceDispatchRelations`、`workspaceStorageMirror`、`providerDeveloperInstructions`、`systemReminderFence`，每项均有真实消费方；`sessionIndexStatus` 与 `sessionSearchDefaultBundle` 已删除，对应决定由 profile 模板与 SQLite 引擎行拥有。原生包不再依赖 `packages/uitstalie/*`：快照归属检查迁入 `@deepseek-ai/dsh-bundled-plugins`，DeepSeek V4 分词器迁入 `@deepseek-ai/dsh-deepseek-tokenizer`，工作区存储迁入 `packages/workspace/workspace-storage`，SDK preset bundle 从共享原生默认值自行注册 `name` 变量，plugin-manager、tool-fs、client-runtime 与 verify-preset-faces 不再导入自研包。base 组合不再硬编码 `superagent.sqlite` 或 `superagent_dispatch`。删除 `SessionStore.listSessions`、`ToolsService.resolve`、`TurnStoppingDecision`、孤立的 pi-ai 1.5.0 补丁与根目录 `pids` 文件；compaction unload 不再声明 `wholeTurns` 选项；整轮卸载改为显式的 `compactionWholeTurnUnload` 开关，并要求同时启用 `compactionUnload` 与 `workspaceDecisionSeam`，`FeatureDefinition.requires` 在加载期拒绝非法组合。波次 2 删除了 home-write/non-critical-write 死实现与跨包残留，只保留最小拒绝归一化；同时解耦了剩余的原生→uitstalie 引用（web-app preset 测试、workspace-storage 移除保护、plugin-manager 目录、brand-export 测试与生成物目录），并新增 `toolPairRepair` 与 `compactionUnload` 两个 feature 开关。波次 3 把 harness 提示词守卫、持久 Workspace 角色及其客户端投影、子 agent 预设默认与 headless `--policy` 表面接入其余四个开关；排序常量、可选客户端/slot 扩展点、通用 Agent 角色词表、tool-face 基线名称以及强绑 CLI/构建面归为通用能力或记录的差异，不设开关。实现位于源码和 `origin/cli-desktop`。

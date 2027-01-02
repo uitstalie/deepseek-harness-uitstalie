@@ -244,18 +244,17 @@ describe.skipIf(!existsSync(join(root, 'apps/cli/lib/bin.js')))('Official option
     const standard = await agent()
     // The deployment root carries the host face dsh-base and the web-app fork layer
     // mount (memory, workspace, personality, session query, and the rest): 58 rows,
-    // including the local workspace job and record tools.
+    // including the local project tools.
     const hostFace = await names()
     expect(hostFace).toHaveLength(59)
     expect(hostFace).toEqual(expect.arrayContaining([
       'team_task_create', 'team_task_get', 'team_task_list', 'team_task_update',
-      'session_search', 'workspace_sessions', 'memory_search', 'manage_rules', 'manage_skills', 'workspace_index',
-      'workspace_records', 'read_inputs',
+      'session_search', 'memory_search', 'manage_rules', 'manage_skills', 'workspace_index',
     ]))
     // The minimal face is its declared shell and image reader plus the always-visible baseline.
     expect(await names(minimal.agent)).toEqual([
-      process.platform === 'win32' ? 'pwsh' : 'bash', 'read_image', 'workspace_message_edit',
-      'workspace_message_retract', 'workspace_message_send', 'writing_lint',
+      process.platform === 'win32' ? 'pwsh' : 'bash', 'read_image',
+      'writing_lint',
     ])
     // Session search ships selected by default; the other optional bundles stay off.
     expect(await names(standard.agent)).toContain('session_search')
@@ -352,8 +351,8 @@ describe.skipIf(!existsSync(join(root, 'apps/cli/lib/bin.js')))('Official option
     const minimal = await agent('minimal')
     expect((await ctx.skills.list({ cwd: workspace, scope: minimal.agent })).map(skill => skill.name)).toContain('dsh-badge')
     expect(await names(minimal.agent)).toEqual([
-      process.platform === 'win32' ? 'pwsh' : 'bash', 'read_image', 'workspace_message_edit',
-      'workspace_message_retract', 'workspace_message_send', 'writing_lint',
+      process.platform === 'win32' ? 'pwsh' : 'bash', 'read_image',
+      'writing_lint',
     ])
     await select(bundles.badge, false)
     expect((await load('badge-after')).isError).toBe(true)
@@ -501,7 +500,7 @@ describe.skipIf(!existsSync(join(root, 'apps/cli/lib/bin.js')))('Official option
     const reviewerFace = await names(reviewer.agent)
     expect(reviewerFace).not.toContain('session_event_read')
     expect(reviewerFace).toEqual(expect.arrayContaining([
-      'read', 'glob', 'grep', 'workspace_message_edit', 'workspace_message_retract', 'workspace_message_send',
+      'read', 'glob', 'grep',
       'writing_lint',
     ]))
   })

@@ -212,8 +212,6 @@ interface WritingRulesDocument {
 | 695 | `personality:writing-rules` | section | all | 已启用写作规则；有启用规则时含优先级句 |
 | 1000+ | 工具 section | section | all | 工具说明 |
 
-**702、703 与 704–706 都不存在。** 702 与 704–706 随 JIRA 退场删除，也没有 `dispatch-brief.md`；不要新增独立 dispatch section 或数据文件。当前固定表只到 695，工作区目录由 workspace-tools 注册在 700。三个新名字是 `PERSONALITY`（100）、`PERSONALITY_OUTPUT_STYLE`（690）、`PERSONALITY_WRITING_RULES`（695）；三者都加进 `SECTION_ORDERS`，并通过 `getSectionOrder` 解析。
-
 ### 4.2 缓存影响
 
 | 变化 | 失效范围 | 设计取舍 |
@@ -373,7 +371,6 @@ Result contract:
 - Do not require memory_search; do not modify ACLs, admin permissions, or system directories.
 ```
 
-- 当时该模板与既有规则同层；该 section 已删除，模板内容现由意图卡与 `workspace_tasks` 的覆盖映射表达。
 - 2026-11-14 用户裁定：方案比较、选型与 A/B 评估的验收必须按维度给结论和数值依据，写明哪个维度变好/变差及条件，测不出来的维度写“未测 + 原因”；禁止单一“综合更好”结论。
 - 2026-11-14 用户批评：不许在派单里给实现路径、命令或步骤清单；只给目标、验收和边界，只有工作区明确说不知道怎么下手时才给做法。
 - 当时的 704（工作区身份）、705（目标工作区约定）、706（长任务状态）与 702 一起随 JIRA 退场删除；这段关系不再成立，也没有新 order。
@@ -501,7 +498,6 @@ Output style never overrides safety, approval, sandbox, tool permission, or work
 固定状态约束（不随配置关闭）：
 
 - 只按工具回执说 `done / blocked / failed / unverified`；没有回执写“报告投递未确认”。
-- 派发或提问后结束本 turn；回复会作为下一个 turn 到达（消息只在 turn 边界投递）。不要 sleep、不要轮询 `workspace_sessions get`、不要循环等消息。
 - 不承诺后台监控；结果跨 turn 时，明说会在下一条消息到达。
 - 未拿到 `start.stage=prompted` 不写“已启动/已派发”。
 - 重复报告标 `duplicate`；路由写 `→ reuse <title> (<id>)` 或 `→ new <title>, reason: …`。
@@ -566,7 +562,6 @@ super agent 派发
 | 旧 personality 实现 | `packages/uitstalie/personality` | 删除旧 provider/tools/commands/proposals/overlay；新实现放同一包或新包，按裁决 4 不复用旧 API |
 | 旧 UI | `packages/uitstalie/ui-personality` | 旧 proposal 页/设置字段移除；新 output-style/writing-rules 页面另做 |
 | 组织者 | `packages/uitstalie/dafeiyu` | 新 personality 仍可注册为 capability；工具和 section 走现有 contribution |
-| prompt 顺序 | `packages/core/system-prompt` | 100/690/695 沿用/新增固定 order；工作区目录由 workspace-tools 注册在 700；702 已退场，不改固定表以外的机制 |
 | super agent 规则（已退场） | 原 `jira-agent` 包，已删除 | 无需改动；现行派发与回传契约见 [记忆/工作区设计](memory-scoping.zh.md) 6.5 节 |
 | 全局文件服务 | `packages/uitstalie/store-atom`、`packages/fs/fs` | 全局 `$DSH_HOME` 读写、version guard、文件监听 |
 | web 挂载 | `packages/bundle/web-app/cordis.patch.uitstalie.yml` | 替换旧 personality/UI 行；新工具和页面需要新行 |

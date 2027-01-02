@@ -104,6 +104,5 @@ describe.skipIf(!existsSync(join(root, 'apps/cli/lib/bin.js')))('The workspace d
     expect(ctx.get('storageDomain'), 'storage domain facility').toBeDefined()
     expect(ctx.get('workspaceRegistry'), 'workspace registry').toBeDefined()
     expect(ctx.get('workspaceController'), 'workspace controller behind the gateway').toBeDefined()
-    expect(ctx.get('workspaceTasks'), 'workspace toolset service').toBeDefined()
   }, 120_000)
 })

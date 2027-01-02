@@ -36,13 +36,6 @@ const ROLE_GATED_TOOL_NAMES: readonly string[] = [
   'manage_rules', 'manage_skills', 'workspace_index', 'memory_forget', 'memory_write', 'personality_apply', 'plugin_manager',
   'schedule_create', 'schedule_edit', 'schedule_list', 'schedule_view',
   'subagent', 'subagent_fork',
-  'workspace_message_edit', 'workspace_message_retract', 'workspace_message_retry', 'workspace_message_send',
-  'workspace_sessions_abort', 'workspace_sessions_append', 'workspace_sessions_archive',
-  'workspace_sessions_compact', 'workspace_sessions_delete', 'workspace_sessions_fork',
-  'workspace_sessions_job_adopt', 'workspace_sessions_job_kill',
-  'workspace_sessions_prompt', 'workspace_sessions_run', 'workspace_sessions_start',
-  'workspace_sessions_stop', 'workspace_tasks_create', 'workspace_tasks_receipt',
-  'workspace_tasks_update',
 ]
 
 /** Tool names a request header offers. */

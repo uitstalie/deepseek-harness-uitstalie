@@ -439,7 +439,7 @@ describe('minimal image reading', () => {
     const session = handle.agent.session
     expect(session.requestHeader()?.tools?.map(tool => tool.name))
       .toEqual([
-        'bash', 'read_image', 'workspace_message_edit', 'workspace_message_retract', 'workspace_message_send',
+        'bash', 'read_image',
         'writing_lint',
       ])
     const result = session.snapshotEvents().find(event => event.type === 'tool/result')

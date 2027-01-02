@@ -151,13 +151,12 @@ test('a business write is refused with the workspace tool hints', async () => {
   })
   expect(result.isError).toBe(true)
   expect(textOf(result)).toContain('NOT_GLOBAL_MEMORY')
-  expect(textOf(result)).toContain('workspace_tasks')
-  expect(textOf(result)).not.toContain('workspace_intents')
+  expect(textOf(result)).toContain('session_search')
   expect(textOf(result)).toContain('session_search')
   await expect(stat(globalMemoryPath())).rejects.toThrow()
 })
 
-test('a dispatch write points at workspace_sessions and a persona write at personality_apply', async () => {
+test('a dispatch write points at session_search and a persona write at personality_apply', async () => {
   const mounted = await mount()
   const root = await createRoot(mounted)
 
@@ -167,7 +166,7 @@ test('a dispatch write points at workspace_sessions and a persona write at perso
   })
   expect(dispatch.isError).toBe(true)
   expect(textOf(dispatch)).toContain('NOT_GLOBAL_MEMORY')
-  expect(textOf(dispatch)).toContain('workspace_sessions')
+  expect(textOf(dispatch)).toContain('session_search')
 
   const persona = await callTool(mounted.ctx, root, 'memory_write', {
     topic: 'global-convention',

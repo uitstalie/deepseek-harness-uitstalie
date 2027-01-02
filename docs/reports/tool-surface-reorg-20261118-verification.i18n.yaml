@@ -5,30 +5,15 @@
 /tool-surface-re-organization-verification-report-2026-11-18:
   en: 6628dae2e2d8ac6f
   zh: 183b5a80a59a1a6f
-/tool-surface-re-organization-verification-report-2026-11-18/1-final-action-lists:
-  en: 711c8ed3b3e32c77
-  zh: 545bb28594fbf0b2
-/tool-surface-re-organization-verification-report-2026-11-18/1-final-action-lists/workspace-sessions:
-  en: c251a966db7af09d
-  zh: 81ef591a6f611493
-/tool-surface-re-organization-verification-report-2026-11-18/1-final-action-lists/workspace-tasks:
-  en: 657e742ba3f1c3fc
-  zh: fbae0b5ee1cd976f
-/tool-surface-re-organization-verification-report-2026-11-18/1-final-action-lists/workspace-message:
-  en: f915682c2ed7a696
-  zh: 6f1421259d52b077
-/tool-surface-re-organization-verification-report-2026-11-18/1-final-action-lists/delivery-failure-visibility-and-resend:
-  en: 4aab16d87146dfe0
-  zh: c90c2597dd34b65c
 /tool-surface-re-organization-verification-report-2026-11-18/2-tests-added-or-changed:
-  en: 3b5aa090ee9094f3
-  zh: e61ea37d006b5446
+  en: d922aab159b2e43a
+  zh: 598f817641ddcb2e
 /tool-surface-re-organization-verification-report-2026-11-18/3-residue-proof-for-removed-names:
-  en: 2a423d524038abfb
-  zh: 87765c94f91865ee
+  en: eac84be089c7b036
+  zh: c915730aa4d4c4f9
 /tool-surface-re-organization-verification-report-2026-11-18/4-design-document-terminal-state:
-  en: 9b72c8f582f50b1e
-  zh: 37b25e1b39912ee9
+  en: 42ec961889cbb394
+  zh: 9ab1b294c1312177
 /tool-surface-re-organization-verification-report-2026-11-18/5-deferred-until-after-the-main-checkout-merge-not-touched:
   en: 27eaa84237e4f5a4
   zh: 7a04c78453d55e55
@@ -42,5 +27,5 @@
   en: e6fe6bd3cb95bb0f
   zh: cad63f97bb907ef7
 /tool-surface-re-organization-verification-report-2026-11-18/9-full-check-all-window-2026-11-18-19-39-20-19:
-  en: 4e4d1a91f4e26849
-  zh: ab7e5e6b15fbccc5
+  en: 6b9868881c73019b
+  zh: 774984d250730862

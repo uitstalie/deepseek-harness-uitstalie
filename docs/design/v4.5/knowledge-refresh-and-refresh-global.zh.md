@@ -4,7 +4,7 @@
 
 状态：已实现（用户于 2026-12-24 批准“先按照这个标准实现”）｜2026-12-24；状态同步于 2026-12-26｜来源：用户决定为 V4.5 FWK 新增 refresh 与 refresh_global。实现已进入源码与 `origin/cli-desktop`，并包含在当前安装的 Windows 构建中；没有待决事项。
 
-> 目标设计状态（2026-12-31）：本页记录较早实现的 FWK refresh 设计，在替换代码落地前仍是当前实现的历史记录。FWK 的当前目标设计见 [FWK refresh 工具设计](fwk-refresh-design.zh.md)；该文档取代本页关于 `refresh` 工具面、共享 refresh 内核、候选生命周期、归属和退场契约的描述。新 `refresh` 只校验工作区文档，不执行本页描述的退场，也不再消费 `ctx.workspaceTerms`，此前所说的消费关系已不适用；`refresh_global` 仍按本页保持全局记忆的独立范围。新 `refresh` 校验工具已在源码中实现。
+> 现行工作区校验见 [FWK refresh 工具设计](fwk-refresh-design.zh.md)。本页保留全局记忆维护设计。
 
 ## 用户决定
 
@@ -91,7 +91,6 @@
 
 ### `refresh`
 
-- `refresh` 归 FWK 所有。只有能解析调用者当前工作区，且目标类别对应的领域服务可用时才工作：规则与技能用 store atom，术语用 workspace-tools 的术语原语。
 - scan 分别报告每个领域的可用性，一个领域不可用不会掩盖其他领域。对不可用领域执行 propose 或 apply 会明确失败。
 - `refresh` 从不访问 `$DSH_HOME/memory`；全局记忆不在它的领域内。
 
@@ -139,7 +138,7 @@
 
 每次 apply 在工作区 `.dsh/refresh/audit/<runId>/` 写审计；`refresh_global` 在 `$DSH_HOME/memory/refresh/audit/<runId>/` 写审计。第一次改动活动条目前先创建计划清单，包含 runId 与每个选中候选的目标引用、版本、摘要、理由、证据引用与归档位置，随后每项完成时记录结果。每条记录包含 runId、候选 id、目标版本与摘要、理由、证据引用、结果状态与恢复位置。
 
-refresh 不把自己的审计或归档当作目标。唯一恢复方式是人工恢复：规则或技能用 `manage_rules` 或 `manage_skills` 写回归档字节；术语用 `workspace_records` 重新加入归档行；全局条目用 `memory_write` 重新写入归档文本，会得到新的条目 id 与创建时间。审计为每一项列明归档路径、摘要与恢复工具。
+全局条目需要手动恢复：用 `memory_write` 重新记录已归档的文本。
 
 ## 安全与并发
 
@@ -154,7 +153,6 @@ refresh 不把自己的审计或归档当作目标。唯一恢复方式是人工
 ### 复用的现有原语
 
 - store-atom 暴露 `ctx.dshStore`，带版本的 `readFile`、受守卫的 `createFile`/`writeFile`/`writeObserved`、带期望版本的领域 `deleteRule`/`deleteSkill` 与 `scanRules`；规则与技能领域工具已经校验命名空间内容并按根串行。
-- workspace-tools 的 `workspace_records` 解析并校验 `terms.md`，已经按条件写入；它的 `sync` 显式重建三个投影。实现通过 `ctx.workspaceTerms` 提供下文记录的按词条条件退场原语。
 - memory 的 `global-memory.ts` 拥有 `GLOBAL.md` 与 `GLOBAL.archive.md` 的格式、预算检查、版本守卫文档写入、`appendGlobalArchive` 与 `forgetGlobalEntries`。
 - session-query 暴露 `readEvent` 读取一条记录的会话事件，是证据的读取路径。refresh 代码不调用模型。
 - refresh 工具像 `doctor` 挂在 FWK core 行、记忆工具挂在 memory 行一样，作为普通工具挂在所属插件行上。
@@ -164,7 +162,6 @@ refresh 不把自己的审计或归档当作目标。唯一恢复方式是人工
 这些原语在实现前缺失，现在均已提供，实际接入位置如下：
 
 1. 受管条目的只读列表，带稳定引用、版本、摘要、生效时间与可用性：实现前 store-atom 已有规则列表，技能与术语仍需暴露带版本与生效时间的列表，全局活动条目需要对 `GLOBAL.md` 的扫描。
-2. workspace-tools 中的词条退场原语：在期望文档版本与词条摘要下删除一个词条行，校验结果，保持真源与派生投影一致，并作为领域 service 供 FWK 调用。
 3. `.dsh/refresh` 下的不可变归档写入与读取（createIfAbsent 写字节与清单、读回校验摘要）以及 `.dsh/refresh/audit` 下的审计写入；实现前没有这个命名空间或辅助函数。
 4. memory 中用于活动条目的不重试退场原语、带 run 与候选细节的归档原因值 `refresh`，以及 `$DSH_HOME/memory/refresh/audit` 下的审计位置。
 5. 共享的内存候选存储与证据解析器，绑定用户、会话、工作区、目标、版本、摘要与过期；实现前现有原语都不提供。
@@ -189,7 +186,5 @@ refresh 不把自己的审计或归档当作目标。唯一恢复方式是人工
 ## 实现记录
 
 - 共享内核：`packages/uitstalie/refresh-core`（`@deepseek-ai/dsh-refresh-core`）持有扫描投影、内存候选与生命周期、证据校验、不可变归档/审计工具；不导入 memory。
-- 工作区工具：`packages/uitstalie/refresh`（`@deepseek-ai/dsh-refresh`）由 FWK core bundle 的 `refresh` 行挂载；`store-atom` 新增 `listRules`/`listSkills` 与可选 `FileSystem.modifiedAt`；`workspace-tools` 提供 `ctx.workspaceTerms` 按词条条件退场。workspace/agent 投递在 dsh-llm 与 dsh-session-controller 标记为 `source.kind: 'workspace-message'`，不再伪装真实用户来源。
 - 全局工具：memory 提供方注册 `refresh_global`，新增 `listActiveGlobalEntries`、`appendGlobalArchiveForRefresh`（原因 `refresh` + runId/候选细节 + 读回校验）、`retireGlobalEntryConditional`（不重试活动条目条件移除）与 `$DSH_HOME/memory/refresh/audit/<runId>/` 审计；既有 `forgetGlobalEntries` 保持原行为且不被 refresh 调用。
 - 归档与审计：工作区 `.dsh/refresh/archive/<runId>/<candidateId>/`、`.dsh/refresh/audit/<runId>/`；所有写入经 `createIfAbsent` 条件创建，归档读回校验 内容摘要 后才退场；逐项结果与步骤检查点分开写，如实报告最后完成步骤与恢复位置。
-- 验证：新增 `packages/uitstalie/refresh/tests/refresh.spec.ts`（10 tests）与 `packages/uitstalie/memory/tests/refresh-global.spec.ts`（5 tests），全部通过；相关既有 store-atom、memory provider、workspace-tools 消息/投递/governance 回归测试通过；`tsc -b tsconfig.host.json` 通过；详细命令与结果见提交回执。

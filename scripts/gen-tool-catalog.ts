@@ -74,11 +74,6 @@ import * as ToolFs from '@deepseek-ai/dsh-tool-fs'
 import * as ToolFsSearch from '@deepseek-ai/dsh-tool-fs-search'
 import * as ToolStrReplaceEditor from '@deepseek-ai/dsh-tool-str-replace-editor'
 // BEGIN uitstalie-k3, 2026/10/12, task28, 分支自有工具包 dsh-tool-dsh-store 此前未进目录清单，导致 verify-tool-catalog 直接失败
-import * as WorkspaceTools from '@deepseek-ai/dsh-workspace-tools'
-import type * as WorkspaceTaskManagerTypes from '../packages/uitstalie/workspace-taskmanager/lib/types/index.d.ts'
-import type * as WorkspaceFileTypes from '../packages/uitstalie/workspace-file/lib/types/index.d.ts'
-const WorkspaceTaskManager = await import(pathToFileURL(resolve(import.meta.dirname, '../packages/uitstalie/workspace-taskmanager/lib/index.js')).href) as typeof WorkspaceTaskManagerTypes
-const WorkspaceFile = await import(pathToFileURL(resolve(import.meta.dirname, '../packages/uitstalie/workspace-file/lib/index.js')).href) as typeof WorkspaceFileTypes
 import * as TokenCalculator from '@deepseek-ai/dsh-token-calculator'
 import * as Memory from '@deepseek-ai/dsh-memory'
 import ModelsDevCatalog from '@deepseek-ai/dsh-models-dev'
@@ -924,96 +919,6 @@ const TOOL_PACKAGES: ToolPackage[] = [
     },
     note:
       'web_search and web_fetch keep provider selection behind ctx.web so model-visible schemas stay stable across backend swaps.',
-  },
-  {
-    pkg: '@deepseek-ai/dsh-workspace-taskmanager',
-    dir: 'workspace-taskmanager',
-    source: {
-      workspace_sessions: 'packages/uitstalie/workspace-taskmanager/src/sessions.ts',
-      workspace_sessions_list_workspaces: 'packages/uitstalie/workspace-taskmanager/src/sessions.ts',
-      workspace_sessions_list: 'packages/uitstalie/workspace-taskmanager/src/sessions.ts',
-      workspace_sessions_get: 'packages/uitstalie/workspace-taskmanager/src/sessions.ts',
-      workspace_sessions_run: 'packages/uitstalie/workspace-taskmanager/src/sessions.ts',
-      workspace_sessions_start: 'packages/uitstalie/workspace-taskmanager/src/sessions.ts',
-      workspace_sessions_append: 'packages/uitstalie/workspace-taskmanager/src/sessions.ts',
-      workspace_sessions_prompt: 'packages/uitstalie/workspace-taskmanager/src/sessions.ts',
-      workspace_sessions_stop: 'packages/uitstalie/workspace-taskmanager/src/sessions.ts',
-      workspace_sessions_abort: 'packages/uitstalie/workspace-taskmanager/src/sessions.ts',
-      workspace_sessions_fork: 'packages/uitstalie/workspace-taskmanager/src/sessions.ts',
-      workspace_sessions_archive: 'packages/uitstalie/workspace-taskmanager/src/sessions.ts',
-      workspace_sessions_compact: 'packages/uitstalie/workspace-taskmanager/src/sessions.ts',
-      workspace_sessions_delete: 'packages/uitstalie/workspace-taskmanager/src/sessions.ts',
-      workspace_sessions_job_kill: 'packages/uitstalie/workspace-taskmanager/src/sessions.ts',
-      workspace_sessions_job_adopt: 'packages/uitstalie/workspace-taskmanager/src/sessions.ts',
-      workspace_tasks: 'packages/uitstalie/workspace-taskmanager/src/tasks.ts',
-      workspace_tasks_list: 'packages/uitstalie/workspace-taskmanager/src/tasks.ts',
-      workspace_tasks_get: 'packages/uitstalie/workspace-taskmanager/src/tasks.ts',
-      workspace_tasks_create: 'packages/uitstalie/workspace-taskmanager/src/tasks.ts',
-      workspace_tasks_update: 'packages/uitstalie/workspace-taskmanager/src/tasks.ts',
-      workspace_tasks_receipt: 'packages/uitstalie/workspace-taskmanager/src/tasks.ts',
-      workspace_message: 'packages/uitstalie/workspace-taskmanager/src/messages.ts',
-      workspace_message_send: 'packages/uitstalie/workspace-taskmanager/src/messages.ts',
-      workspace_message_read: 'packages/uitstalie/workspace-taskmanager/src/messages.ts',
-      workspace_message_status: 'packages/uitstalie/workspace-taskmanager/src/messages.ts',
-      workspace_message_retry: 'packages/uitstalie/workspace-taskmanager/src/messages.ts',
-      workspace_message_edit: 'packages/uitstalie/workspace-taskmanager/src/messages.ts',
-      workspace_message_retract: 'packages/uitstalie/workspace-taskmanager/src/messages.ts',
-      workspace_context: 'packages/uitstalie/workspace-taskmanager/src/context.ts',
-      workspace_overview: 'packages/uitstalie/workspace-taskmanager/src/overview.ts',
-      workspace_artifacts: 'packages/uitstalie/workspace-taskmanager/src/artifacts.ts',
-      workspace_judgment: 'packages/uitstalie/workspace-taskmanager/src/judgment.ts',
-    },
-    requires: ['ctx.tools', 'ctx.dafeiyu', 'ctx.dshStore', 'ctx.sessionQuery', 'ctx.workspaceRegistry', 'ctx.fs', 'a calling Agent session'],
-    writes: ['tool/call', 'workspace dispatch, roster, task, artifact, and message inbox records', 'tool/result'],
-    async mount(ctx) {
-      await mountCatalogOrganizerAgent(ctx, 'tool-catalog-workspace-taskmanager', async (inner) => {
-        await inner.plugin(SqliteSessionQueryEngine, { path: ':memory:' })
-        await inner.plugin(CatalogWorkspaceRegistry)
-        await inner.plugin(StoreAtom)
-        await inner.plugin(Dafeiyu)
-        await inner.plugin(WorkspaceTaskManager)
-      })
-    },
-    note: 'Task and message tools: task receipts are the only path to done; durable messages use at-least-once transport and Session inbox/log deduplication.',
-  },
-  {
-    pkg: '@deepseek-ai/dsh-workspace-file',
-    dir: 'workspace-file',
-    source: { read_inputs: 'packages/uitstalie/workspace-file/src/read-inputs.ts' },
-    requires: ['ctx.tools', 'ctx.dafeiyu', 'ctx.dshStore', 'ctx.workspaceRegistry', 'ctx.fs', 'ctx.refresh', 'a calling super Agent session'],
-    writes: ['tool/call', 'bounded workspace project reads', 'tool/result'],
-    async mount(ctx) {
-      await mountCatalogOrganizerAgent(ctx, 'tool-catalog-workspace-file', async (inner) => {
-        await inner.plugin(SqliteSessionQueryEngine, { path: ':memory:' })
-        await inner.plugin(CatalogWorkspaceRegistry)
-        await inner.plugin(StoreAtom)
-        await inner.plugin(Dafeiyu)
-        inner.provide('refresh', { register: () => () => {} } as never)
-        await inner.plugin(WorkspaceFile)
-      })
-    },
-    note: 'The super-agent read_inputs advisor for workspace project facts.',
-  },
-  {
-    pkg: '@deepseek-ai/dsh-workspace-tools',
-    dir: 'workspace-tools',
-    source: {
-      workspace_records: 'packages/uitstalie/workspace-tools/src/projects.ts',
-      ask_user_question_plus: 'packages/uitstalie/workspace-tools/src/ask.ts',
-    },
-    requires: ['ctx.tools', 'ctx.dafeiyu', 'ctx.dshStore', 'ctx.workspaceRegistry', 'ctx.fs', 'a calling Agent session'],
-    writes: ['tool/call', 'legacy workspace project-record documents', 'tool/result'],
-    async mount(ctx) {
-      await mountCatalogOrganizerAgent(ctx, 'tool-catalog-workspace-records', async (inner) => {
-        await inner.plugin(SqliteSessionQueryEngine, { path: ':memory:' })
-        await inner.plugin(CatalogWorkspaceRegistry)
-        await inner.plugin(StoreAtom)
-        await inner.plugin(Dafeiyu)
-        inner.provide('workspaceTasks', {} as never)
-        await inner.plugin(WorkspaceTools)
-      })
-    },
-    note: 'workspace_records and ask_user_question_plus; task, message, session, and read_inputs tools belong to the split plugins.',
   },
   {
     pkg: '@deepseek-ai/dsh-token-calculator',

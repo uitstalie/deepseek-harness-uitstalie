@@ -2,7 +2,7 @@
 
 English | [中文](fwk-refresh-design.zh.md)
 
-Status: v4.5 deliverable design; the base `refresh` behavior and `all` extension are implemented in `packages/uitstalie/refresh`; `workspace-file` registers `project_index` | 2027-01-01 | Source: the user requested recording the `refresh all` design before implementation. This document replaces [Tool-first FWK redesign](fwk-tool-first.md) and [refresh project_overview subcommand](refresh-project-overview.md), and wholly withdraws [refresh state.json](refresh-state-json.md): `refresh` performs read-only validation only and neither reads nor writes `.dsh/state.json`.
+Status: `packages/uitstalie/refresh` implements read-only checks and the `all` review rules.
 
 ## Responsibilities
 
@@ -20,12 +20,6 @@ The tool does not write documents, create directories, repair content, or save s
 - `all: true`: returns the fixed self-review rules; it cannot be combined with another parameter.
 
 A `project_overview` call reads the content of `AGENTS.md` and `.dsh/workspace/index.md` and checks whether local link targets in the index exist (probing targets only, without reading their bodies). It accepts no file content, path, or rewrite parameters and implicitly writes no file.
-
-## Owner-registered `project_index` item
-
-`workspace-file` registers `project_index` through the existing `ctx.refresh` service. The item accepts no parameters and reuses the existing read-only `workspace_index check` logic without adding or changing rules. It reads `.dsh/projects/index.md` and the indexed `structure.md` files, then returns the existing check outcome and diagnostics in the standard `{ status, message }` result. It does not create, update, or delete files.
-
-`refresh list` and `help` show the item when `workspace-file` is mounted. If the refresh registration service is absent, `workspace-file` fails at load; it does not silently omit the item. This item does not change `project_overview` or `all`.
 
 ## Fixed `all` rule response
 
@@ -74,7 +68,7 @@ A validation item provides read-only validation only; it does not provide docume
 
 - When a target is missing, the status is `needs_changes`, and the prompt text names the missing file and the content the agent should write.
 - When a target exists, the mechanical format checks run; when violations are found, the prompt text lists the file, line number, rule, and fix.
-- The status is `ok` only when both documents exist and pass all checks. This item does not change the separate `project_index` item.
+- The status is `ok` only when both documents exist and pass all checks.
 - Validation does not modify or create any file, does not read or write `.dsh/state.json`, and does not compare against a previous summary.
 
 ## Writing rules
@@ -115,7 +109,6 @@ The old `.dsh/state.json` file is no longer read or written by this tool and tak
 
 This draft rewrites only `refresh`; `refresh` no longer carries the retirement operation for knowledge entries, and the old shared `refresh-core` kernel is no longer used. Following the direction already set by the FWK master design:
 
-- The `workspace_index` model tool retires and is not moved into `workspace-file`; agents write documents with ordinary file tools. Its existing read-only project index and structure check logic is registered by `workspace-file` with `refresh` as `project_index`.
 - `manage_rules` and `manage_skills` retire once ordinary workspace documents cover the rules they currently serve; native skills are outside this replacement.
 - `agent-instructions-plus` no longer injects `.dsh/rules` or other rule blocks into the instruction baseline; it remains a generic context-source seam, and other context sources are handled separately.
 - `refresh-core` retires and the new `refresh` does not depend on it; global memory's `refresh_global` keeps its own tool scope, and if it still uses the old kernel it is decoupled in a later implementation.
@@ -123,9 +116,7 @@ This draft rewrites only `refresh`; `refresh` no longer carries the retirement o
 
 ## Implementation and documentation impact (approved)
 
-`refresh` keeps its existing tool, `list`, `help`, `project_overview`, and `all` contracts. `workspace-file` registers the no-parameter `project_index` item, which reuses the existing `workspace_index` check rules for `.dsh/projects/index.md` and structure files and performs no writes. `workspace-file` fails at load if the refresh service is absent. The `project_overview` paths and P1-P9 rules remain unchanged.
-
-The documentation sync scope includes the READMEs of `refresh`, `fwk-core`, and `uitstalie`, package/localization/tool-catalog generated entries, related Web snapshots, and v4.5's `fwk-tool-first`, `refresh-project-overview`, `refresh-state-json`, and the index; text in `knowledge-refresh-and-refresh-global` that still says the new `refresh` consumes `workspaceTerms` must be changed to say it no longer applies.
+`refresh` provides `list`, `help`, `project_overview` and `all` without writing files.
 
 ## Relationship to earlier designs
 

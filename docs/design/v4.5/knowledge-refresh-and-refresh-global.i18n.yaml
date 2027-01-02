@@ -3,8 +3,8 @@
 # After editing either side, bring the other along and re-record with:
 #   pnpm run verify-translation-pairing --write docs/design/v4.5/knowledge-refresh-and-refresh-global.md
 /knowledge-refresh-and-global-memory-refresh:
-  en: f5eedc52f8f8220f
-  zh: 877c0e86c4f22244
+  en: 08d47a872eaa7b66
+  zh: 8471eaf5f3b2d2a8
 /knowledge-refresh-and-global-memory-refresh/user-decisions:
   en: 23879e0ce0b4c24e
   zh: 76a0b39aa7c8e22c
@@ -42,8 +42,8 @@
   en: 3f76d79a8f2aff5c
   zh: 9071f381fba34387
 /knowledge-refresh-and-global-memory-refresh/tool-protocol/refresh:
-  en: ae1621727672151c
-  zh: f8d0537c84479f0a
+  en: 8faa8f25aae6f255
+  zh: 11b13f84c4156d8f
 /knowledge-refresh-and-global-memory-refresh/tool-protocol/refresh-global:
   en: 2e211c71e72ba288
   zh: 749b56c6b8e9143a
@@ -63,8 +63,8 @@
   en: ef3f1e2ba237f747
   zh: 521254fbbad6449b
 /knowledge-refresh-and-global-memory-refresh/cleanup-semantics-and-recovery/audit-and-manual-restore:
-  en: ddf2a0f905619411
-  zh: 92dd2d58cbd90fa2
+  en: ea32da5945c2c264
+  zh: a95a5c169e59888a
 /knowledge-refresh-and-global-memory-refresh/safety-and-concurrency:
   en: 4e0d8491732435dd
   zh: 87e1be13a9293e25
@@ -72,11 +72,11 @@
   en: 7f68d4a4023ba839
   zh: 3808221a821ffc42
 /knowledge-refresh-and-global-memory-refresh/minimal-integration-with-existing-primitives/existing-primitives-reused:
-  en: 1d54afb4f7421487
-  zh: 926003749e6b55de
+  en: b204b63009cc9c2a
+  zh: 430302505c6bb15e
 /knowledge-refresh-and-global-memory-refresh/minimal-integration-with-existing-primitives/primitive-gaps-addressed-by-the-implementation:
-  en: 0f01acbe3f4d1e23
-  zh: 9b93ed6de8909af8
+  en: 5f7a4c7004133a67
+  zh: 7f0bf4bd128f175f
 /knowledge-refresh-and-global-memory-refresh/resolved-design-points:
   en: 91a4c037dd167d4c
   zh: 42c7771b6f2be935
@@ -84,5 +84,5 @@
   en: ccbe843a75c005e2
   zh: 07ccbfe9fe182c27
 /knowledge-refresh-and-global-memory-refresh/implementation-record:
-  en: ad93c71c7fbfd21a
-  zh: b434bd3ba4d476f1
+  en: 046570a866df8504
+  zh: 76ee38700e66abd3

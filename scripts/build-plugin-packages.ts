@@ -50,7 +50,6 @@ export const PLUGIN_BUNDLES: readonly BundleSpec[] = [
       '@deepseek-ai/dsh-system-environment',
       '@deepseek-ai/dsh-store-atom',
       '@deepseek-ai/dsh-tool-dsh-store',
-      '@deepseek-ai/dsh-workspace-file',
       '@deepseek-ai/dsh-client-ui-tool-dsh-store',
       '@deepseek-ai/dsh-agent-instructions-plus',
     ],
@@ -91,13 +90,6 @@ export const PLUGIN_BUNDLES: readonly BundleSpec[] = [
     name: '@deepseek-ai/dsh-uitstalie-writing-lint',
     dependencies: [
       '@deepseek-ai/dsh-tool-writing-lint',
-    ],
-  },
-  {
-    dir: 'packages/uitstalie/workspace-bundle',
-    name: '@deepseek-ai/dsh-uitstalie-workspace',
-    dependencies: [
-      '@deepseek-ai/dsh-workspace-tools',
     ],
   },
 ]

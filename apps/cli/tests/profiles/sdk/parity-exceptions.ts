@@ -12,7 +12,6 @@ const presetRegistry = 'Desktop mounts each Session agent from an agent preset s
 const searchWarmup = 'The Web Host starts building the session search index in the background at startup; SDK processes start it at their first search, so short runs do no indexing work.'
 const sdkTransport = 'The SDK serves JSON-RPC over stdio instead of a Web server; the rows contribute no model context.'
 
-const workspaceSurface = 'Desktop composes the workspace dispatch tools and their directory and routing sections; the SDK protocol has no workspace surface.'
 const memoryPersonality = 'Desktop exposes the deployment memory and personality stores through model tools and prompt sections; an SDK embedder supplies neither.'
 const intentContract = 'Desktop composes the agent-loop intent contract (intent_check, intent_heuristic) for stated requests; the SDK composes its agent rows directly.'
 const sessionQueryTools = 'Desktop exposes the session-query tools so an agent can read and trace prior Sessions; the SDK connection carries one Session.'
@@ -27,19 +26,6 @@ function desktopTools(reason: string, names: readonly string[]): ParityException
 function desktopSections(reason: string, names: readonly string[]): ParityException[] {
   return names.map(key => ({ kind: 'section', key, side: 'desktop', reason }))
 }
-
-const workspaceTools = [
-  'workspace_artifacts', 'workspace_context', 'workspace_judgment',
-  'workspace_message', 'workspace_message_edit', 'workspace_message_read', 'workspace_message_retract',
-  'workspace_message_retry', 'workspace_message_send', 'workspace_message_status',
-  'workspace_sessions', 'workspace_sessions_abort', 'workspace_sessions_append', 'workspace_sessions_archive',
-  'workspace_sessions_compact', 'workspace_sessions_delete', 'workspace_sessions_fork', 'workspace_sessions_get',
-  'workspace_sessions_job_adopt', 'workspace_sessions_job_kill',
-  'workspace_sessions_list', 'workspace_sessions_list_workspaces', 'workspace_sessions_prompt', 'workspace_sessions_run',
-  'workspace_sessions_start', 'workspace_sessions_stop',
-  'workspace_tasks', 'workspace_tasks_create', 'workspace_tasks_get', 'workspace_tasks_list',
-  'workspace_tasks_receipt', 'workspace_tasks_update',
-] as const
 
 const personalizationTools = [
   'memory_forget', 'memory_search', 'memory_write',
@@ -109,8 +95,6 @@ export const parityExceptions: readonly ParityException[] = [
     reason: 'Desktop names its deployment persona; an SDK embedder supplies no persona prefix.' },
   { kind: 'config', key: 'persona:/config/prefix',
     reason: 'Desktop names its deployment persona; an SDK embedder supplies no persona prefix.' },
-  ...desktopTools(workspaceSurface, workspaceTools),
-  ...desktopSections(workspaceSurface, ['workspace-directory', 'workspace-routing']),
   ...desktopTools(memoryPersonality, personalizationTools),
   ...desktopSections(memoryPersonality, ['memory', 'personality', 'personality:output-style', 'personality:writing-rules']),
   ...desktopTools(intentContract, ['intent_check', 'intent_heuristic']),
@@ -126,10 +110,6 @@ export const parityExceptions: readonly ParityException[] = [
     reason: 'Desktop exposes the workspace .dsh skills; the SDK has no workspace root to carry them.' },
   { kind: 'tool', key: 'workspace_index', side: 'desktop',
     reason: 'Desktop exposes the workspace index and structure snapshot; the SDK has no workspace root to carry them.' },
-  { kind: 'tool', key: 'workspace_records', side: 'desktop',
-    reason: 'Desktop exposes workspace project records; the SDK has no workspace root to carry them.' },
-  { kind: 'tool', key: 'ask_user_question_plus', side: 'desktop',
-    reason: 'Desktop renders the plus question form in its GUI; the SDK answers through its protocol only.' },
   { kind: 'section', key: 'harness:working-discipline', side: 'desktop',
     reason: 'Desktop states the deployment working discipline for its own sessions; an SDK embedder supplies its own instructions.' },
 ]
@@ -142,7 +122,6 @@ const graphicalContext: readonly ParityException[] = [
 ]
 
 const localPresetTools: readonly ParityException[] = [
-  ...desktopTools(workspaceSurface, workspaceTools),
   ...desktopTools(memoryPersonality, personalizationTools),
   ...desktopTools(sessionQueryTools, sessionQueryToolNames),
   { kind: 'tool', key: 'writing_lint', side: 'desktop', reason: writingLint },
@@ -154,10 +133,6 @@ const localPresetTools: readonly ParityException[] = [
     reason: 'Desktop exposes the workspace .dsh skills; the SDK has no workspace root to carry them.' },
   { kind: 'tool', key: 'workspace_index', side: 'desktop',
     reason: 'Desktop exposes the workspace index and structure snapshot; the SDK has no workspace root to carry them.' },
-  { kind: 'tool', key: 'workspace_records', side: 'desktop',
-    reason: 'Desktop exposes workspace project records; the SDK has no workspace root to carry them.' },
-  { kind: 'tool', key: 'ask_user_question_plus', side: 'desktop',
-    reason: 'Desktop renders the plus question form in its GUI; the SDK answers through its protocol only.' },
 ]
 
 function presetTools(keys: readonly string[]): ParityException[] {
@@ -166,7 +141,6 @@ function presetTools(keys: readonly string[]): ParityException[] {
 }
 
 const localPresetSections: readonly ParityException[] = [
-  ...desktopSections(workspaceSurface, ['workspace-directory', 'workspace-routing']),
   ...desktopSections(memoryPersonality, ['memory', 'personality', 'personality:output-style', 'personality:writing-rules']),
   { kind: 'section', key: 'tool:session-query', side: 'desktop', reason: sessionQueryTools },
   { kind: 'section', key: 'harness:working-discipline', side: 'desktop',
@@ -189,7 +163,6 @@ const presetSkills: readonly ParityException[] = [
 export const presetParityExceptions: Readonly<Record<string, readonly ParityException[]>> = {
   standard: [...graphicalContext, ...computerUseTool, ...computerUseGuidance, ...localPresetSections, ...localPresetTools, ...presetSkills],
   chat: [
-    ...desktopTools(workspaceSurface, ['workspace_message_edit', 'workspace_message_retract', 'workspace_message_send']),
     ...desktopTools(writingLint, ['writing_lint']),
   ],
   ptc: [
@@ -198,17 +171,17 @@ export const presetParityExceptions: Readonly<Record<string, readonly ParityExce
   ],
   minimal: [
     ...graphicalContext.filter(exception => !exception.key.startsWith('runtime-context/')),
-    ...localPresetSections, ...presetTools(['workspace_message_edit', 'workspace_message_retract', 'workspace_message_send', 'writing_lint']),
+    ...localPresetSections, ...presetTools(['writing_lint']),
   ],
   cordis: [...graphicalContext, ...computerUseTool, ...computerUseGuidance, ...localPresetSections, ...localPresetTools],
-  reviewer: [...graphicalContext, ...localPresetSections, ...presetTools(['session_event_read', 'workspace_message_edit', 'workspace_message_retract', 'workspace_message_send', 'writing_lint'])],
+  reviewer: [...graphicalContext, ...localPresetSections, ...presetTools(['session_event_read', 'writing_lint'])],
   commander: [
     ...graphicalContext, ...localPresetSections,
-    ...presetTools(['session_event_read', 'workspace_context', 'workspace_index', 'workspace_judgment', 'workspace_message_edit', 'workspace_message_retract', 'workspace_message_send', 'workspace_message_status', 'workspace_sessions_list_workspaces', 'workspace_sessions_list', 'workspace_sessions_get', 'workspace_sessions_run', 'workspace_sessions_prompt', 'workspace_sessions_abort', 'workspace_sessions_compact', 'workspace_tasks_create', 'workspace_tasks_get', 'workspace_tasks_update', 'workspace_records', 'writing_lint']),
+    ...presetTools(['session_event_read', 'workspace_index', 'writing_lint']),
   ],
   allround: [...graphicalContext, ...computerUseTool, ...computerUseGuidance, ...localPresetSections, ...localPresetTools],
-  actor: [...graphicalContext, ...localPresetSections, ...presetTools(['session_event_read', 'workspace_context', 'workspace_judgment', 'workspace_message_edit', 'workspace_message_retract', 'workspace_message_send', 'writing_lint'])],
-  'subagent-slim': [...graphicalContext, ...localPresetSections, ...presetTools(['workspace_message_edit', 'workspace_message_retract', 'workspace_message_send', 'writing_lint'])],
+  actor: [...graphicalContext, ...localPresetSections, ...presetTools(['session_event_read', 'writing_lint'])],
+  'subagent-slim': [...graphicalContext, ...localPresetSections, ...presetTools(['writing_lint'])],
 }
 
 const browserTransport = 'Desktop serves a browser client over its Web server; the row carries that transport, the client module roster, or the client runtime. The SDK serves JSON-RPC over stdio.'
@@ -255,7 +228,6 @@ export const presetConfigParityExceptions: readonly ParityException[] = [
     ],
   ),
   ...desktopOnlyRows(memoryPersonality, ['memory', 'personality']),
-  ...desktopOnlyRows(workspaceSurface, ['workspace-tools']),
   ...desktopOnlyRows('Desktop exposes the workspace .dsh domain tools; the SDK has no workspace root to carry them.', ['tool-dsh-store']),
   ...desktopOnlyRows(sessionQueryTools, ['optional-session-query-sqlite', 'optional-tool-session-query']),
   { kind: 'config', key: 'harness-dev-context', side: 'desktop', reason: harnessSource },

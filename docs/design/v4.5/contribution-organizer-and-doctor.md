@@ -34,7 +34,6 @@ Each provider registers its generic contribution while its own plugin row is ena
 | `persona-card` | `persona`, `director` | The row's own volatile `enabled` option defaults `false` and only enables the `persona` prompt section and `persona_state` tool when set true on the row's own settings page; `director` keeps its shipped default-on behavior; `/persona` and `/director` follow the plugin row lifecycle. |
 | `token-calculator` | `tokens` | Registers `count_tokens` while the row is enabled; `/tokens` follows the same lifecycle. |
 | `tool-dsh-store` | `store.rules`, `store.skills`, `store.index` | Registers `manage_rules`, `manage_skills`, and `workspace_index` while the row is enabled; the read-only rules Remote stays separate. |
-| `workspace-tools` | `workspace-tools` | Registers its tools and workspace prompt sections while the row is enabled. |
 | `doctor` | `doctor` | Mounted by FWK core; registers the `doctor` tool and `/doctor` command while the row is enabled. |
 
 Feature commands stay owned by their plugin and start and stop with the same plugin row as their tools and prompt sections.

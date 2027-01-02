@@ -134,8 +134,7 @@ describe('agent-preset tool-face', () => {
     const ctx = await mount()
     for (const name of [
       'glob', 'grep', 'read', 'read_image',
-      'writing_lint', 'refresh', 'workspace_message', 'workspace_message_send', 'workspace_message_edit',
-      'workspace_message_retract',
+      'writing_lint', 'refresh',
       'write', 'edit', 'apply_patch', 'pwsh', 'bash',
     ]) ctx.tools.register(tool(name))
     const preset = await mintPresetScope(ctx)
@@ -144,26 +143,26 @@ describe('agent-preset tool-face', () => {
     // The whole face, not just the allow list: the writing check and the reply
     // channel stay, every file writer and shell is denied.
     expect(ctx.tools.getAll(agent).map(entry => entry.name).sort()).toEqual([
-      'glob', 'grep', 'read', 'read_image', 'refresh', 'workspace_message_edit', 'workspace_message_retract',
-      'workspace_message_send', 'writing_lint',
+      'glob', 'grep', 'read', 'read_image', 'refresh',
+      'writing_lint',
     ])
   })
 
   it('activates an allowed projection whose own definition is deferred', async () => {
     const ctx = await mount()
-    ctx.tools.register({ ...tool('workspace_sessions'), description: 'composite' })
-    ctx.tools.register({ ...tool('workspace_sessions_get'), deferLoading: true })
+    ctx.tools.register({ ...tool('example_actions'), description: 'composite' })
+    ctx.tools.register({ ...tool('example_actions_get'), deferLoading: true })
     const preset = await mintPresetScope(ctx)
     const { agent } = await mintAgent(ctx, preset.key, 'commander')
-    await preset.scope.ctx.plugin(toolFace, { allow: ['workspace_sessions_get'] })
+    await preset.scope.ctx.plugin(toolFace, { allow: ['example_actions_get'] })
     const visible = ctx.tools.schemas(agent)
-    expect(visible.map(schema => schema.name)).toEqual(['workspace_sessions_get'])
-    expect(visible.find(schema => schema.name === 'workspace_sessions_get')?.deferLoading).toBeUndefined()
+    expect(visible.map(schema => schema.name)).toEqual(['example_actions_get'])
+    expect(visible.find(schema => schema.name === 'example_actions_get')?.deferLoading).toBeUndefined()
     // The unscoped catalog still carries the definition's deferred marker.
-    expect(ctx.tools.schemas().find(schema => schema.name === 'workspace_sessions_get')?.deferLoading).toBe(true)
+    expect(ctx.tools.schemas().find(schema => schema.name === 'example_actions_get')?.deferLoading).toBe(true)
     // An explicit scope deferral still wins over the face's activation.
-    preset.scope.ctx.tools.defer(['workspace_sessions_get'])
-    expect(ctx.tools.schemas(agent).find(schema => schema.name === 'workspace_sessions_get')?.deferLoading).toBe(true)
+    preset.scope.ctx.tools.defer(['example_actions_get'])
+    expect(ctx.tools.schemas(agent).find(schema => schema.name === 'example_actions_get')?.deferLoading).toBe(true)
   })
 
   it('rejects an empty allow list', async () => {
@@ -201,13 +200,13 @@ describe('agent-preset tool-face', () => {
   it('computes the whole face in one place', () => {
     expect([...toolFace.presetToolFace(['read'])].sort())
       .toEqual([
-        'read', 'refresh', 'workspace_message_edit', 'workspace_message_retract', 'workspace_message_send', 'writing_lint',
+        'read', 'refresh', 'writing_lint',
       ].sort())
   })
 
   it('restores the allow-only face when feature.alwaysVisibleTools is disabled', async () => {
     const ctx = await mount({ alwaysVisibleTools: false })
-    for (const name of ['read', 'writing_lint', 'refresh', 'workspace_message_send']) ctx.tools.register(tool(name))
+    for (const name of ['read', 'writing_lint', 'refresh']) ctx.tools.register(tool(name))
     const preset = await mintPresetScope(ctx)
     const { agent } = await mintAgent(ctx, preset.key, 'reviewer')
     await preset.scope.ctx.plugin(toolFace, { allow: ['read', 'writing_lint'] })
@@ -217,11 +216,11 @@ describe('agent-preset tool-face', () => {
   it('rejects an allow list that restates an always-visible tool', async () => {
     // The preset files are the only table of the face; restating the baseline
     // is a declaration bug that would drift the moment the baseline changes.
-    expect(() => toolFace.presetToolFace(['read', 'workspace_message_send']))
-      .toThrow('agent-preset tool-face: `allow` restates always-visible tool(s) workspace_message_send; the face adds them already')
+    expect(() => toolFace.presetToolFace(['read', 'refresh']))
+      .toThrow('agent-preset tool-face: `allow` restates always-visible tool(s) refresh; the face adds them already')
     const ctx = await mount()
     const preset = await mintPresetScope(ctx)
-    await expect(preset.scope.ctx.plugin(toolFace, { allow: ['read', 'workspace_message_send'] }))
-      .rejects.toThrow('restates always-visible tool(s) workspace_message_send')
+    await expect(preset.scope.ctx.plugin(toolFace, { allow: ['read', 'refresh'] }))
+      .rejects.toThrow('restates always-visible tool(s) refresh')
   })
 })

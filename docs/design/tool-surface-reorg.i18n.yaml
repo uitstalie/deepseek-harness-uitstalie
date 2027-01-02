@@ -3,32 +3,23 @@
 # After editing either side, bring the other along and re-record with:
 #   pnpm run verify-translation-pairing --write docs/design/tool-surface-reorg.md
 /tool-surface-re-organization-personality-jira-retirement-and-dsh-tools:
-  en: bf3ac89e180209c5
-  zh: 6c9243d88643edd8
+  en: cebf46779aaa25ed
+  zh: cd7a32bc45b269df
 /tool-surface-re-organization-personality-jira-retirement-and-dsh-tools/1-scope-and-result:
   en: 885620a6f7d49d71
   zh: 101ebae5f55714b9
 /tool-surface-re-organization-personality-jira-retirement-and-dsh-tools/2-retired-jira-surface:
   en: 13799e09cc5685fc
   zh: 27130282a482558e
-/tool-surface-re-organization-personality-jira-retirement-and-dsh-tools/3-session-lifecycle-and-delivery-state-move-into-workspace:
-  en: 50aa3275ce969b36
-  zh: 519db8ee508d40d3
 /tool-surface-re-organization-personality-jira-retirement-and-dsh-tools/4-personality:
   en: f05491045ee0c491
   zh: a9f65c1a35d79e0c
-/tool-surface-re-organization-personality-jira-retirement-and-dsh-tools/5-dsh:
-  en: 155ae0dd2bc16504
-  zh: f02f61905bba08e5
 /tool-surface-re-organization-personality-jira-retirement-and-dsh-tools/6-final-tool-surface:
-  en: 5f0f45b5fa0faa29
-  zh: 7f4f01b75b9735e7
+  en: 74d04f69535a2fa2
+  zh: 9286b97955f3efde
 /tool-surface-re-organization-personality-jira-retirement-and-dsh-tools/7-risks-and-rollback:
   en: f506d78b9d2dd7b8
   zh: 2529c3dcf9e21c92
-/tool-surface-re-organization-personality-jira-retirement-and-dsh-tools/8-alignment-with-the-memory-and-workspace-design:
-  en: cf4aeac66a73b479
-  zh: 0a20b063fd83433e
 /tool-surface-re-organization-personality-jira-retirement-and-dsh-tools/9-verification:
   en: 146f48029adfb67f
   zh: 558ca2170b4dc212

@@ -36,16 +36,9 @@ export const DEFAULT_AGENT_NAME = '大肥鱼'
  * Tools every preset keeps visible regardless of its allow list.
  *
  * `writing_lint` and `refresh` are read-only checks for every role.
- * Both require a registered tool. `workspace_message_send`,
- * `workspace_message_edit`, and `workspace_message_retract` are the reply and
- * pending-next-turn queue channels a dispatched preset needs to report back
- * and to withdraw or rewrite its own still-pending queued message; they stay
- * visible because they are harness communication capabilities, not file
- * permissions. Listing them here instead of in each preset's `allow` keeps a
- * new preset from silently losing them.
  */
 export const ALWAYS_VISIBLE: readonly string[] = [
-  'writing_lint', 'refresh', 'workspace_message_send', 'workspace_message_edit', 'workspace_message_retract',
+  'writing_lint', 'refresh',
 ]
 
 /**
@@ -85,12 +78,6 @@ export const AGENT_ROLE_SUBAGENT = 'subagent'
 
 /** Agent roles, ordered from least to most privileged for tool and prompt gating. */
 export const AGENT_ROLES = [AGENT_ROLE_SUBAGENT, WORKSPACE_ROLE_AGENT, WORKSPACE_ROLE_SUPER] as const
-
-/** Cordis service name the dispatch decision ledger is provided under. */
-export const WORKSPACE_DECISIONS_SERVICE = 'workspaceDecisions'
-
-/** Cordis service name the dispatch-relation lookup is provided under. */
-export const WORKSPACE_DISPATCH_RELATIONS_SERVICE = 'workspaceDispatchRelations'
 
 /** Cordis service name the branch feature switch service is provided under. */
 export const FEATURE_SERVICE = 'feature'

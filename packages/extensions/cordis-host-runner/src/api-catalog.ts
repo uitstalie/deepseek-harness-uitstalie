@@ -7482,51 +7482,6 @@ export const SERVICE_API: readonly ServiceApiEntry[] = [
     ],
   },
   {
-    key: 'workspaceTasks',
-    summary: 'The task-record path provided as `ctx.workspaceTasks`.',
-    description: 'The task-record path provided as `ctx.workspaceTasks`.',
-    methods: [
-      {
-        signature: 'createDispatchTask(input: DispatchTaskInput, signal?: AbortSignal, session?: Session): Promise<DispatchTaskIdentity>',
-        description: 'Create the task record for one dispatch.',
-        parameters: [{ name: 'input', description: 'the workspace, brief, and idempotency key.' }, { name: 'signal', description: 'cancellation for the store reads and writes.' }, { name: 'session', description: 'calling session, whose sandbox mode gates the record write.' }],
-        returns: 'the created or replayed task identity.',
-        throws: ['WorkspaceTaskError when a required field is missing.'],
-      },
-      {
-        signature: 'cancelDispatchTask(input: CancelDispatchTaskInput, signal?: AbortSignal, session?: Session): Promise<boolean>',
-        description: 'Cancel a dispatch task whose Session never started; a terminal task is left unchanged.',
-        parameters: [{ name: 'input', description: 'the workspace, task, and reason recorded on the task.' }, { name: 'signal', description: 'cancellation for the store reads and writes.' }, { name: 'session', description: 'calling session, whose sandbox mode gates the record write.' }],
-        returns: 'whether the task moved to `cancelled`.',
-      },
-    ],
-  },
-  {
-    key: 'workspaceTerms',
-    summary: 'Service provided by workspace-tools for workspace terminology listing and conditional per-entry retirement.',
-    description: 'Service provided by workspace-tools for workspace terminology listing and conditional per-entry retirement.',
-    methods: [
-      {
-        signature: 'list(session: Session, signal?: AbortSignal): Promise<WorkspaceTermsSnapshot>',
-        description: 'List active terms with versions and digests without writing.',
-        parameters: [{ name: 'session', description: 'calling session whose workspace owns `terms.md`.' }, { name: 'signal', description: 'cancellation.' }],
-        returns: 'the terms snapshot.',
-      },
-      {
-        signature: 'read(session: Session, term: string, signal?: AbortSignal): Promise<WorkspaceTermState | undefined>',
-        description: 'Re-read one active term by key.',
-        parameters: [{ name: 'session', description: 'calling session.' }, { name: 'term', description: 'term key.' }, { name: 'signal', description: 'cancellation.' }],
-        returns: 'current state, or undefined when absent.',
-      },
-      {
-        signature: 'retire(session: Session, input: WorkspaceTermRetireInput, signal?: AbortSignal): Promise<WorkspaceTermRetireResult>',
-        description: 'Conditionally remove one term line under the expected document version and digests.',
-        parameters: [{ name: 'session', description: 'calling session.' }, { name: 'input', description: 'term key and expected version/digests.' }, { name: 'signal', description: 'cancellation and write policy.' }],
-        returns: 'retired, stale, or failed.',
-      },
-    ],
-  },
-  {
     key: 'worktrees',
     summary: 'Creates retained Git worktrees under the mounted filesystem and sandbox providers, moves Sessions into and out of them, records each creation and entry in the Session log, and reclaims a clean, unreferenced checkout when the Session that created it is archived.',
     description: 'Creates retained Git worktrees under the mounted filesystem and sandbox providers, moves Sessions into and out of them, records each creation and entry in the Session log, and reclaims a clean, unreferenced checkout when the Session that created it is archived. It also keeps the worktree a Session requests before it starts: the request is a log record, the worktree is created while the Session\'s first message waits or at its first step proposal, and a message waits again while that worktree is gone. A worktree is a directory on this machine, so the service refuses with `WORKTREE_HOST_UNSUPPORTED` a creation or entry while the Session\'s tool calls run on an execution host, and the selection of an execution host while the Session\'s directory is in a worktree its log records.',
@@ -9242,10 +9197,6 @@ export const TYPE_API: readonly TypeApiEntry[] = [
     declaration: 'export interface CachedSnapshotOptions {\n    readonly acceptLowerFormatVersion?: boolean;\n}',
   },
   {
-    name: 'CancelDispatchTaskInput',
-    declaration: 'export interface CancelDispatchTaskInput {\n    readonly workspaceId: string;\n    readonly taskId: string;\n    readonly reason: string;\n}',
-  },
-  {
     name: 'CanonicalTarget',
     declaration: 'export interface CanonicalTarget {\n    lexical: string;\n    physical?: string;\n    platform: NodeJS.Platform;\n    caseSensitive: boolean;\n}',
   },
@@ -10132,14 +10083,6 @@ export const TYPE_API: readonly TypeApiEntry[] = [
   {
     name: 'DirectoryResource',
     declaration: 'export interface DirectoryResource {\n    readonly kind: \'dir\';\n    readonly path: string;\n}',
-  },
-  {
-    name: 'DispatchTaskIdentity',
-    declaration: 'export interface DispatchTaskIdentity {\n    readonly workspace: string;\n    readonly taskId: string;\n    readonly status: TaskStatus;\n    readonly createdAt?: string;\n    readonly replayed?: boolean;\n}',
-  },
-  {
-    name: 'DispatchTaskInput',
-    declaration: 'export interface DispatchTaskInput extends CreateTaskFields {\n    readonly workspaceId: string;\n}',
   },
   {
     name: 'DocumentRenderer',
@@ -12231,7 +12174,7 @@ export const TYPE_API: readonly TypeApiEntry[] = [
   },
   {
     name: 'MessageSourceMap',
-    declaration: 'export interface MessageSourceMap {\n    user: {\n        kind: \'user\';\n    };\n    \'workspace-message\': WorkspaceMessageSource;\n    model: ModelMessageSource;\n    tool: ToolMessageSource;\n    \'system-prompt\': SystemPromptMessageSource;\n}',
+    declaration: 'export interface MessageSourceMap {\n    user: {\n        kind: \'user\';\n    };\n    model: ModelMessageSource;\n    tool: ToolMessageSource;\n    \'system-prompt\': SystemPromptMessageSource;\n}',
   },
   {
     name: 'MissingSessionWorktree',
@@ -15286,10 +15229,6 @@ export const TYPE_API: readonly TypeApiEntry[] = [
     declaration: 'export type TableValueOf<S extends DomainSpec, N extends keyof S[\'tables\']> = S[\'tables\'][N] extends DomainTableSpec<string, infer V> ? V : never;',
   },
   {
-    name: 'TaskStatus',
-    declaration: 'export type TaskStatus = \'pending\' | \'in_progress\' | \'waiting_review\' | \'done\' | \'blocked\' | \'cancelled\';',
-  },
-  {
     name: 'TeamTaskAction',
     declaration: 'export type TeamTaskAction = \'claim\' | \'release\' | \'edit\' | \'set_dependencies\' | \'complete\' | \'reopen\' | \'reassign\' | \'delete\';',
   },
@@ -16238,10 +16177,6 @@ export const TYPE_API: readonly TypeApiEntry[] = [
     declaration: 'export interface WorkspaceLocation {\n    readonly hostId?: string;\n    readonly path: string;\n}',
   },
   {
-    name: 'WorkspaceMessageSource',
-    declaration: 'export interface WorkspaceMessageSource {\n    kind: \'workspace-message\';\n    messageId?: string;\n    sourceSessionId?: string;\n    sourceRole?: string;\n    taskId?: string;\n}',
-  },
-  {
     name: 'WorkspaceOrderValue',
     declaration: 'export interface WorkspaceOrderValue {\n    readonly workspaceIds: readonly WorkspaceId[];\n}',
   },
@@ -16264,22 +16199,6 @@ export const TYPE_API: readonly TypeApiEntry[] = [
   {
     name: 'WorkspaceRootBinding',
     declaration: 'export interface WorkspaceRootBinding {\n    readonly host: WorkspaceFileHost;\n    readonly rootDir: string;\n}',
-  },
-  {
-    name: 'WorkspaceTermRetireInput',
-    declaration: 'export interface WorkspaceTermRetireInput {\n    readonly term: string;\n    readonly expectedVersion: string;\n    readonly expectedLineSha256: string;\n    readonly expectedDocumentSha256: string;\n}',
-  },
-  {
-    name: 'WorkspaceTermRetireResult',
-    declaration: 'export interface WorkspaceTermRetireResult {\n    readonly status: \'retired\' | \'stale\' | \'failed\';\n    readonly path: string;\n    readonly detail?: string;\n    readonly code?: string;\n}',
-  },
-  {
-    name: 'WorkspaceTermsSnapshot',
-    declaration: 'export interface WorkspaceTermsSnapshot {\n    readonly exists: boolean;\n    readonly path: string;\n    readonly version?: string;\n    readonly documentSha256?: string;\n    readonly text: string;\n    readonly entries: readonly WorkspaceTermState[];\n}',
-  },
-  {
-    name: 'WorkspaceTermState',
-    declaration: 'export interface WorkspaceTermState {\n    readonly term: string;\n    readonly target: string;\n    readonly evidence: string;\n    readonly confirmed: string;\n    readonly line: string;\n    readonly lineSha256: string;\n    readonly effectiveAt: string | null;\n    readonly summary: string;\n}',
   },
   {
     name: 'WorkspaceUnarchiveSessionRequest',

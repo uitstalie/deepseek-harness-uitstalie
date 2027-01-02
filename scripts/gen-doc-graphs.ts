@@ -139,14 +139,6 @@ const SERVICE_ROLES: ServiceRole[] = [
     note: 'Resolves each experimental feature flag from validated configuration, falls back to its runtime default, and persists a user override through settings.',
   },
   {
-    key: 'workspaceTerms',
-    pkg: 'workspace-tools',
-    title: 'Workspace terms',
-    mode: 'service',
-    consumers: [],
-    note: "Lists and reads the current workspace's terms.md entries and conditionally retires one entry; no current model tool consumes the service.",
-  },
-  {
     key: 'refresh',
     pkg: 'refresh',
     title: 'FWK refresh validation items',
@@ -1340,7 +1332,7 @@ const SERVICE_ROLES: ServiceRole[] = [
     pkg: 'store-atom',
     title: '.dsh store base interface',
     mode: 'service',
-    consumers: ['memory', 'personality', 'workspace-tools', 'tool-dsh-store'],
+    consumers: ['memory', 'personality', 'tool-dsh-store'],
     note: 'Owns path-confined .dsh store operations and the per-session policy gate; the domain tools, workspace records, and sidebar Remote consume it.',
   },
   {
@@ -1357,13 +1349,6 @@ const SERVICE_ROLES: ServiceRole[] = [
     mode: 'service',
     consumers: ['agent-instructions-plus'],
     note: 'Exposes native instruction baseline state, project-root discovery, and config resolution to branch instruction sources.',
-  },
-  {
-    key: 'workspaceTasks',
-    pkg: 'workspace-taskmanager',
-    title: 'Dispatch task records',
-    mode: 'service',
-    note: 'Creates and cancels dispatch task records through the task brief and idempotency rules; the model-facing tool and the dispatcher share it.',
   },
   {
     key: 'modelsDev',

@@ -1,5 +1,5 @@
 ---
-description: "The ask-user tool's parameter and answer schema, shared by dsh-tool-ask-user and the workspace-aware ask_user_question_plus variant so the two tools keep one wire contract."
+description: "Parameter and answer schemas for the ask-user tool."
 kind: "package-library"
 ---
 
@@ -9,7 +9,7 @@ English | [中文](README.zh.md)
 
 ## Summary
 
-`askUserQuestionParameters` and `askUserQuestionOutputSchema` are the wire schema of the ask-user tool. [`dsh-tool-ask-user`](../../interaction/tool-ask-user/README.md) registers `ask_user_question` with them, and [`dsh-workspace-tools`](../../uitstalie/workspace-tools/README.md) registers `ask_user_question_plus` with the same parameters and the same answer shape plus its own `forwardedTo` field. Both tools send one request to the host's user-questions service, so the schema lives here rather than on either plugin entry. The package registers no service and exports no plugin.
+`ask_user_question` uses `askUserQuestionParameters` and `askUserQuestionOutputSchema` for questions and answers.
 
 ## Table of Contents
 
@@ -71,7 +71,7 @@ Both constants are plain objects checked against the tool schema specification w
 
 - [Utility package map](../README.md) — adjacent stateless helpers.
 - [`dsh-tool-ask-user`](../../interaction/tool-ask-user/README.md) — the Host tool that registers the shared schema.
-- [`dsh-workspace-tools`](../../uitstalie/workspace-tools/README.md) — the workspace-aware variant that extends the answers.
+
 
 -----
 

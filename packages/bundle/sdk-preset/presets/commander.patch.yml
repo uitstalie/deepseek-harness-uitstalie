@@ -5,7 +5,7 @@
       config:
         id: commander
         name: Commander
-        description: Dispatch and workspace face with a small read/write set.
+        description: Delegate to subagents and use a small set of file tools.
         copy:
           name: presetCommanderName
           description: presetCommanderDescription
@@ -34,22 +34,6 @@
             config:
               allow:
                 - session_event_read
-                - workspace_context
-                - workspace_overview
-                - workspace_judgment
-                - workspace_records
-                - workspace_sessions_list_workspaces
-                - workspace_sessions_list
-                - workspace_sessions_get
-                - workspace_sessions_run
-                - workspace_sessions_prompt
-                - workspace_sessions_abort
-                - workspace_sessions_compact
-                - workspace_tasks_create
-                - workspace_tasks_get
-                - workspace_tasks_update
-                - workspace_message_status
-                - read_inputs
                 - subagent
                 - subagent_fork
                 - ask_user_question

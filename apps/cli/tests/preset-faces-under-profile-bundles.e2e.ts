@@ -174,7 +174,7 @@ describe.skipIf(!existsSync(join(root, 'apps/cli/lib/bin.js')))('Presets under t
     const face = names(owner)
     expect(face).toEqual(expect.arrayContaining(['intent_check', 'intent_heuristic']))
     const schemas = ctx.tools.schemas(owner)
-    for (const name of ['workspace_index', 'workspace_records']) {
+    for (const name of ['workspace_index']) {
       const schema = schemas.find(entry => entry.name === name)
       expect(schema, name).toBeDefined()
       expect(schema?.deferLoading, name).toBeUndefined()
@@ -226,8 +226,8 @@ describe.skipIf(!existsSync(join(root, 'apps/cli/lib/bin.js')))('Presets under t
 
     try {
       expect(await requestTools('chat-face-enabled')).toEqual([
-        'web_fetch', 'web_search', 'workspace_message_edit', 'workspace_message_retract',
-        'workspace_message_send', 'writing_lint',
+        'web_fetch', 'web_search',
+        'writing_lint',
       ])
       await featureEntry.update({
         config: { ...(featureEntry.options.config as Record<string, unknown>), alwaysVisibleTools: false },

@@ -89,8 +89,8 @@ export async function archiveWorkspaceTarget(
     const lineDigest = await write('entry.txt', line, target.sha256, 'term entry line')
     contents.push({ file: 'entry.txt', sha256: lineDigest })
     restoreFile = `${displayDir}/terms.md (+ entry.txt)`
-    restoreTool = 'workspace_records'
-    restoreInstruction = `Use workspace_records action "append" to re-add the archived term line from ${displayDir}/entry.txt into .dsh/projects/terms.md.`
+    restoreTool = 'edit'
+    restoreInstruction = `Restore the archived term from ${displayDir}/entry.txt in terms.md with edit.`
   } else {
     throw new RefreshError('global entries are archived in GLOBAL.archive.md, not the workspace archive', 'REFRESH_ARCHIVE_FAILED')
   }

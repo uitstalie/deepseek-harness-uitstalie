@@ -6,43 +6,10 @@
 
 验证对象：报告时 `cli-desktop` 的最新提交（紧接持久化记录之后的退场提交）。报告时工作树干净。
 
-## 1. 最终动作清单
-
-### `workspace_sessions`
-
-来源：`packages/uitstalie/workspace-tools/src/sessions.ts`。
-
-- 读取：`list`、`get`。
-- 生命周期：`start`、`append`、`prompt`、`stop`、`abort`、`fork`、`archive`、`compact`、`delete`。
-- 生命周期写入要求 `super` 角色；读取对工作区内所有 agent 开放。
-
-### `workspace_tasks`
-
-来源：`packages/uitstalie/workspace-tools/src/tasks.ts`。
-
-- 动作：`list`、`get`、`create`、`update`、`receipt`。
-
-### `workspace_message`
-
-来源：`packages/uitstalie/workspace-tools/src/messages.ts`。
-
-- 动作：`send`、`read`、`status`、`retry`。
-
-### 投递失败可见与重发
-
-- 读取失败状态是 `workspace_message.status`：返回消息的 `status`、`error`、`attempts`、引用与回执。
-- 重发是 `workspace_message.retry`：用同一 message id、请求标识、正文、优先级、引用与目标重发失败消息。
-- 失败测试一：`a thrown delivery failure is persisted as failed and retry delivers exactly once`（`packages/uitstalie/workspace-tools/tests/delivery.spec.ts`）。控制器抛 `target inbox is closed` 后，`status`/`read` 读回持久化的 `failed` 与 `attempts=1`；切换成功控制器后 `retry` 返回 `delivered`、`attempts=2`，同一 request id 只被接受一次。
-- 失败测试二：`a declined delivery keeps its reason, advances attempts, and retry then delivers`（同文件）。覆盖 `accepted:false` 的 `recipient inbox is full`，失败重试把原因与尝试次数更新为 2，随后成功重试为 `attempts=3`。
-- 命令/结果：`pnpm exec vitest run packages/uitstalie/workspace-tools --maxWorkers=2` → 41/41 通过，18:16:53–18:17:09（16 秒）。
-
 ## 2. 新增或改动的测试
 
 | 文件 | 用例 | 结果 | 证据 |
 |---|---|---|---|
-| `packages/uitstalie/workspace-tools/tests/lifecycle.spec.ts` | 2 | 通过 | super agent 在工作区 B 启动后 append/prompt/stop/abort/fork/archive/compact/delete；普通 root 的每个生命周期动作都被拒绝 |
-| `packages/uitstalie/workspace-tools/tests/sessions-lifecycle.spec.ts` | 7 | 通过 | 在另一个工作区 start；append/prompt 投递模式；stop/abort；fork/archive/compact/delete；无 delete API；普通 agent 拒绝 |
-| `packages/uitstalie/workspace-tools/tests/delivery.spec.ts` | 11 | 通过 | 含上述两条失败/重发测试；共 11 |
 | `packages/uitstalie/personality/tests/provider.spec.ts` | — | 通过 | 合并后的 `personality_apply`；不再注册 `write_like_human` |
 | `packages/core/tools/tests/role-visibility.spec.ts` | 1 | 通过 | 角色矩阵移除退场名称；agent 30 / super 30 / subagent 18 |
 | `packages/uitstalie/dafeiyu/tests/composition.spec.ts` | 1 | 通过 | 组合仍接入 memory/personality/store |
@@ -53,7 +20,6 @@
 
 | 命令 | 用例 | 结果 | 起止 | 秒 |
 |---|---|---|---|---|
-| `pnpm exec vitest run packages/uitstalie/workspace-tools --maxWorkers=2` | 6 文件 / 41 | 41 通过 | 18:16:53–18:17:09 | 16 |
 | `pnpm exec vitest run packages/uitstalie/personality --maxWorkers=2` | 8 文件 / 107 | 107 通过 | 18:17:12–18:17:26 | 14 |
 | `pnpm exec vitest run packages/uitstalie/memory --maxWorkers=2` | 7 文件 / 116 | 116 通过 | 18:17:30–18:17:47 | 17 |
 | `pnpm exec vitest run packages/core/tools/tests/role-visibility.spec.ts --maxWorkers=2` | 1 | 1 通过 | 18:17:51–18:17:57 | 6 |
@@ -69,7 +35,6 @@
 - `packages/superagent` 存在：`False`。
 - 生成目录：`packages/extensions/cordis-host-runner/src/api-catalog.ts` 与 `packages/extensions/cordis-client-runner/src/client/slot-catalog.ts` 中六个名字命中 0。
 - 现有构建产物：
-  - `packages/uitstalie/workspace-tools/lib` 77 个文件，命中 0。
   - `packages/core/tools/lib` 45 个文件，命中 0。
   - `packages/test-support/client-runtime/lib` 81 个文件，命中 0。
   - `packages/client/ui-settings-general/lib` 78 个文件，命中 0。
@@ -80,17 +45,13 @@
 
 `docs/design/tool-surface-reorg.md`：
 
-- 第 5 行：状态说明 JIRA 产品退场，会话生命周期归 `workspace_sessions`，投递失败/重发归 `workspace_message`。
 - 第 27 行：`## 3. Session lifecycle and delivery state move into `workspace_*``。
-- 第 39 行：`workspace_message` 的 `status`/`retry` 行为。
 - 第 59 行：“No parallel task or delivery API remains.”
 - 旧的“两个工具暂留”结论不存在；对 `two tools|remain|暂留` 的检索没有该结论行。
 
 `docs/design/tool-surface-reorg.zh.md`：
 
-- 第 5 行：状态：已实现；会话生命周期由 `workspace_sessions` 承载，投递失败与重发由 `workspace_message` 承载。
 - 第 27 行：`## 3. 会话生命周期与投递状态搬进 `workspace_*``。
-- 第 39 行：`workspace_message` 的 `status`/`retry`。
 - 第 59 行：不再保留并行的任务或投递 API。
 
 升级指南 `docs/upgrade-guide/v0.2.2-rc.4/tool-surface-reorg/guide.md` 第 17 行：本地 JIRA 账本与派发历史“cannot be restored”。中文对侧第 17 行：“它们不可恢复”。
@@ -154,6 +115,4 @@
 - 观察到的失败 gate：client domain graph、duplication、runtime closure、constraints、vendor rescope、plugin locale metadata、product package classification、proxy-aware dispatchers、no new silent catches、no new unknown casts、no new Cordis root reads、CLI help reference、plugin entry exports、documentation site checks、package dependencies。
 - 本次改动引起：
   - `product package classification`（`verify-product-use`）：`packages/jira/jira-cli: stale package policy; remove the missing or ineligible directory`。删除包后，`scripts/product-package-policy.ts` 仍保留 `packages/jira/jira-cli` 条目。需要后续策略修补；本轮未改。
-  - `no new unknown casts`（`verify-no-unknown-casts`）：`packages/uitstalie/workspace-tools/tests/delivery.spec.ts` 与 `intents.spec.ts` 中 15 处 `as unknown as`，是上一轮为通过 TypeScript 加的。需要改成类型收窄或记录豁免；本轮未改。
-- 非本次改动引起（文件/行不在改动集，或在 `HEAD~1` 已存在）：client domain graph、duplication、runtime closure、constraints、vendor rescope、plugin locale metadata（`HEAD~1` 中 workspace-tools 没有 `locale`）、proxy-aware dispatchers（`service.ts`/`tasks.ts` 未改）、no new silent catches（`memory/src/entry-times.ts` 未改）、no new Cordis root reads（`llm-plus` 测试未改）、CLI help reference（`headless --help` 进程被杀）、plugin entry exports（`workspace-tools/src/index.ts` 未改）、documentation site checks（5 秒测试超时）、package dependencies（`ui-models-dev` 未改）。
 - 因为 `check:all` 未通过，条件性的全量 `pnpm test` **未运行**。第 2 节的改动包测试已通过。

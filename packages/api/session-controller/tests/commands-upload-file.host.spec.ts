@@ -672,20 +672,6 @@ describe('Session file uploads', () => {
     expect(followup).not.toHaveBeenCalled()
   })
 
-  it('deduplicates a workspace message id already present in the durable log', async () => {
-    const { controller, agent, followup } = await uploadHarness()
-    const request = promptRequest([{ type: 'text', text: 'workspace once' }])
-    const source: MessageSource = { kind: 'workspace-message', messageId: 'message-stable' }
-    agent.session.append('turn/start', { turn: 1 })
-    agent.session.append('user/message', createUserMessage({
-      content: [{ type: 'text', text: 'accepted' }],
-      source,
-    }), { surfaceOp: 'append' })
-
-    await expect(controller.prompt(request, source)).resolves.toEqual({ accepted: true })
-    expect(followup).not.toHaveBeenCalled()
-  })
-
   it('rejects when the Agent disappears during prompt admission', async () => {
     const { controller, saveImages, disposeAgent } = await uploadHarness()
     const admitted = Promise.withResolvers<readonly ImageAttachmentRef[]>()

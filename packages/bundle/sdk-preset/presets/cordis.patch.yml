@@ -147,8 +147,6 @@
                 - cordis_inspect
                 - manage_rules
                 - manage_skills
-                - workspace_records
-                - read_inputs
                 - memory_search
                 - memory_write
                 - memory_forget
@@ -161,4 +159,3 @@
                 - schedule_view
                 - count_tokens
                 - load_workspace_dependencies
-                - ask_user_question_plus

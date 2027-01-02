@@ -23,7 +23,6 @@ import * as CompactionPlugin from '@deepseek-ai/dsh-compaction-basic'
 import * as CompactionPrunerPlugin from '@deepseek-ai/dsh-compaction-tool-result-pruner'
 import * as CommandCompactPlugin from '@deepseek-ai/dsh-command-compact'
 import * as CommandGoalPlugin from '@deepseek-ai/dsh-command-goal'
-import * as DafeiyuPlugin from '@deepseek-ai/dsh-dafeiyu'
 import * as FsLocalPlugin from '@deepseek-ai/dsh-fs-local'
 import * as JobToolsPlugin from '@deepseek-ai/dsh-tool-jobs'
 import * as JobsLocalPlugin from '@deepseek-ai/dsh-jobs-local'
@@ -63,10 +62,13 @@ import * as SubagentControlPlugin from '@deepseek-ai/dsh-tool-subagent-control'
 import * as SubagentToolPlugin from '@deepseek-ai/dsh-tool-subagent'
 import * as SubprocessPlugin from '@deepseek-ai/dsh-subprocess-local'
 import * as CommandsPlugin from '@deepseek-ai/dsh-commands'
+import * as ProgressUpdatesPlugin from '@deepseek-ai/dsh-progress-updates'
+import * as ToolCuaPlugin from '@deepseek-ai/dsh-tool-cua'
 import * as SystemPromptPlugin from '@deepseek-ai/dsh-system-prompt'
 import * as TimeContextPlugin from '@deepseek-ai/dsh-time-context'
 import * as TokenMeterPlugin from '@deepseek-ai/dsh-token-meter'
 import * as ToolAskUserPlugin from '@deepseek-ai/dsh-tool-ask-user'
+import CordisHostRunner from '@deepseek-ai/dsh-cordis-host-runner'
 import * as ToolCordisPlugin from '@deepseek-ai/dsh-tool-cordis'
 import * as ToolDocumentPlugin from '@deepseek-ai/dsh-tool-document'
 import * as ToolFsPlugin from '@deepseek-ai/dsh-tool-fs'
@@ -83,7 +85,6 @@ import * as WebFetchHttpPlugin from '@deepseek-ai/dsh-web-fetch-http'
 import * as WebPlugin from '@deepseek-ai/dsh-web'
 import * as WorkingDirectory from '@deepseek-ai/dsh-working-directory'
 import * as WorkspaceRegistryPlugin from '@deepseek-ai/dsh-workspace'
-import * as WorkspaceToolsPlugin from '@deepseek-ai/dsh-workspace-tools'
 import * as AttachmentLocalPlugin from '@deepseek-ai/dsh-attachment-local'
 import { mkdtemp, writeFile } from 'node:fs/promises'
 import { readFileSync } from 'node:fs'
@@ -93,6 +94,8 @@ import { pathToFileURL } from 'node:url'
 import { expect, test } from 'vitest'
 
 const MODULES: Record<string, unknown> = {
+  '@deepseek-ai/dsh-progress-updates': ProgressUpdatesPlugin,
+  '@deepseek-ai/dsh-tool-cua': ToolCuaPlugin,
   '@deepseek-ai/dsh-llm': LlmPlugin,
   '@deepseek-ai/dsh-llm-retry': LlmRetryPlugin,
   '@deepseek-ai/dsh-session-store': SessionStorePlugin,
@@ -104,6 +107,7 @@ const MODULES: Record<string, unknown> = {
   '@deepseek-ai/dsh-session-query': SessionQueryPlugin,
   '@deepseek-ai/dsh-system-prompt': SystemPromptPlugin,
   '@deepseek-ai/dsh-tools': ToolsPlugin,
+  '@deepseek-ai/dsh-cordis-host-runner': CordisHostRunner,
   '@deepseek-ai/dsh-tool-registry-native': NativeToolRegistryPlugin,
   '@deepseek-ai/dsh-tool-registry-ptc': ToolPtcRegistryPlugin,
   '@deepseek-ai/dsh-ptc-runtime-node': PtcRuntimePlugin,
@@ -142,8 +146,6 @@ const MODULES: Record<string, unknown> = {
   '@deepseek-ai/dsh-tool-cordis': ToolCordisPlugin,
   '@deepseek-ai/dsh-tool-present': PresentPlugin,
   '@deepseek-ai/dsh-tool-document': ToolDocumentPlugin,
-  '@deepseek-ai/dsh-workspace-tools': WorkspaceToolsPlugin,
-  '@deepseek-ai/dsh-dafeiyu': DafeiyuPlugin,
   '@deepseek-ai/dsh-store-atom': StoreAtomPlugin,
   '@deepseek-ai/dsh-tool-writing-lint': ToolWritingLintPlugin,
   '@deepseek-ai/dsh-token-meter': TokenMeterPlugin,
@@ -203,6 +205,7 @@ const SUPPORT = [
   '  config:',
   '    personaPrefix: ""',
   "- name: '@deepseek-ai/dsh-tools'",
+  "- name: '@deepseek-ai/dsh-cordis-host-runner'",
   "- name: '@deepseek-ai/dsh-tool-registry-native'",
   "- name: '@deepseek-ai/dsh-ptc-runtime-node'",
   "- name: '@deepseek-ai/dsh-fs-local'",
@@ -240,9 +243,7 @@ const SUPPORT = [
   '  config:',
   '    backend: json',
   "- name: '@deepseek-ai/dsh-workspace'",
-  "- name: '@deepseek-ai/dsh-dafeiyu'",
   "- name: '@deepseek-ai/dsh-store-atom'",
-  "- name: '@deepseek-ai/dsh-workspace-tools'",
   "- name: '@deepseek-ai/dsh-tool-writing-lint'",
   "- name: '@deepseek-ai/dsh-agent'",
   "- name: '@deepseek-ai/dsh-agent-loop'",
@@ -312,12 +313,6 @@ async function wireOf(presetId: string, baseFile: string, derivedFile: string): 
   ctx.loader.internal = MODULE_HOOKS
   await ctx.loader.create({ name: 'cordis:include', config: { path: pathToFileURL(configPath).href } })
   await ctx.loader.await()
-  // The dafeiyu-organized host tools publish asynchronously after activation.
-  for (let attempt = 0; attempt < 100; attempt += 1) {
-    if (ctx.dafeiyu.status().every(entry => entry.state === 'active')) break
-    await new Promise(resolve => setTimeout(resolve, 50))
-  }
-  expect(ctx.dafeiyu.status().map(entry => entry.state)).toEqual(['active'])
   const handle = await ctx.agents.create({
     sessionId: SessionId(`wire-${presetId}`),
     setup: async (agentCtx) => { await ctx.agentPresets.mount(agentCtx, presetId) },

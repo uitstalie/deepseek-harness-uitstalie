@@ -655,14 +655,14 @@ export async function writeGlobalEntry(
   if (classification.class === 'business') {
     throw new GlobalMemoryError(
       `NOT_GLOBAL_MEMORY: this text records a business fact (${classification.reason}). Global memory keeps only cross-workspace facts and conventions. `
-      + 'Record task work and receipts with `workspace_tasks_create`/`workspace_tasks_update`/`workspace_tasks_receipt`, session history with `session_search` or `session_event_read`, and files with `workspace_artifacts` or `read`.',
+      + 'Keep project facts in the project and use `session_search` for prior conversations.',
       'NOT_GLOBAL_MEMORY',
     )
   }
   if (classification.class === 'dispatch') {
     throw new GlobalMemoryError(
       `NOT_GLOBAL_MEMORY: this text records dispatch or session state (${classification.reason}). Global memory keeps only cross-workspace facts and conventions. `
-      + 'Use `workspace_tasks_get` for task records and receipts, `workspace_sessions_get` for session status and progress, and `workspace_message_send` for delivery.',
+      + 'Keep project facts in the project and use `session_search` for prior conversations.',
       'NOT_GLOBAL_MEMORY',
     )
   }

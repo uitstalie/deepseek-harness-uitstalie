@@ -36,89 +36,26 @@
   en: e5bc1f9b54babbf0
   zh: 57d8d37dc26ede9f
 /memory-and-workspace-information-for-every-session-a-static-prompt-one-toolset-and-global-memory/2-goals-and-non-goals/2-3-related-designs-out-of-scope-for-this-document:
-  en: f9dd5c99a706b3f6
-  zh: b7a097f71352c23e
+  en: 3cc73ae6342b4a3b
+  zh: 68fc6662ea1f4e98
 /memory-and-workspace-information-for-every-session-a-static-prompt-one-toolset-and-global-memory/3-key-decisions:
   en: 79f0555b163985c2
   zh: 0077dcc1b0bd2321
-/memory-and-workspace-information-for-every-session-a-static-prompt-one-toolset-and-global-memory/3-key-decisions/3-1-the-prompt-carries-only-the-static-workspace-directory:
-  en: 11ca6484a06ebba1
-  zh: 5e58e685ae6b7301
-/memory-and-workspace-information-for-every-session-a-static-prompt-one-toolset-and-global-memory/3-key-decisions/3-2-one-workspace-information-toolset-owns-status-tasks-messages-artifacts-and-intent-cards:
-  en: 9578846ad8e01ac5
-  zh: a207f69445a5a0c0
 /memory-and-workspace-information-for-every-session-a-static-prompt-one-toolset-and-global-memory/3-key-decisions/3-3-memory-is-global-only:
   en: 906f341245320537
   zh: 2691ed163ae97005
 /memory-and-workspace-information-for-every-session-a-static-prompt-one-toolset-and-global-memory/3-key-decisions/3-4-per-turn-memory-injection-is-removed:
-  en: 71ae0db26c470269
-  zh: f7eaf7977758eae8
-/memory-and-workspace-information-for-every-session-a-static-prompt-one-toolset-and-global-memory/3-key-decisions/3-5-delivery-is-a-tool-call-no-turn-end-fallback:
-  en: 9c2059fd4ad37e1c
-  zh: 8732e7e8b69cbefd
+  en: b3a3748aeca4c31b
+  zh: aee7dd22c31bccc2
 /memory-and-workspace-information-for-every-session-a-static-prompt-one-toolset-and-global-memory/4-data-model:
   en: d0b2856114ef73d6
   zh: 8978feda8076a6b2
 /memory-and-workspace-information-for-every-session-a-static-prompt-one-toolset-and-global-memory/4-data-model/4-1-memory-global-entries-only:
   en: 729455b51af9f462
   zh: 42c78df64b251864
-/memory-and-workspace-information-for-every-session-a-static-prompt-one-toolset-and-global-memory/4-data-model/4-2-toolset-records:
-  en: 400cb127939cd5f3
-  zh: c9793284b8d73b7c
-/memory-and-workspace-information-for-every-session-a-static-prompt-one-toolset-and-global-memory/4-data-model/4-3-prompt-data:
-  en: f8854a46e907a570
-  zh: 62b0bb610139ed04
-/memory-and-workspace-information-for-every-session-a-static-prompt-one-toolset-and-global-memory/5-the-workspace-information-toolset:
-  en: 324006c9e3c5b7cf
-  zh: 36478bec72aac956
-/memory-and-workspace-information-for-every-session-a-static-prompt-one-toolset-and-global-memory/5-the-workspace-information-toolset/5-1-common-scope-rules:
-  en: afa51809bc099381
-  zh: ed3c0563909402bc
-/memory-and-workspace-information-for-every-session-a-static-prompt-one-toolset-and-global-memory/5-the-workspace-information-toolset/5-2-workspace-sessions:
-  en: e10cb09f0689c6aa
-  zh: 82cf9bf6b24154dd
-/memory-and-workspace-information-for-every-session-a-static-prompt-one-toolset-and-global-memory/5-the-workspace-information-toolset/5-3-workspace-tasks:
-  en: 6f25f648a5dd8965
-  zh: c0ea7d287c1af0a9
-/memory-and-workspace-information-for-every-session-a-static-prompt-one-toolset-and-global-memory/5-the-workspace-information-toolset/5-4-workspace-message:
-  en: ed5c9d32b725b6ec
-  zh: 02518d2b232a1b94
-/memory-and-workspace-information-for-every-session-a-static-prompt-one-toolset-and-global-memory/5-the-workspace-information-toolset/5-5-workspace-artifacts:
-  en: ba2d7b668bd0f2d6
-  zh: ed0e98054e35011b
-/memory-and-workspace-information-for-every-session-a-static-prompt-one-toolset-and-global-memory/5-the-workspace-information-toolset/5-6-when-to-call-which:
-  en: 4b12e9226447c053
-  zh: 6d9ae7cf5673be46
-/memory-and-workspace-information-for-every-session-a-static-prompt-one-toolset-and-global-memory/5-the-workspace-information-toolset/5-7-the-board-reads-the-same-toolset:
-  en: 15adc92db8d46251
-  zh: bac3c290e8912eaa
-/memory-and-workspace-information-for-every-session-a-static-prompt-one-toolset-and-global-memory/6-tool-consolidation-and-tool-based-delivery:
-  en: 19d8afbf9c9e9f9d
-  zh: dc3fe788a4e738d0
-/memory-and-workspace-information-for-every-session-a-static-prompt-one-toolset-and-global-memory/6-tool-consolidation-and-tool-based-delivery/6-1-why-the-tools-move:
-  en: ab7f95831d99e72a
-  zh: 3ed57e3eeeaf2755
-/memory-and-workspace-information-for-every-session-a-static-prompt-one-toolset-and-global-memory/6-tool-consolidation-and-tool-based-delivery/6-2-existing-tool-to-new-home:
-  en: 1b54f9aac090a3ce
-  zh: 5c389cee3b87e7a1
-/memory-and-workspace-information-for-every-session-a-static-prompt-one-toolset-and-global-memory/6-tool-consolidation-and-tool-based-delivery/6-3-delivery-as-a-tool-call:
-  en: 9caccb704f5a0f5b
-  zh: 05f7e8eff75d61d3
-/memory-and-workspace-information-for-every-session-a-static-prompt-one-toolset-and-global-memory/6-tool-consolidation-and-tool-based-delivery/6-4-reference-model:
-  en: c81d94bc8145a6a3
-  zh: 1999032243310e72
-/memory-and-workspace-information-for-every-session-a-static-prompt-one-toolset-and-global-memory/6-tool-consolidation-and-tool-based-delivery/6-5-no-turn-end-fallback-workspace-requests-and-return-contract:
-  en: 25ea560722131bb2
-  zh: d52887b86016c67d
-/memory-and-workspace-information-for-every-session-a-static-prompt-one-toolset-and-global-memory/6-tool-consolidation-and-tool-based-delivery/6-6-artifact-access-pull-and-push:
-  en: dbfb9d5ea529ee2e
-  zh: 4b49ac3b9a9dc180
-/memory-and-workspace-information-for-every-session-a-static-prompt-one-toolset-and-global-memory/6-tool-consolidation-and-tool-based-delivery/6-7-memory-tools-after-the-split:
-  en: 4f7809aca68852e7
-  zh: 2516e13090d17f3c
-/memory-and-workspace-information-for-every-session-a-static-prompt-one-toolset-and-global-memory/6-tool-consolidation-and-tool-based-delivery/6-8-risks-in-the-consolidated-toolset:
-  en: 48f039b730889c6c
-  zh: 0cd37142cc66ee4e
+/memory-and-workspace-information-for-every-session-a-static-prompt-one-toolset-and-global-memory/4-data-model/6-7-memory-tools-after-the-split:
+  en: 53d095216ab5c26e
+  zh: ad9139341f2fa5d4
 /memory-and-workspace-information-for-every-session-a-static-prompt-one-toolset-and-global-memory/7-prompt-write-and-injection-rules:
   en: 3e533860923f6901
   zh: 520ab1c138a522a7
@@ -126,14 +63,14 @@
   en: 60177fe624a44ebe
   zh: c361d0795bcb04c9
 /memory-and-workspace-information-for-every-session-a-static-prompt-one-toolset-and-global-memory/7-prompt-write-and-injection-rules/7-2-prompt-and-injection-rules:
-  en: be3fb2804d89685f
-  zh: e5424c5c1069bab1
+  en: eadc8bd2c7f2d866
+  zh: 21f04df6ea56f0e9
 /memory-and-workspace-information-for-every-session-a-static-prompt-one-toolset-and-global-memory/7-prompt-write-and-injection-rules/7-3-search-and-read-rules:
-  en: ee479a5560f1cd88
-  zh: 4f8c2d3338913921
+  en: 72e2ac6b556aed99
+  zh: f66e8fd1011c34e5
 /memory-and-workspace-information-for-every-session-a-static-prompt-one-toolset-and-global-memory/7-prompt-write-and-injection-rules/7-4-every-session-no-exceptions:
-  en: e8169f09e885dbeb
-  zh: 66aad693b7398d00
+  en: 68ccfd721119cd90
+  zh: 564bb2f0324f9f90
 /memory-and-workspace-information-for-every-session-a-static-prompt-one-toolset-and-global-memory/8-migration-and-the-stop-the-bleeding-fix:
   en: 206def409429fa1f
   zh: 547e1e4bb4b50f61
@@ -141,11 +78,11 @@
   en: 44ffb3cce7a3b770
   zh: 1d1204a1a076cbe6
 /memory-and-workspace-information-for-every-session-a-static-prompt-one-toolset-and-global-memory/8-migration-and-the-stop-the-bleeding-fix/8-2-migration-rules:
-  en: 699d13b38605c71d
-  zh: d189938776919b10
+  en: c7368c4084216984
+  zh: e477297c11e4f6fe
 /memory-and-workspace-information-for-every-session-a-static-prompt-one-toolset-and-global-memory/9-milestones:
-  en: f7da2b8e1382f76b
-  zh: 6db33f59520c5c49
+  en: 1c71363af651c6d6
+  zh: 33c88fe7f8660ca0
 /memory-and-workspace-information-for-every-session-a-static-prompt-one-toolset-and-global-memory/10-risks-and-open-questions:
   en: ac347e271643ae3f
   zh: 0e4690809fb27331
@@ -156,68 +93,23 @@
   en: 9c7479b056deea5e
   zh: 00099da39b680361
 /memory-and-workspace-information-for-every-session-a-static-prompt-one-toolset-and-global-memory/10-risks-and-open-questions/10-3-risks:
-  en: 81fcba34104950b6
-  zh: 4e215e05152b2154
+  en: d61426742462c819
+  zh: df476efb9ee8ceb9
 /memory-and-workspace-information-for-every-session-a-static-prompt-one-toolset-and-global-memory/10-risks-and-open-questions/10-4-confirmed-in-this-round:
-  en: 6a812cc893417891
-  zh: 0640cad33fcacddb
-/memory-and-workspace-information-for-every-session-a-static-prompt-one-toolset-and-global-memory/11-intent-cards-dispatch-alignment:
-  en: b69c81cf635c90e6
-  zh: 657eccc507d06ad7
-/memory-and-workspace-information-for-every-session-a-static-prompt-one-toolset-and-global-memory/11-intent-cards-dispatch-alignment/11-1-the-failure-this-fixes:
-  en: 646c72751e4ba76d
-  zh: 9adb109e8885b12c
-/memory-and-workspace-information-for-every-session-a-static-prompt-one-toolset-and-global-memory/11-intent-cards-dispatch-alignment/11-2-the-intent-card:
-  en: 585dd49940b7a818
-  zh: fb2b780aada05021
-/memory-and-workspace-information-for-every-session-a-static-prompt-one-toolset-and-global-memory/11-intent-cards-dispatch-alignment/11-3-per-version-confirmation:
-  en: 7705ab920f1747ae
-  zh: 7839a0880cf17e41
-/memory-and-workspace-information-for-every-session-a-static-prompt-one-toolset-and-global-memory/11-intent-cards-dispatch-alignment/11-4-pre-dispatch-validation:
-  en: e4b7f1aba70402cb
-  zh: 65da8e48d3643728
-/memory-and-workspace-information-for-every-session-a-static-prompt-one-toolset-and-global-memory/11-intent-cards-dispatch-alignment/11-5-post-execution-alignment:
-  en: 590a940869447fcb
-  zh: b90008949e866ce0
-/memory-and-workspace-information-for-every-session-a-static-prompt-one-toolset-and-global-memory/11-intent-cards-dispatch-alignment/11-6-correction-capture-and-recurrence:
-  en: 846bf9d53ae00d02
-  zh: 422e1ed4ffb89522
-/memory-and-workspace-information-for-every-session-a-static-prompt-one-toolset-and-global-memory/11-intent-cards-dispatch-alignment/11-7-metrics:
-  en: 2497caf00efb9804
-  zh: 7a1acf51edd15a12
-/memory-and-workspace-information-for-every-session-a-static-prompt-one-toolset-and-global-memory/11-intent-cards-dispatch-alignment/11-8-tool-surface:
-  en: be5144f3dd91d3c9
-  zh: 968d581c1ee67a1e
-/memory-and-workspace-information-for-every-session-a-static-prompt-one-toolset-and-global-memory/11-intent-cards-dispatch-alignment/11-9-what-this-does-not-do:
-  en: a45123cdaaf43a2c
-  zh: 838f9735d3d64e02
-/memory-and-workspace-information-for-every-session-a-static-prompt-one-toolset-and-global-memory/11-intent-cards-dispatch-alignment/11-10-acceptance-tests:
-  en: 0ab226a62cb16b57
-  zh: 9bfa4862928ef6ed
+  en: aeee360c0dcfe906
+  zh: 39ea5bafd3e46b8e
 /memory-and-workspace-information-for-every-session-a-static-prompt-one-toolset-and-global-memory/12-capability-inventory-memory-and-super-agent:
   en: defafc9bfc7d21f6
   zh: e128306721e2d08c
 /memory-and-workspace-information-for-every-session-a-static-prompt-one-toolset-and-global-memory/12-capability-inventory-memory-and-super-agent/12-1-memory-capabilities:
-  en: ffeb68c37c84236e
-  zh: 5ed329b5b50d4ebc
-/memory-and-workspace-information-for-every-session-a-static-prompt-one-toolset-and-global-memory/12-capability-inventory-memory-and-super-agent/12-2-super-agent-capabilities:
-  en: f1e23cb97b087529
-  zh: d058336689a47e53
-/memory-and-workspace-information-for-every-session-a-static-prompt-one-toolset-and-global-memory/13-appendix-future-direction:
-  en: 034e2e95e7f2ee2a
-  zh: 33d2cb5b76c6408a
+  en: bd5da29de17cbf1e
+  zh: e02a4017b77cc98d
 /memory-and-workspace-information-for-every-session-a-static-prompt-one-toolset-and-global-memory/14-deployment-acceptance-for-steps-3-and-4:
-  en: 2945576e62091021
-  zh: e0ad9e803f41f018
+  en: be7b921f9d9bbc7c
+  zh: 71dae3a684704016
 /memory-and-workspace-information-for-every-session-a-static-prompt-one-toolset-and-global-memory/14-deployment-acceptance-for-steps-3-and-4/14-1-ordinary-session-no-per-turn-memory-injection:
   en: aa920060cc630807
   zh: 9031286dbed41e27
-/memory-and-workspace-information-for-every-session-a-static-prompt-one-toolset-and-global-memory/14-deployment-acceptance-for-steps-3-and-4/14-2-delivery-only-through-the-tool:
-  en: 78df13ebd6e104c4
-  zh: 83c93443c706427a
-/memory-and-workspace-information-for-every-session-a-static-prompt-one-toolset-and-global-memory/14-deployment-acceptance-for-steps-3-and-4/14-3-verified-task-bound-cross-workspace-return:
-  en: 01d262cf5763e4e3
-  zh: a1eb7c6b3d57105d
 /memory-and-workspace-information-for-every-session-a-static-prompt-one-toolset-and-global-memory/14-deployment-acceptance-for-steps-3-and-4/14-4-step-4-global-only-memory-and-migration:
   en: ef46b25863e94188
   zh: 19c2dcdec3f3e25c

@@ -3,14 +3,14 @@
 # After editing either side, bring the other along and re-record with:
 #   pnpm run verify-translation-pairing --write docs/design/v4.5/README.md
 /v4-5-design:
-  en: d27724cd8cf636e9
-  zh: 193ec9e50f1facf7
+  en: 43a25eb253e47aba
+  zh: f7c9dcf03aac1d9c
 /v4-5-design/optimization-items:
   en: 841086cc60dc0367
   zh: 7e3b3691d4c7e525
 /v4-5-design/optimization-items/necessity-of-the-intent-check-tools:
-  en: e8bf87cbc46b3cb4
-  zh: 6bfb2438022c93f3
+  en: 1e2117026b0712be
+  zh: f12f992be8355be7
 /v4-5-design/optimization-items/writing-rules-and-retrieval-as-a-standalone-plugin:
   en: abe3822ea13610f1
   zh: f894d6780b6f09f2
@@ -18,8 +18,8 @@
   en: c452a268e5b62de6
   zh: 0a36fd153c842c2f
 /v4-5-design/design-evaluations/self-developed-plugins-as-installable-bundles:
-  en: ecd9ea65a60e0ec6
-  zh: c13c439df7a49164
+  en: a76a179ec068c6f3
+  zh: 94062b78915e8f23
 /v4-5-design/design-evaluations/generic-contribution-organizer-and-read-only-doctor-diagnostic:
   en: 43b138f076e5f63b
   zh: c9ca28f4ca4c70ed
@@ -29,18 +29,12 @@
 /v4-5-design/design-evaluations/hide-the-goal-command-and-model-tools:
   en: e925f836218de211
   zh: 09cfc10ef9745f3f
-/v4-5-design/design-evaluations/dispatch-control-and-operating-overview:
-  en: 4755af968fe7e664
-  zh: 719b596f65e48c06
-/v4-5-design/design-evaluations/workspace-file-and-workspace-taskmanager-split:
-  en: 80b4d55ba8b33237
-  zh: bb59aa238991bb50
 /v4-5-design/design-evaluations/code-lint-rules-and-tool:
   en: 498e26886fe28cd0
   zh: a3563cb70d32c53d
 /v4-5-design/design-evaluations/fwk-refresh-tool-design:
-  en: fd0730bfbf70fd24
-  zh: c8d36a3bf8bb021b
+  en: 8acccfc4d99a2cc3
+  zh: 08df86573c690073
 /v4-5-design/design-evaluations/tool-first-fwk-redesign:
   en: fc9807b21dd8547a
   zh: 1be6890d86cfdbaf
@@ -63,5 +57,5 @@
   en: b8322205c7b89d06
   zh: 443ef0fd861874a7
 /v4-5-design/investigation-and-diagnostic-records/packaged-smoke-desktop-smoke-install-120-second-timeout-instrumented-investigation:
-  en: 560a6d08a0ab3305
-  zh: 9c00a2e5c84ed28e
+  en: d8515e98a82b98d3
+  zh: 6606b93e24c8636b

@@ -20,8 +20,6 @@ export const FEATURE_NAMES = [
   'subagentPresetDefault',
   'headlessPolicy',
   'alwaysVisibleTools',
-  'workspaceDecisionSeam',
-  'workspaceDispatchRelations',
   'workspaceStorageMirror',
   'providerDeveloperInstructions',
   'systemReminderFence',
@@ -105,18 +103,6 @@ export const FEATURES: Readonly<Record<FeatureName, FeatureDefinition>> = Object
     runtimeDefault: true,
     settingsKey: 'feature.alwaysVisibleTools',
     summary: 'Whether each preset tool-face appends the ALWAYS_VISIBLE baseline to its allow list.',
-  }),
-  workspaceDecisionSeam: Object.freeze({
-    built: true,
-    runtimeDefault: true,
-    settingsKey: 'feature.workspaceDecisionSeam',
-    summary: 'The workspace decision-ledger seam consulted by delegated Agents.',
-  }),
-  workspaceDispatchRelations: Object.freeze({
-    built: true,
-    runtimeDefault: true,
-    settingsKey: 'feature.workspaceDispatchRelations',
-    summary: 'The dispatch-relation authorization for cross-workspace Session reads.',
   }),
   workspaceStorageMirror: Object.freeze({
     built: true,

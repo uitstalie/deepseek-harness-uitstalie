@@ -28,7 +28,6 @@ Source: [`packages/uitstalie/README.md`](../../packages/uitstalie/README.md)
 
 ## Workspace information toolset
 
-[`@deepseek-ai/dsh-workspace-tools`](../../packages/uitstalie/workspace-tools/README.md) provides `ctx.workspaceTasks`: the dispatch tasks with their receipts, messages, and artifact references under `$DSH_HOME/workspaces/<workspace-id>/`, with the brief, idempotency, state-version, and isolation checks a dispatch performs before it writes.
 
 <!-- BEGIN GENERATED cordis-surface (gen-cordis-catalog.ts) — do not edit between markers -->
 
@@ -655,75 +654,6 @@ join(...segments: string[]): string
 ```
 
 Source: [`packages/uitstalie/system-environment/src/api.ts`](../../packages/uitstalie/system-environment/src/api.ts)
-
-<a id="ctxworkspacetasks--workspacetasksservice"></a>
-
-### `ctx.workspaceTasks` — `WorkspaceTasksService`
-
-The task-record path provided as `ctx.workspaceTasks`.
-
-```ts cordis-catalog
-/**
- * Create the task record for one dispatch.
- * @param input - the workspace, brief, and idempotency key.
- * @param signal - cancellation for the store reads and writes.
- * @param session - calling session, whose sandbox mode gates the record write.
- * @returns the created or replayed task identity.
- * @throws WorkspaceTaskError when a required field is missing.
- */
-createDispatchTask(input: DispatchTaskInput, signal?: AbortSignal, session?: Session): Promise<DispatchTaskIdentity>
-
-/**
- * Cancel a dispatch task whose Session never started; a terminal task is left unchanged.
- * @param input - the workspace, task, and reason recorded on the task.
- * @param signal - cancellation for the store reads and writes.
- * @param session - calling session, whose sandbox mode gates the record write.
- * @returns whether the task moved to `cancelled`.
- */
-cancelDispatchTask(input: CancelDispatchTaskInput, signal?: AbortSignal, session?: Session): Promise<boolean>
-```
-
-Types: [Session](session.md)
-
-Source: [`packages/uitstalie/workspace-tools/src/service.ts`](../../packages/uitstalie/workspace-tools/src/service.ts)
-
-<a id="ctxworkspaceterms--workspacetermsservice"></a>
-
-### `ctx.workspaceTerms` — `WorkspaceTermsService`
-
-Service provided by workspace-tools for workspace terminology listing and conditional per-entry retirement.
-
-```ts cordis-catalog
-/**
- * List active terms with versions and digests without writing.
- * @param session - calling session whose workspace owns `terms.md`.
- * @param signal - cancellation.
- * @returns the terms snapshot.
- */
-list(session: Session, signal?: AbortSignal): Promise<WorkspaceTermsSnapshot>
-
-/**
- * Re-read one active term by key.
- * @param session - calling session.
- * @param term - term key.
- * @param signal - cancellation.
- * @returns current state, or undefined when absent.
- */
-read(session: Session, term: string, signal?: AbortSignal): Promise<WorkspaceTermState | undefined>
-
-/**
- * Conditionally remove one term line under the expected document version and digests.
- * @param session - calling session.
- * @param input - term key and expected version/digests.
- * @param signal - cancellation and write policy.
- * @returns retired, stale, or failed.
- */
-retire(session: Session, input: WorkspaceTermRetireInput, signal?: AbortSignal): Promise<WorkspaceTermRetireResult>
-```
-
-Types: [Session](session.md)
-
-Source: [`packages/uitstalie/workspace-tools/src/terms-service.ts`](../../packages/uitstalie/workspace-tools/src/terms-service.ts)
 
 <a id="models-dev-events"></a>
 

@@ -113,7 +113,7 @@ export function defineRulesTool(options: DomainToolOptions): ToolDefinition {
       'List, read, write, or delete workspace rule files under `.dsh/rules/`. Writes require `expect` of `create` or '
       + '`replace`: a rule path must be Markdown under `rules/`, its text must not be empty, and its trimmed text must '
       + 'not repeat another rule. These actions validate rule content; generic file writes do not use this validation. Use '
-      + '`manage_skills` for skills and `workspace_records` for project records.',
+      + '`manage_skills` for skills.',
     parameters: {
       action: {
         type: 'string',

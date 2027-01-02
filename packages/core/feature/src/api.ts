@@ -35,10 +35,6 @@ export interface Config {
   headlessPolicy?: boolean
   /** Whether each preset tool-face appends the ALWAYS_VISIBLE baseline to its allow list. Defaults to `true`. */
   alwaysVisibleTools?: boolean
-  /** The workspace decision-ledger seam consulted by delegated Agents. Defaults to `true`. */
-  workspaceDecisionSeam?: boolean
-  /** The dispatch-relation authorization for cross-workspace Session reads. Defaults to `true`. */
-  workspaceDispatchRelations?: boolean
   /** The per-domain storage mirror seam for the workspace storage dual write. Defaults to `true`. */
   workspaceStorageMirror?: boolean
   /** Keeping non-tool developer instructions on routes without tool updates. Defaults to `true`. */
@@ -80,8 +76,6 @@ export class FeatureService extends Service {
     subagentPresetDefault: z.boolean().default(FEATURES.subagentPresetDefault.runtimeDefault),
     headlessPolicy: z.boolean().default(FEATURES.headlessPolicy.runtimeDefault),
     alwaysVisibleTools: z.boolean().default(FEATURES.alwaysVisibleTools.runtimeDefault),
-    workspaceDecisionSeam: z.boolean().default(FEATURES.workspaceDecisionSeam.runtimeDefault),
-    workspaceDispatchRelations: z.boolean().default(FEATURES.workspaceDispatchRelations.runtimeDefault),
     workspaceStorageMirror: z.boolean().default(FEATURES.workspaceStorageMirror.runtimeDefault),
     providerDeveloperInstructions: z.boolean().default(FEATURES.providerDeveloperInstructions.runtimeDefault),
     systemReminderFence: z.boolean().default(FEATURES.systemReminderFence.runtimeDefault),
@@ -143,10 +137,6 @@ export class FeatureService extends Service {
   get headlessPolicy(): FeatureHandle { return this.handles.headlessPolicy }
   /** Whether each preset tool-face appends the ALWAYS_VISIBLE baseline to its allow list. */
   get alwaysVisibleTools(): FeatureHandle { return this.handles.alwaysVisibleTools }
-  /** The workspace decision-ledger seam consulted by delegated Agents. */
-  get workspaceDecisionSeam(): FeatureHandle { return this.handles.workspaceDecisionSeam }
-  /** The dispatch-relation authorization for cross-workspace Session reads. */
-  get workspaceDispatchRelations(): FeatureHandle { return this.handles.workspaceDispatchRelations }
   /** The per-domain storage mirror seam for the workspace storage dual write. */
   get workspaceStorageMirror(): FeatureHandle { return this.handles.workspaceStorageMirror }
   /** Keeping non-tool developer instructions on routes without tool updates. */

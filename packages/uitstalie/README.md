@@ -53,10 +53,6 @@ Each row names the package's contribution and the `ctx` key or surface it attach
 | [`ui-personality`](ui-personality/README.md) | Personality bundle page with output-style, writing-rules, and persona-card tabs backed by the personality Remote namespace and configuration form | `plugins.bundle.config` |
 | [`ui-models-dev`](ui-models-dev/README.md) | Bundle configuration page that browses the catalog and materializes chosen providers as `llm-plus` routes | `plugins.bundle.config` |
 | [`ui-tool-dsh-store`](ui-tool-dsh-store/README.md) | `.dsh` settings, rules browser, and Web sidebar Rules entry for a workspace's `.dsh/rules` | `fwkCore.dsh` slot; workspace row menu |
-| [`workspace-file`](workspace-file/README.md) | Read-only workspace views and project validation | `ctx.workspaceFile` |
-| [`workspace-taskmanager`](workspace-taskmanager/README.md) | Lock-free task lifecycle, receipts, persistent messages, artifacts, overview, judgments, state cards, and session dispatch control; no `.dsh/projects` writes or lease protection | registers on `ctx.dafeiyu` |
-| [`workspace-tools`](workspace-tools/README.md) | Transitional facade retaining the legacy workspace toolset package and compatibility exports | compatibility package |
-| [`workspace-bundle`](workspace-bundle/README.md) | FWK workspace bundle mounting lock-free `workspace-taskmanager` and the legacy `workspace_records` facade; requires FWK core | `dsh.bundle.patch` rows |
 | [`writing-lint-bundle`](writing-lint-bundle/README.md) | FWK writing lint self-developed built-in plugin bundle composing `tool-writing-lint` and requiring FWK core | `dsh.bundle.patch` rows |
 
 -----

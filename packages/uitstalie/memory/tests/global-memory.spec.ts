@@ -105,8 +105,7 @@ test('business, dispatch, and persona writes are refused with the owning tool', 
   }).catch((error: unknown) => error)
   expect(business).toBeInstanceOf(GlobalMemoryError)
   expect((business as GlobalMemoryError).code).toBe('NOT_GLOBAL_MEMORY')
-  expect((business as Error).message).not.toContain('workspace_intents')
-  expect((business as Error).message).toContain('workspace_tasks')
+  expect((business as Error).message).toContain('session_search')
 
   const dispatch = await writeGlobalEntry(ctx, {
     topic: 'global-convention',
@@ -114,7 +113,7 @@ test('business, dispatch, and persona writes are refused with the owning tool', 
     sourceSessionId: 's1',
   }).catch((error: unknown) => error)
   expect((dispatch as GlobalMemoryError).code).toBe('NOT_GLOBAL_MEMORY')
-  expect((dispatch as Error).message).toContain('workspace_sessions')
+  expect((dispatch as Error).message).toContain('session_search')
 
   const persona = await writeGlobalEntry(ctx, {
     topic: 'global-convention',

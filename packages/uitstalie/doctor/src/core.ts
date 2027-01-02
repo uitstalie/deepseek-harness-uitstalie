@@ -22,7 +22,6 @@ export const SELF_DEVELOPED_BUNDLES: readonly string[] = [
   '@deepseek-ai/dsh-uitstalie-models',
   '@deepseek-ai/dsh-uitstalie-personality',
   '@deepseek-ai/dsh-uitstalie-token-calculator',
-  '@deepseek-ai/dsh-uitstalie-workspace',
   '@deepseek-ai/dsh-uitstalie-writing-lint',
 ]
 

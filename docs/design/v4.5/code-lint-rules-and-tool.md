@@ -23,7 +23,6 @@ F1–F7 are merged on `cli-desktop` and represent different sides of one class: 
 | F4 | Shipped presets write an empty allowlist, so the default semantics declared by `subagentPresetDefault` are shadowed by an earlier configuration and disabled and enabled behavior do not match | effective configuration, explicit skip | `CL-CONFIG-01`, `CL-SKIP-01` |
 | F5 | Seat variables and personality sections read a stale preset snapshot from the session header instead of the registry's live projection | live projection | `CL-LIVE-01` |
 | F6 | agent-instructions-plus copies the native configuration and the 65536 budget; after the native service publishes its resolved result the two configurations can still drift | single authority, copied drift | `CL-OWNER-01`, `CL-DRIFT-01` |
-| F7 | Whole-turn unloading depends on `compactionUnload` and `workspaceDecisionSeam` without declaring the dependency; the removed `wholeTurns` old key and unknown switches must not be silently accepted | effective configuration, explicit skip | `CL-CONFIG-02`, `CL-SKIP-01` |
 
 These cases also share a structural trait: a decision holds only locally and stops holding at another entry, default, configuration layer, or session moment; the repair should return to the single owner and delete the duplicate source, or declare the dependency and rejected key names in the registry, not add another layer of condition.
 

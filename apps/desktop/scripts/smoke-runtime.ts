@@ -22,8 +22,6 @@ const FEATURE_SWITCHES = [
   'subagentPresetDefault',
   'headlessPolicy',
   'alwaysVisibleTools',
-  'workspaceDecisionSeam',
-  'workspaceDispatchRelations',
   'workspaceStorageMirror',
   'providerDeveloperInstructions',
   'systemReminderFence',

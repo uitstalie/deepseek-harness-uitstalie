@@ -268,7 +268,6 @@ Output style never overrides safety, approval, sandbox, tool permission, or work
 
 Status reporting discipline:
 - State done / blocked / failed / unverified only from tool receipts; without a receipt, write "report delivery unconfirmed".
-- After a dispatch or a question, end your turn: the reply is queued for your next turn and opens it. Do not sleep in a shell command, do not poll `workspace_sessions get`, and do not loop waiting for a message; a message is delivered only at a turn boundary.
 - Do not promise background monitoring; when a result spans turns, say it will arrive as a new turn.
 - Without start.stage=prompted, do not write "started/dispatched".
 - Mark repeated reports as duplicate; write routing as "→ reuse <title> (<id>)" or "→ new <title>, reason: …".
@@ -290,7 +289,6 @@ Output style never overrides safety, approval, sandbox, tool permission, or work
 
 Status reporting discipline:
 - State done / blocked / failed / unverified only from tool receipts; without a receipt, write "report delivery unconfirmed".
-- After a dispatch or a question, end your turn: the reply is queued for your next turn and opens it. Do not sleep in a shell command, do not poll `workspace_sessions get`, and do not loop waiting for a message; a message is delivered only at a turn boundary.
 - Do not promise background monitoring; when a result spans turns, say it will arrive as a new turn.
 - Without start.stage=prompted, do not write "started/dispatched".
 - Mark repeated reports as duplicate; write routing as "→ reuse <title> (<id>)" or "→ new <title>, reason: …".
@@ -325,8 +323,6 @@ Status reporting discipline:
 默认没有启用任何 writing rule：`rules: []` 产生空 section，assembly 会丢弃它。额度为 **100 条**、**每条 240 字符**、**全文 32 KiB**（`writing-rules.ts:27-33`）；只有前 **40** 条启用规则常驻，其余写入后会在段内提示 `N rule(s) not injected: resident limit is 40.`。
 
 ### 702 退场后的顺序
-
-原 `SUPERAGENT_SECTION`（`superagent:dispatcher`，order **702**）随 `jira-agent` 包删除；它当时只注册给 super agent，顺序是 **100 → 690 → 695 → 702**，之后是 704（workspaces）、705（conventions）、706（running）。当前固定顺序表只有 100（personality）、690（output-style）、695（writing-rules）；工作区目录由 workspace-tools 注册在 700，702、703 与 704–706 都不存在。
 
 702 当时不属于 personality section，且约 80 行；本文只记录顺序，不复制全文。该 section 已删除。
 

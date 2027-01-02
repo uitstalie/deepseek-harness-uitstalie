@@ -4,7 +4,7 @@ English | [中文](knowledge-refresh-and-refresh-global.zh.md)
 
 Status: implemented (user approved “先按照这个标准实现” on 2026-12-24) | 2026-12-24; status synced 2026-12-26 | Source: user decision to add refresh and refresh_global to V4.5 FWK. Implemented in source and `origin/cli-desktop` and included in the currently installed Windows build; no decision remains pending.
 
-> Target-design status (2026-12-31): this page records the earlier implemented FWK refresh design and remains current-implementation history until replacement code lands. For FWK's current target design see [FWK refresh tool design](fwk-refresh-design.md); that document supersedes this page's `refresh` tool surface, shared refresh kernel, candidate lifetime, ownership, and retirement contract. The new `refresh` only validates workspace documents, does not perform the retirement described here, and no longer consumes `ctx.workspaceTerms`; that earlier consumption no longer applies. `refresh_global` keeps its independent global-memory scope as described on this page. The new `refresh` validation tool is implemented in source.
+> See [FWK refresh tool design](fwk-refresh-design.md) for current project checks. This page retains the global memory maintenance design.
 
 ## User decisions
 
@@ -91,7 +91,6 @@ A user-role event produced by injection (goal continuation, cron notice, file-ch
 
 ### `refresh`
 
-- `refresh` is owned by FWK. It works only when the caller's current workspace can be resolved and the domain service for the target kind is available: the store atom for rules and skills, the workspace-tools term primitive for terms.
 - A scan reports each domain's availability separately so one unavailable domain does not hide the others. Propose and apply on an unavailable domain fail explicitly.
 - `refresh` never addresses `$DSH_HOME/memory`; global memory is not one of its domains.
 
@@ -139,7 +138,7 @@ Each selected candidate gets its own result. One item's failure never relabels a
 
 Every apply writes an audit under the workspace at `.dsh/refresh/audit/<runId>/`; `refresh_global` writes its audit under `$DSH_HOME/memory/refresh/audit/<runId>/`. A planned manifest with runId and every selected candidate (target reference, version, digest, reason, evidence references, archive location) is created before the first active mutation, and each item's outcome is recorded as it completes. Each record carries runId, candidate id, target version and digest, reason, evidence references, result status, and restore location.
 
-Refresh never targets its own audit or archive. Manual restore is the only recovery: for a rule or skill, write the archived bytes back with `manage_rules` or `manage_skills`; for a term, re-add the archived line with `workspace_records`; for a global entry, write the archived text again with `memory_write`, which issues a new entry id and creation time. The audit names the archive path, digest, and the restore tool for each item.
+To restore a global entry, record its archived text with `memory_write`.
 
 ## Safety and concurrency
 
@@ -154,7 +153,6 @@ Refresh never targets its own audit or archive. Manual restore is the only recov
 ### Existing primitives reused
 
 - store-atom exposes `ctx.dshStore` with versioned `readFile`, guarded `createFile`/`writeFile`/`writeObserved`, domain `deleteRule`/`deleteSkill` with expected version, and `scanRules`; the rules and skills domain tools already validate namespace content and serialize per root.
-- workspace-tools `workspace_records` parses and validates `terms.md` and already writes it conditionally; its `sync` rebuilds the three projections explicitly. The implementation provides `ctx.workspaceTerms` with the conditional per-entry retire primitive recorded below.
 - memory `global-memory.ts` owns the `GLOBAL.md` and `GLOBAL.archive.md` formats, budget checks, version-guarded document writes, `appendGlobalArchive`, and `forgetGlobalEntries`.
 - session-query exposes `readEvent` for a recorded session event; it is the read path for evidence. No refresh code calls a model.
 - Refresh tools register as ordinary tools on their owning plugin row, like `doctor` on the FWK core row and the memory tools on the memory row.
@@ -164,7 +162,6 @@ Refresh never targets its own audit or archive. Manual restore is the only recov
 These primitives were missing before implementation and are now supplied as recorded below:
 
 1. Read-only listing of managed entries with stable reference, version, digest, effective time, and availability: before implementation, rule listing existed in store-atom, while skills and terms still needed their listing exposed with versions and effective times, and global active entries needed a scan over `GLOBAL.md`.
-2. A term-retire primitive in workspace-tools that removes one entry line under expected document version and entry digest, validates the result, keeps the truth source and any derived projection consistent, and is callable as a domain service by FWK.
 3. An immutable archive writer and reader under `.dsh/refresh` (create-if-absent bytes and manifest, read-back digest check) and audit record writing under `.dsh/refresh/audit`; at that point no such namespace or helper existed.
 4. A non-retrying memory retire primitive for active entries, an archive reason value `refresh` with run and candidate detail, and an audit location under `$DSH_HOME/memory/refresh/audit`.
 5. A shared in-memory candidate store and evidence resolver that binds user, session, workspace, target, version, digest, and expiry; at that point no existing primitive provided it.
@@ -189,7 +186,5 @@ Implementation verification covers these checks, each backed by a test or gate r
 ## Implementation record
 
 - Shared kernel: `packages/uitstalie/refresh-core` (`@deepseek-ai/dsh-refresh-core`) owns scan projection, in-memory candidates and lifecycle, evidence verification, and immutable archive/audit helpers; it never imports memory.
-- Workspace tool: `packages/uitstalie/refresh` (`@deepseek-ai/dsh-refresh`) is mounted by the FWK core bundle's `refresh` row; `store-atom` adds `listRules`/`listSkills` and optional `FileSystem.modifiedAt`; `workspace-tools` provides `ctx.workspaceTerms` for conditional per-entry retirement. Workspace/agent deliveries are marked in dsh-llm and dsh-session-controller as `source.kind: 'workspace-message'`, no longer impersonating genuine human input.
 - Global tool: the memory provider registers `refresh_global`, adding `listActiveGlobalEntries`, `appendGlobalArchiveForRefresh` (reason `refresh` plus runId/candidate detail and read-back verification), `retireGlobalEntryConditional` (non-retrying active-entry conditional removal), and audits under `$DSH_HOME/memory/refresh/audit/<runId>/`; existing `forgetGlobalEntries` keeps its behavior and is not called by refresh.
 - Archive and audit: workspace `.dsh/refresh/archive/<runId>/<candidateId>/` and `.dsh/refresh/audit/<runId>/`; every write is a conditional create (`createIfAbsent`), archives are read back and content digest verified before retirement, and per-item results are separate from step checkpoints so the last completed step and restore location are reported truthfully.
-- Verification: new `packages/uitstalie/refresh/tests/refresh.spec.ts` (10 tests) and `packages/uitstalie/memory/tests/refresh-global.spec.ts` (5 tests) pass; related existing store-atom, memory provider, and workspace-tools message/delivery/governance regression tests pass; `tsc -b tsconfig.host.json` passes; detailed commands and results are in the commit receipt.

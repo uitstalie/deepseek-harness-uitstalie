@@ -21,8 +21,6 @@ flowchart LR
   pkg_client_ui_action_cards["client-ui-action-cards"]
   pkg_feature["feature"]
   svc_feature["ctx.feature<br/>Feature switches"]
-  pkg_workspace_tools["workspace-tools"]
-  svc_workspaceTerms["ctx.workspaceTerms<br/>Workspace terms"]
   pkg_refresh["refresh"]
   svc_refresh["ctx.refresh<br/>FWK refresh validation items"]
   pkg_plugin_recommendations["plugin-recommendations"]
@@ -426,8 +424,6 @@ flowchart LR
   pkg_system_environment["system-environment"]
   svc_systemEnvironment["ctx.systemEnvironment<br/>Host environment facts"]
   svc_agentInstructionsApi["ctx.agentInstructionsApi<br/>Instruction baseline API"]
-  pkg_workspace_taskmanager["workspace-taskmanager"]
-  svc_workspaceTasks["ctx.workspaceTasks<br/>Dispatch task records"]
   pkg_models_dev["models-dev"]
   svc_modelsDev["ctx.modelsDev<br/>models.dev catalog service"]
   pkg_experimental_liveshare["experimental-liveshare"]
@@ -658,8 +654,6 @@ flowchart LR
   pkg_working_directory --> svc_workingDirectory
   pkg_workspace --> svc_workspaceRegistry
   pkg_workspace_changes --> svc_workspaceChanges
-  pkg_workspace_taskmanager --> svc_workspaceTasks
-  pkg_workspace_tools --> svc_workspaceTerms
   svc_actionCards --> pkg_client_ui_action_cards
   svc_actionCards --> pkg_creation_recommendations
   svc_agentDefaultModel --> pkg_api_session_controller
@@ -721,7 +715,6 @@ flowchart LR
   svc_dshStore --> pkg_memory
   svc_dshStore --> pkg_personality
   svc_dshStore --> pkg_tool_dsh_store
-  svc_dshStore --> pkg_workspace_tools
   svc_dynamicCordisRunner --> pkg_tool_cordis
   svc_execHostOption --> pkg_client_ui_exec_host
   svc_execHostPolicy --> pkg_agent_instructions
@@ -905,7 +898,6 @@ flowchart LR
 | `ctx.remoteConnection` | `service` | [`client-remote-connection`](../packages/client/remote-connection) | - | - | - | 管理二维码邀请、获批的配对申请、Remote 浏览器凭据和匿名登录文档；Client 提供审批控件及独立的 Token 链接入口。 |
 | `ctx.actionCards` | `service` | [`action-cards`](../packages/interaction/action-cards) | - | [`creation-recommendations`](../packages/extensions/creation-recommendations), [`client-ui-action-cards`](../packages/client/ui-action-cards) | - | 负责卡片状态、用户操作和状态通知；各卡片种类注册自己的动作和处理器。 |
 | `ctx.feature` | `service` | [`feature`](../packages/core/feature) | - | - | - | 从经验证的配置解析每个实验性功能开关，回退到其运行期默认值，并通过 settings 持久化用户覆盖。 |
-| `ctx.workspaceTerms` | `service` | [`workspace-tools`](../packages/uitstalie/workspace-tools) | - | - | - | 列出并读取当前工作区的 terms.md 词条，并条件退场其中一个词条；当前没有模型工具消费该服务。 |
 | `ctx.refresh` | `service` | [`refresh`](../packages/uitstalie/refresh) | - | - | - | 收集 FWK refresh 外壳的只读校验项，并解析 refresh 工具调用所选的校验项。 |
 | `ctx.pluginRecommendations` | `service` | [`plugin-recommendations`](../packages/extensions/plugin-recommendations) | - | [`client-ui-plugin-recommendations`](../packages/client/ui-plugin-recommendations) | - | 读取官方插件卡片的当前目录文本，并在用户点击后通过配置插件管理器启用该插件。 |
 | `ctx.deepseekChatImport` | `service` | [`deepseek-chat-import`](../packages/account/deepseek-chat-import) | - | - | - | 提供仅 owner 可用的上传路由，把 DeepSeek 会话导出的每个对话导入为一个会话，并提供浏览器先行检查的上传上限。 |
@@ -1056,10 +1048,9 @@ flowchart LR
 | `ctx.agentContextSources` | `service` | [`agent-instructions-plus`](../packages/uitstalie/agent-instructions-plus) | - | - | - | 收集渲染文本会并入原生指令基线的来源；注册顺序与各来源摘要就是约定。 |
 | `ctx.dafeiyu` | `service` | [`dafeiyu`](../packages/uitstalie/dafeiyu) | - | [`memory`](../packages/uitstalie/memory), [`personality`](../packages/uitstalie/personality) | - | 注册能力提供方、对其 create() 调用设门，并按 agent 分派工具、提示词段与回合结束钩子。 |
 | `ctx.personaCardAdmin` | `service` | [`persona-card`](../packages/uitstalie/persona-card) | - | [`personality`](../packages/uitstalie/personality) | - | 负责面向 personality Remote 的角色卡提案与受守卫的安装/删除操作。 |
-| `ctx.dshStore` | `service` | [`store-atom`](../packages/uitstalie/store-atom) | - | [`memory`](../packages/uitstalie/memory), [`personality`](../packages/uitstalie/personality), [`workspace-tools`](../packages/uitstalie/workspace-tools), [`tool-dsh-store`](../packages/uitstalie/tool-dsh-store) | - | 负责限定路径的 .dsh 存储操作与按会话的策略门；领域工具、工作区记录与侧栏 Remote 消费它。 |
+| `ctx.dshStore` | `service` | [`store-atom`](../packages/uitstalie/store-atom) | - | [`memory`](../packages/uitstalie/memory), [`personality`](../packages/uitstalie/personality), [`tool-dsh-store`](../packages/uitstalie/tool-dsh-store) | - | 负责限定路径的 .dsh 存储操作与按会话的策略门；领域工具、工作区记录与侧栏 Remote 消费它。 |
 | `ctx.systemEnvironment` | `service` | [`system-environment`](../packages/uitstalie/system-environment) | - | - | - | 负责平台事实、路径拼写与比较、环境查找，以及用户与 Harness 主目录；分支插件注入它，而不是第二次自行判断平台问题。 |
 | `ctx.agentInstructionsApi` | `service` | [`agent-instructions`](../packages/context/agent-instructions) | - | [`agent-instructions-plus`](../packages/uitstalie/agent-instructions-plus) | - | 向分支指令来源暴露原生指令基线状态、项目根发现与配置解析。 |
-| `ctx.workspaceTasks` | `service` | [`workspace-taskmanager`](../packages/uitstalie/workspace-taskmanager) | - | - | - | 按任务 brief 与幂等规则创建和取消派发任务记录；面向模型的工具与派发方共用它。 |
 | `ctx.modelsDev` | `service` | [`models-dev`](../packages/uitstalie/models-dev) | - | - | - | 提供 models.dev 提供方与模型目录、路由解析，以及 harness 形态的模型默认值与额外参数。 |
 | `ctx.liveshareShares` | `service` | [`experimental-liveshare`](../packages/experimental/liveshare) | - | - | - | 以单个 Typert Remote 命名空间发布 owner 分享管理操作，供 owner 客户端面调用；每个方法都委托给同源路由原先使用的同一组操作。 |
 

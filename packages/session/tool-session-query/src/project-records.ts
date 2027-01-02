@@ -88,7 +88,7 @@ export async function searchProjectRecords(
   }
   const lines = ['Workspace project record matches:']
   lines.push(...matches.length === 0 ? ['None found.'] : matches)
-  if (capped) lines.push('Record match cap reached; narrow the query or read the documents with workspace_records.')
+  if (capped) lines.push('Record match cap reached; narrow the query or read the documents directly.')
   if (absent.length > 0) lines.push(`Not recorded (absent): ${absent.join(', ')}.`)
   if (problems.length > 0) lines.push(`Not searched (unreadable): ${problems.join(' ; ')}.`)
   return lines.join('\n')

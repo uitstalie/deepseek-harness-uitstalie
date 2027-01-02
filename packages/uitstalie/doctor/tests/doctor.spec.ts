@@ -303,7 +303,6 @@ test('the monitored bundle list matches the self-developed bundles and their fwk
     '@deepseek-ai/dsh-uitstalie-memory': 'memory-bundle',
     '@deepseek-ai/dsh-uitstalie-personality': 'personality-bundle',
     '@deepseek-ai/dsh-uitstalie-writing-lint': 'writing-lint-bundle',
-    '@deepseek-ai/dsh-uitstalie-workspace': 'workspace-bundle',
   }
   expect([...SELF_DEVELOPED_BUNDLES].sort()).toEqual([
     '@deepseek-ai/dsh-uitstalie-fwk-core',

@@ -1,5 +1,5 @@
 ---
-description: "ask-user 工具的参数与答案 schema，由 dsh-tool-ask-user 与工作区感知的 ask_user_question_plus 变体共享，使两个工具保持同一份线上契约。"
+description: "用户问题及回答的结构定义。"
 kind: "package-library"
 ---
 
@@ -9,7 +9,7 @@ kind: "package-library"
 
 ## 概述
 
-`askUserQuestionParameters` 与 `askUserQuestionOutputSchema` 是 ask-user 工具的线上 schema。[`dsh-tool-ask-user`](../../interaction/tool-ask-user/README.zh.md) 用它们注册 `ask_user_question`，[`dsh-workspace-tools`](../../uitstalie/workspace-tools/README.zh.md) 用同一份参数和同一份答案形状加上自己的 `forwardedTo` 字段注册 `ask_user_question_plus`。两个工具向宿主 user-questions 服务发出同一种请求，因此 schema 放在本包而不是任一插件入口。本包不注册服务，也不导出插件。
+`ask_user_question` 使用 `askUserQuestionParameters` 和 `askUserQuestionOutputSchema` 定义问题与回答。
 
 ## 目录
 
@@ -71,7 +71,7 @@ const tool = defineTool({
 
 - [Utility package map](../README.zh.md) — 相邻的无状态辅助库。
 - [`dsh-tool-ask-user`](../../interaction/tool-ask-user/README.zh.md) — 注册共享 schema 的宿主工具。
-- [`dsh-workspace-tools`](../../uitstalie/workspace-tools/README.zh.md) — 扩展答案的工作区感知变体。
+
 
 -----
 

@@ -23,7 +23,6 @@ F1–F7 已合入 `cli-desktop`，代表同一类问题的不同侧面：同一�
 | F4 | 随附预设写入空 allowlist，使 `subagentPresetDefault` 声明的默认语义被前序配置遮蔽，关闭与开启行为对不上 | 有效配置、显式跳过 | `CL-CONFIG-01`、`CL-SKIP-01` |
 | F5 | 座位变量与 personality 段读取会话头里的旧预设快照，而不是注册表的实时投影 | 实时投影 | `CL-LIVE-01` |
 | F6 | agent-instructions-plus 复制原生配置与 65536 预算，原生服务发布解析结果后两份配置仍可漂移 | 单一权威、复制漂移 | `CL-OWNER-01`、`CL-DRIFT-01` |
-| F7 | 整轮卸载依赖 `compactionUnload` 与 `workspaceDecisionSeam`，依赖关系未声明；已删除的 `wholeTurns` 旧键与未知开关不能被静默接受 | 有效配置、显式跳过 | `CL-CONFIG-02`、`CL-SKIP-01` |
 
 这些案例也给出共同的结构特征：决定只在局部成立，换个入口、默认值、配置层或会话时刻就失效；修复办法应当是回到唯一 owner 删除重复来源，或在注册表显式声明依赖与被拒键名，而不是再加一层判断。
 

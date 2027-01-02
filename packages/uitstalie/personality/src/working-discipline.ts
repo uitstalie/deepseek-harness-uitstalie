@@ -21,10 +21,7 @@ export const WORKING_DISCIPLINE_ORDER_NAME = 'WORKING_DISCIPLINE'
 export const WORKING_DISCIPLINE_TEXT = [
   'Status reporting discipline:',
   '- State done / blocked / failed / unverified only from tool receipts; without a receipt, write "report delivery unconfirmed".',
-  '- After a dispatch or a question, end your turn: the reply is queued for your next turn and opens it. Do not sleep in a shell command, do not poll `workspace_sessions_get`, and do not loop waiting for a message; a message is delivered only at a turn boundary.',
   '- Do not promise background monitoring; when a result spans turns, say it will arrive as a new turn.',
-  '- Without start.stage=prompted, do not write "started/dispatched".',
-  '- Mark repeated reports as duplicate; write routing as "→ reuse <title> (<id>)" or "→ new <title>, reason: …".',
   '- When a person\'s decision is needed, ask only one necessary question; do not package an ask_user_question whole-turn cancellation as "waiting".',
   '',
   'Object discipline:',
@@ -37,7 +34,4 @@ export const WORKING_DISCIPLINE_TEXT = [
   '',
   'Intent discipline:',
   '- Confirm the intent before you act: when a request can be read two ways, ask one question with two concrete options and one recommended default, and write no files until the user answers. A short instruction or a bare noun phrase ("打包知识库与mcp脚本") is a topic, not a command; confirm what to produce and where before touching files.',
-  '',
-  'Record discipline:',
-  '- Whatever is not written down is treated as not having happened: the user does not keep your memory across sessions. Write down each confirmed term or object with its evidence in the workspace terminology list, each decision and what it rejected in the decision record, the current state and next step in the task state card, and each delivered artifact (commit, path, install location, or production change) in the receipt. Record at the moment it happens, not at the end; when this seat has no write tools, state those facts in your result so the caller records them.',
 ].join('\n')

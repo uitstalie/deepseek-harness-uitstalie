@@ -4,7 +4,6 @@ import type { Agent } from '@deepseek-ai/dsh-agent'
 import { Context, Service } from '@deepseek-ai/cordis'
 import z from '@deepseek-ai/schemastery'
 import { errorChain, type MessageSource } from '@deepseek-ai/dsh-llm'
-import { trustedMessageOriginOf } from '@deepseek-ai/dsh-llm/message'
 import type {} from '@deepseek-ai/dsh-client-file-upload'
 import type { SessionId } from '@deepseek-ai/dsh-session'
 import type { SessionObservation } from '@deepseek-ai/dsh-session-query'
@@ -350,28 +349,13 @@ export class SessionController extends TypertRemoteService {
         { value: request.clientTimeZone },
       )
     }
-    // A trusted in-process producer (workspace/agent delivery) marks its request
-    // with a non-enumerable symbol that RPC JSON cannot carry; those messages are
-    // recorded under their own source kind and never count as human input.
-    const trustedOrigin = trustedMessageOriginOf(request)
     const principal = principalOf(this.ctx.invocation)
-    let source: MessageSource
-    if (trustedOrigin !== undefined) {
-      source = {
-        kind: 'workspace-message',
-        ...trustedOrigin.messageId === undefined ? {} : { messageId: trustedOrigin.messageId },
-        ...trustedOrigin.sourceSessionId === undefined ? {} : { sourceSessionId: trustedOrigin.sourceSessionId },
-        ...trustedOrigin.sourceRole === undefined ? {} : { sourceRole: trustedOrigin.sourceRole },
-        ...trustedOrigin.taskId === undefined ? {} : { taskId: trustedOrigin.taskId },
-      }
-    } else {
-      const kind = request.content.length === 0 ? 'retry' : 'user'
-      source = {
-        kind,
-        rpcId: request.requestId,
-        ...(clientTimeZone === undefined ? {} : { clientTimeZone }),
-        ...(principal === undefined ? {} : { principal }),
-      }
+    const kind = request.content.length === 0 ? 'retry' : 'user'
+    const source: MessageSource = {
+      kind,
+      rpcId: request.requestId,
+      ...(clientTimeZone === undefined ? {} : { clientTimeZone }),
+      ...(principal === undefined ? {} : { principal }),
     }
     return this.commands.prompt(request, source)
   }

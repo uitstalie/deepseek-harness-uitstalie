@@ -2492,10 +2492,6 @@ export interface Config {
   headlessPolicy?: boolean
   /** Whether each preset tool-face appends the ALWAYS_VISIBLE baseline to its allow list. Defaults to `true`. */
   alwaysVisibleTools?: boolean
-  /** The workspace decision-ledger seam consulted by delegated Agents. Defaults to `true`. */
-  workspaceDecisionSeam?: boolean
-  /** The dispatch-relation authorization for cross-workspace Session reads. Defaults to `true`. */
-  workspaceDispatchRelations?: boolean
   /** The per-domain storage mirror seam for the workspace storage dual write. Defaults to `true`. */
   workspaceStorageMirror?: boolean
   /** Keeping non-tool developer instructions on routes without tool updates. Defaults to `true`. */
@@ -7336,111 +7332,6 @@ export interface Config {
 ```
 <!-- END GENERATED config-catalog:@deepseek-ai/dsh-workspace-changes -->
 
-<!-- BEGIN GENERATED config-catalog:@deepseek-ai/dsh-workspace-storage -->
-<a id="deepseek-aidsh-workspace-storage"></a>
-
-## `@deepseek-ai/dsh-workspace-storage`
-
-- `inject`: `storage`
-- `source`: [`packages/workspace/workspace-storage/src/index.ts`](../packages/workspace/workspace-storage/src/index.ts)
-
-```ts config-catalog
-/** Plugin configuration. */
-export interface Config {
-  /**
-   * Package name of the removable bundle whose removal the active-work guard
-   * protects. Absent disables registering the removal guard, so a composition
-   * without a removable workspace bundle does not claim one.
-   */
-  removableBundlePackage?: string
-}
-```
-<!-- END GENERATED config-catalog:@deepseek-ai/dsh-workspace-storage -->
-
-<!-- BEGIN GENERATED config-catalog:@deepseek-ai/dsh-workspace-taskmanager -->
-<a id="deepseek-aidsh-workspace-taskmanager"></a>
-
-## `@deepseek-ai/dsh-workspace-taskmanager`
-
-- `inject`: `tools` · `dafeiyu` · `dshStore` · `sessionQuery` · `workspaceRegistry` · `fs`
-- `source`: [`packages/uitstalie/workspace-taskmanager/src/api.ts`](../packages/uitstalie/workspace-taskmanager/src/api.ts)
-
-```ts config-catalog
-/** Plugin configuration; every field is optional and the schema supplies the default. */
-export interface Config {
-  /** Deliver a task-bound completion notice to a dispatcher when its executor turn ends. */
-  completionNotice?: CompletionNoticeMode
-  /** Most notices one task may receive inside `noticeTtlMs`. */
-  noticeMaxPerTask?: number
-  /** Window for the per-task notice cap and duplicate guard, in milliseconds. */
-  noticeTtlMs?: number
-  /** Closed decisions kept resident by a ledger read; open ones are always resident. */
-  decisionResidentClosedRows?: number
-  /** Days after which a closed decision is answered without its reasoning pointer. */
-  decisionPointerTtlDays?: number
-  /** Simultaneous running Sessions per workspace before `run`/`append` return `WORKSPACE_PILEUP` (default 5). */
-  maxRunningSessions?: number
-  /** Pending queued messages per target Session before new ones merge into a digest (default 4). */
-  queueLimit?: number
-  /** Age after which a queued message for an idle Session degrades to a non-waking record (default 10 minutes). */
-  queueMessageTtlMs?: number
-  /** Turn count after which a queued message for an idle Session degrades to a non-waking record (default 2). */
-  queueTurnTtl?: number
-  /** Window during which work bound by a stopped turn may be killed or adopted (default 90 seconds). */
-  boundWorkWindowMs?: number
-  /** SIGTERM grace before SIGKILL for escaped process termination (default 1 second). */
-  stopKillGraceMs?: number
-}
-
-/** When completion notices are delivered: never, or only for task-bound dispatches. */
-export type CompletionNoticeMode = 'off' | 'task-bound'
-```
-<!-- END GENERATED config-catalog:@deepseek-ai/dsh-workspace-taskmanager -->
-
-<!-- BEGIN GENERATED config-catalog:@deepseek-ai/dsh-workspace-tools -->
-<a id="deepseek-aidsh-workspace-tools"></a>
-
-## `@deepseek-ai/dsh-workspace-tools`
-
-- `inject`: `tools` · `dafeiyu` · `dshStore` · `sessionQuery` · `workspaceRegistry` · `fs`
-- `source`: [`packages/uitstalie/workspace-tools/src/api.ts`](../packages/uitstalie/workspace-tools/src/api.ts)
-
-```ts config-catalog
-/** Plugin configuration; every field is optional and the schema supplies the default. */
-export interface Config {
-  /** Keep only legacy project records even when the taskmanager row is disabled. */
-  facadeOnly?: boolean
-  /** Standalone deployments without workspace-file provide their own advisor. */
-  provideReadInputs?: boolean
-  /** Deliver a task-bound completion notice to a dispatcher when its executor turn ends. */
-  completionNotice?: CompletionNoticeMode
-  /** Most notices one task may receive inside `noticeTtlMs`. */
-  noticeMaxPerTask?: number
-  /** Window for the per-task notice cap and duplicate guard, in milliseconds. */
-  noticeTtlMs?: number
-  /** Closed decisions kept resident by a ledger read; open ones are always resident. */
-  decisionResidentClosedRows?: number
-  /** Days after which a closed decision is answered without its reasoning pointer. */
-  decisionPointerTtlDays?: number
-  /** Simultaneous running Sessions per workspace before `run`/`append` return `WORKSPACE_PILEUP` (default 5). */
-  maxRunningSessions?: number
-  /** Pending queued messages per target Session before new ones merge into a digest (default 4). */
-  queueLimit?: number
-  /** Age after which a queued message for an idle Session degrades to a non-waking record (default 10 minutes). */
-  queueMessageTtlMs?: number
-  /** Turn count after which a queued message for an idle Session degrades to a non-waking record (default 2). */
-  queueTurnTtl?: number
-  /** Window during which work bound by a stopped turn may be killed or adopted (default 90 seconds). */
-  boundWorkWindowMs?: number
-  /** SIGTERM grace before SIGKILL for escaped process termination (default 1 second). */
-  stopKillGraceMs?: number
-}
-
-/** When completion notices are delivered: never, or only for task-bound dispatches. */
-export type CompletionNoticeMode = 'off' | 'task-bound'
-```
-<!-- END GENERATED config-catalog:@deepseek-ai/dsh-workspace-tools -->
-
 ## 无配置的可加载插件
 
 这些插件通过 `cordis.yml` 中不含 `config:` 块的条目加载；它们未声明任何配置接口。
@@ -7600,7 +7491,7 @@ export type CompletionNoticeMode = 'off' | 'task-bound'
 | `@deepseek-ai/dsh-typert-registry` | — | [`packages/typert/registry/src/index.ts`](../packages/typert/registry/src/index.ts) |
 | `@deepseek-ai/dsh-user-questions` | — | [`packages/interaction/user-questions/src/index.ts`](../packages/interaction/user-questions/src/index.ts) |
 | `@deepseek-ai/dsh-webhook` | `agents` · `agentDefaultModel` · `agentPresets` · `permissionPresets` · `sessionTitle` · `workspaceRegistry` | [`packages/experimental/webhook/src/index.ts`](../packages/experimental/webhook/src/index.ts) |
-| `@deepseek-ai/dsh-workspace-file` | `dafeiyu` · `tools` · `fs` · `dshStore` · `workspaceRegistry` | [`packages/uitstalie/workspace-file/src/index.ts`](../packages/uitstalie/workspace-file/src/index.ts) |
+| `@deepseek-ai/dsh-workspace-storage` | `storage` | [`packages/workspace/workspace-storage/src/index.ts`](../packages/workspace/workspace-storage/src/index.ts) |
 <!-- END GENERATED config-catalog:no-config -->
 
 ## Seam 包（不可直接加载）
@@ -7716,7 +7607,6 @@ export type CompletionNoticeMode = 'off' | 'task-bound'
 | `@deepseek-ai/dsh-uitstalie-models` | — | [`packages/uitstalie/models/src/index.ts`](../packages/uitstalie/models/src/index.ts) |
 | `@deepseek-ai/dsh-uitstalie-personality` | — | [`packages/uitstalie/personality-bundle/src/index.ts`](../packages/uitstalie/personality-bundle/src/index.ts) |
 | `@deepseek-ai/dsh-uitstalie-token-calculator` | — | [`packages/uitstalie/token-calculator-bundle/src/index.ts`](../packages/uitstalie/token-calculator-bundle/src/index.ts) |
-| `@deepseek-ai/dsh-uitstalie-workspace` | — | [`packages/uitstalie/workspace-bundle/src/index.ts`](../packages/uitstalie/workspace-bundle/src/index.ts) |
 | `@deepseek-ai/dsh-uitstalie-writing-lint` | — | [`packages/uitstalie/writing-lint-bundle/src/index.ts`](../packages/uitstalie/writing-lint-bundle/src/index.ts) |
 | `@deepseek-ai/dsh-util-bwrap` | — | [`packages/util/bwrap/src/index.ts`](../packages/util/bwrap/src/index.ts) |
 | `@deepseek-ai/dsh-util-code-language` | — | [`packages/util/code-language/src/index.ts`](../packages/util/code-language/src/index.ts) |

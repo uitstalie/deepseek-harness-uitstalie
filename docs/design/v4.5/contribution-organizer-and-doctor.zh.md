@@ -34,7 +34,6 @@
 | `persona-card` | `persona`、`director` | 行自己的 volatile `enabled` 选项默认 `false`，只有在该行自己的设置页设为 true 才启用 `persona` 提示词段与 `persona_state` 工具；`director` 保持出厂默认行为；`/persona` 与 `/director` 随插件行生命周期启停。 |
 | `token-calculator` | `tokens` | 行启用期间注册 `count_tokens`；`/tokens` 随同一生命周期启停。 |
 | `tool-dsh-store` | `store.rules`、`store.skills`、`store.index` | 行启用期间注册 `manage_rules`、`manage_skills` 与 `workspace_index`；只读规则 Remote 保持独立。 |
-| `workspace-tools` | `workspace-tools` | 行启用期间注册其工具与工作区提示词段。 |
 | `doctor` | `doctor` | 由 FWK core 挂载；行启用期间注册 `doctor` 工具与 `/doctor` 命令。 |
 
 功能命令仍归所属插件所有，与工具、提示词段随同一插件行启停。

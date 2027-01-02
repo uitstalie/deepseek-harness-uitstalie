@@ -53,10 +53,6 @@ kind: "package-group"
 | [`ui-personality`](ui-personality/README.zh.md) | 由 personality Remote 命名空间与配置表单支撑的 personality bundle 页，含输出风格、写作规则与角色卡标签页 | `plugins.bundle.config` |
 | [`ui-models-dev`](ui-models-dev/README.zh.md) | bundle 配置页：浏览目录并把选中的提供商物化为 `llm-plus` 路由 | `plugins.bundle.config` |
 | [`ui-tool-dsh-store`](ui-tool-dsh-store/README.zh.md) | `.dsh` 设置、规则浏览器，以及读取工作区 `.dsh/rules` 的 Web 侧栏入口 | `fwkCore.dsh` slot；工作区行菜单 |
-| [`workspace-file`](workspace-file/README.zh.md) | 工作区只读视图与项目校验 | `ctx.workspaceFile` |
-| [`workspace-taskmanager`](workspace-taskmanager/README.zh.md) | 无锁任务生命周期、回执、持久消息、产物、总览、判断、状态卡与会话派发控制；不写 `.dsh/projects`，不提供租约保护 | 注册到 `ctx.dafeiyu` |
-| [`workspace-tools`](workspace-tools/README.zh.md) | 保留旧 workspace 工具包作为过渡门面与兼容导出 | 兼容包 |
-| [`workspace-bundle`](workspace-bundle/README.zh.md) | FWK workspace bundle：挂载无锁 `workspace-taskmanager` 与旧 `workspace_records` 门面，并依赖 FWK core | `dsh.bundle.patch` 行 |
 | [`writing-lint-bundle`](writing-lint-bundle/README.zh.md) | FWK writing lint 自研内置插件 bundle：组合 `tool-writing-lint` 并依赖 FWK core | `dsh.bundle.patch` 行 |
 
 -----

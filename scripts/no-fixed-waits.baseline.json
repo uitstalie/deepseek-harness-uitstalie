@@ -1571,14 +1571,6 @@
     "count": 5,
     "reason": "not classified yet; the baseline only shrinks"
   },
-  "packages/uitstalie/workspace-tools/tests/completion-notice.spec.ts": {
-    "count": 1,
-    "reason": "not classified yet; the baseline only shrinks"
-  },
-  "packages/uitstalie/workspace-tools/tests/delivery.spec.ts": {
-    "count": 1,
-    "reason": "not classified yet; the baseline only shrinks"
-  },
   "packages/util/atomic-write/tests/atomic-write.spec.ts": {
     "count": 4,
     "reason": "not classified yet; the baseline only shrinks"

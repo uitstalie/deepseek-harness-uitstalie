@@ -45,8 +45,8 @@
   en: d762ac601f6bae6a
   zh: f1f98f071ff883c6
 /dafeiyu-personality-plugin-design-2026-11-13/4-injection-order-and-caching/4-1-order-table:
-  en: 7f8f50ef3e4fe04e
-  zh: 2e6bb41c2a38cdc1
+  en: 9abc255a2c4c03fd
+  zh: f8bf81003766edfd
 /dafeiyu-personality-plugin-design-2026-11-13/4-injection-order-and-caching/4-2-cache-impact:
   en: a4b87c0601e1d516
   zh: ba9a02a67c009dbc
@@ -75,8 +75,8 @@
   en: 740500b2ea15fc9a
   zh: 12212034f210817f
 /dafeiyu-personality-plugin-design-2026-11-13/6-super-agent-dispatch-retired/6-2-rule-content:
-  en: 2023619dec6ab358
-  zh: 2f9871182392d2d7
+  en: c1aaa6e9c7bfd45c
+  zh: 902fa8f42d3deebb
 /dafeiyu-personality-plugin-design-2026-11-13/6-super-agent-dispatch-retired/6-3-acceptance-at-the-time-void-3-items:
   en: f2a6e53e3c87f63e
   zh: ee80349da2269e46
@@ -111,8 +111,8 @@
   en: cc14a80a2415d339
   zh: 96c87aa3875167bf
 /dafeiyu-personality-plugin-design-2026-11-13/8-output-style-global-configuration/8-2-configuration-and-injection:
-  en: d5ed40e2d0b54abe
-  zh: dad29d7ab41b4e93
+  en: a68fbfeca8f46112
+  zh: f5e50bcdf878d21e
 /dafeiyu-personality-plugin-design-2026-11-13/8-output-style-global-configuration/8-3-acceptance-3-items:
   en: 730c01756f16f4b4
   zh: 1fa3fd7faa04ecc8
@@ -129,8 +129,8 @@
   en: 72da9f86165a6bb0
   zh: 3f3212cf22ad2a1d
 /dafeiyu-personality-plugin-design-2026-11-13/11-prerequisites-for-implementing-on-another-machine/11-1-packages-and-change-points:
-  en: 78bbc1eea9cca2ed
-  zh: 5803e53a0ed6dee9
+  en: 45c267337c54facf
+  zh: 2c4002ecfa18f4bb
 /dafeiyu-personality-plugin-design-2026-11-13/11-prerequisites-for-implementing-on-another-machine/11-2-implementation-order-prerequisites:
   en: a0e1cb8b3b137b33
   zh: 8d26caf32831dd8a

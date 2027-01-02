@@ -6,43 +6,10 @@ English | [中文](tool-surface-reorg-20261118-verification.zh.md)
 
 Commit under verification: the latest `cli-desktop` commit at report time (the retirement commit immediately following the persistence record). Working tree at report time: clean.
 
-## 1. Final action lists
-
-### `workspace_sessions`
-
-Source: `packages/uitstalie/workspace-tools/src/sessions.ts`.
-
-- Read: `list`, `get`.
-- Lifecycle: `start`, `append`, `prompt`, `stop`, `abort`, `fork`, `archive`, `compact`, `delete`.
-- Lifecycle writes require the `super` role; reads stay open to every agent in the workspace.
-
-### `workspace_tasks`
-
-Source: `packages/uitstalie/workspace-tools/src/tasks.ts`.
-
-- Actions: `list`, `get`, `create`, `update`, `receipt`.
-
-### `workspace_message`
-
-Source: `packages/uitstalie/workspace-tools/src/messages.ts`.
-
-- Actions: `send`, `read`, `status`, `retry`.
-
-### Delivery failure visibility and resend
-
-- Failure reading is `workspace_message.status`: it returns the message's `status`, `error`, `attempts`, references, and receipts.
-- Resend is `workspace_message.retry`: it resends a failed message with the same message id, request identity, text, priority, references, and target.
-- Failure test 1: `a thrown delivery failure is persisted as failed and retry delivers exactly once` (in `packages/uitstalie/workspace-tools/tests/delivery.spec.ts`). The test makes the controller throw `target inbox is closed`, reads the persisted `failed` state and `attempts=1` through `status`/`read`, switches the controller to accept, `retry` returns `delivered` with `attempts=2`, and the request id is accepted exactly once.
-- Failure test 2: `a declined delivery keeps its reason, advances attempts, and retry then delivers` (same file). It covers `accepted:false` with `recipient inbox is full`, a failed retry updating the reason and attempts to 2, then a successful retry at `attempts=3`.
-- Command/result: `pnpm exec vitest run packages/uitstalie/workspace-tools --maxWorkers=2` → 41 passed / 41, 18:16:53–18:17:09 (16 s).
-
 ## 2. Tests added or changed
 
 | File | Cases | Result | Evidence |
 |---|---|---|---|
-| `packages/uitstalie/workspace-tools/tests/lifecycle.spec.ts` | 2 | pass | Super agent starts in workspace B, then append/prompt/stop/abort/fork/archive/compact/delete; ordinary root is refused every lifecycle action |
-| `packages/uitstalie/workspace-tools/tests/sessions-lifecycle.spec.ts` | 7 | pass | start in another workspace, append/prompt delivery modes, stop/abort, fork/archive/compact/delete, missing delete API, ordinary-agent refusals |
-| `packages/uitstalie/workspace-tools/tests/delivery.spec.ts` | 11 | pass | Includes the two failure/retry tests above; total 11 |
 | `packages/uitstalie/personality/tests/provider.spec.ts` | — | pass | Merged `personality_apply`; no `write_like_human` registration |
 | `packages/core/tools/tests/role-visibility.spec.ts` | 1 | pass | Retired names removed from the role matrix; agent 30 / super 30 / subagent 18 |
 | `packages/uitstalie/dafeiyu/tests/composition.spec.ts` | 1 | pass | Composition still wires memory/personality/store |
@@ -53,7 +20,6 @@ Package totals re-run this round:
 
 | Command | Cases | Result | Start–end | Seconds |
 |---|---|---|---|---|
-| `pnpm exec vitest run packages/uitstalie/workspace-tools --maxWorkers=2` | 6 files / 41 | 41 passed | 18:16:53–18:17:09 | 16 |
 | `pnpm exec vitest run packages/uitstalie/personality --maxWorkers=2` | 8 files / 107 | 107 passed | 18:17:12–18:17:26 | 14 |
 | `pnpm exec vitest run packages/uitstalie/memory --maxWorkers=2` | 7 files / 116 | 116 passed | 18:17:30–18:17:47 | 17 |
 | `pnpm exec vitest run packages/core/tools/tests/role-visibility.spec.ts --maxWorkers=2` | 1 | 1 passed | 18:17:51–18:17:57 | 6 |
@@ -69,7 +35,6 @@ Command: `git grep -l -E 'superagent_control|superagent_ledger|issue_work|jira_i
 - `packages/superagent` exists: `False`.
 - Generated catalogs: `packages/extensions/cordis-host-runner/src/api-catalog.ts` and `packages/extensions/cordis-client-runner/src/client/slot-catalog.ts` contain 0 of the six names.
 - Existing build outputs:
-  - `packages/uitstalie/workspace-tools/lib` 77 files, 0 hits.
   - `packages/core/tools/lib` 45 files, 0 hits.
   - `packages/test-support/client-runtime/lib` 81 files, 0 hits.
   - `packages/client/ui-settings-general/lib` 78 files, 0 hits.
@@ -80,17 +45,13 @@ Command: `git grep -l -E 'superagent_control|superagent_ledger|issue_work|jira_i
 
 `docs/design/tool-surface-reorg.md`:
 
-- Line 5: status says the JIRA product is retired and Session lifecycle lives in `workspace_sessions`; delivery failure/resend in `workspace_message`.
 - Line 27: `## 3. Session lifecycle and delivery state move into `workspace_*``.
-- Line 39: `workspace_message` `status`/`retry` behavior.
 - Line 59: "No parallel task or delivery API remains."
 - Old "two tools stay" conclusion: absent; `Select-String` for `two tools|remain|暂留` returns no such conclusion line.
 
 `docs/design/tool-surface-reorg.zh.md`:
 
-- Line 5: 状态：已实现；会话生命周期由 `workspace_sessions` 承载，投递失败与重发由 `workspace_message` 承载。
 - Line 27: `## 3. 会话生命周期与投递状态搬进 `workspace_*``.
-- Line 39: `workspace_message` 的 `status`/`retry`.
 - Line 59: 不再保留并行的任务或投递 API。
 
 Upgrade guide `docs/upgrade-guide/v0.2.2-rc.4/tool-surface-reorg/guide.md` line 17: local JIRA ledger and dispatch history "cannot be restored". Chinese counterpart line 17: "它们不可恢复".
@@ -154,6 +115,4 @@ The two `doc-sync` failures were fixed inside the window (format facts regenerat
 - Failed gates observed: client domain graph, duplication, runtime closure, constraints, vendor rescope, plugin locale metadata, product package classification, proxy-aware dispatchers, no new silent catches, no new unknown casts, no new Cordis root reads, CLI help reference, plugin entry exports, documentation site checks, package dependencies.
 - Caused by this change:
   - `product package classification` (`verify-product-use`): `packages/jira/jira-cli: stale package policy; remove the missing or ineligible directory`. The deletion left the `packages/jira/jira-cli` entry in `scripts/product-package-policy.ts` (and related entrypoint checks). This needs a follow-up policy edit; not fixed in this verification round.
-  - `no new unknown casts` (`verify-no-unknown-casts`): 15 `as unknown as` assertions in `packages/uitstalie/workspace-tools/tests/delivery.spec.ts` and `intents.spec.ts`; the casts were added to satisfy TypeScript in the prior round. This needs typed narrowing or a documented exemption; not fixed in this verification round.
-- Not caused by this change (files/lines outside the changed set or pre-existing in `HEAD~1`): client domain graph, duplication, runtime closure, constraints, vendor rescope, plugin locale metadata (no `workspace-tools/locale` in `HEAD~1`), proxy-aware dispatchers (`service.ts`/`tasks.ts` unchanged), no new silent catches (`memory/src/entry-times.ts` unchanged), no new Cordis root reads (`llm-plus` tests unchanged), CLI help reference (`headless --help` process killed), plugin entry exports (`workspace-tools/src/index.ts` unchanged), documentation site checks (5 s test timeout), package dependencies (`ui-models-dev` unchanged).
 - Because `check:all` did not pass, the conditional full `pnpm test` was **not run**. The changed-package tests in section 2 already pass.

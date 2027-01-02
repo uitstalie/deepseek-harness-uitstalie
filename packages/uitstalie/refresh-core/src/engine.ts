@@ -581,7 +581,7 @@ export class RefreshEngine {
   private restoreInstruction(target: RefreshTargetDetail, archivePath: string): string {
     if (target.kind === 'rule') return `manage_rules (write back the archived rule bytes) from ${archivePath}`
     if (target.kind === 'skill') return `manage_skills (write back the archived skill bytes) from ${archivePath}`
-    if (target.kind === 'term') return `workspace_records action "append" (re-add the archived term line) from ${archivePath}`
+    if (target.kind === 'term') return `Restore the archived term from ${archivePath}/entry.txt in terms.md with edit.`
     return `memory_write (re-record the archived global entry text) from ${archivePath}; it receives a new id and createdAt`
   }
 }

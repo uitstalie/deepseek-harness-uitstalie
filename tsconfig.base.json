@@ -581,8 +581,7 @@
       // END uitstalie-k3
       "@deepseek-ai/dsh-system-environment/src/*": ["./packages/uitstalie/system-environment/src/*"],
       // END uitstalie-k3
-      // BEGIN uitstalie-deepseek-flash, 2026/12/06, P35, 两个子路径入口（workspace-tools/startup、agent-preset/tool-defer）由组合配置引用，生成器不推断子路径，手写别名让 tsx 源码启动不依赖 lib/
-      "@deepseek-ai/dsh-workspace-tools/startup": ["./packages/uitstalie/workspace-tools/src/startup.ts"],
+      // BEGIN uitstalie-deepseek-flash, 2026/12/06, P35, 子路径入口（agent-preset/tool-defer）由组合配置引用，生成器不推断子路径，手写别名让 tsx 源码启动不依赖 lib/
       "@deepseek-ai/dsh-agent-preset/tool-defer": ["./packages/preset/agent-preset/src/tool-defer.ts"],
       "@deepseek-ai/dsh-agent-preset/tool-face": ["./packages/preset/agent-preset/src/tool-face.ts"],
       // END uitstalie-deepseek-flash
@@ -612,7 +611,6 @@
       "@deepseek-ai/dsh-uitstalie-memory": ["./packages/uitstalie/memory-bundle/src/index.ts"],
       "@deepseek-ai/dsh-uitstalie-personality": ["./packages/uitstalie/personality-bundle/src/index.ts"],
       "@deepseek-ai/dsh-uitstalie-writing-lint": ["./packages/uitstalie/writing-lint-bundle/src/index.ts"],
-      "@deepseek-ai/dsh-uitstalie-workspace": ["./packages/uitstalie/workspace-bundle/src/index.ts"],
       // END uitstalie-deepseek-flash
       // END uitstalie-k3
       // BEGIN uitstalie-k3, 2026/10/09, task23, 组合测试运行时按组合清单 import '<pkg>/client'，缺该别名则整组组合规格失败
@@ -899,10 +897,7 @@
       "@deepseek-ai/dsh-working-directory-context": ["./packages/context/working-directory-context/src"],
       "@deepseek-ai/dsh-workspace": ["./packages/workspace/workspace/src"],
       "@deepseek-ai/dsh-workspace-changes": ["./packages/deliverables/workspace-changes/src"],
-      "@deepseek-ai/dsh-workspace-file": ["./packages/uitstalie/workspace-file/src"],
       "@deepseek-ai/dsh-workspace-storage": ["./packages/workspace/workspace-storage/src"],
-      "@deepseek-ai/dsh-workspace-taskmanager": ["./packages/uitstalie/workspace-taskmanager/src"],
-      "@deepseek-ai/dsh-workspace-tools": ["./packages/uitstalie/workspace-tools/src"]
       // END generated package aliases
     }
   }

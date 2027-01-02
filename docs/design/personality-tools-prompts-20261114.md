@@ -268,7 +268,6 @@ Output style never overrides safety, approval, sandbox, tool permission, or work
 
 Status reporting discipline:
 - State done / blocked / failed / unverified only from tool receipts; without a receipt, write "report delivery unconfirmed".
-- After a dispatch or a question, end your turn: the reply is queued for your next turn and opens it. Do not sleep in a shell command, do not poll `workspace_sessions get`, and do not loop waiting for a message; a message is delivered only at a turn boundary.
 - Do not promise background monitoring; when a result spans turns, say it will arrive as a new turn.
 - Without start.stage=prompted, do not write "started/dispatched".
 - Mark repeated reports as duplicate; write routing as "→ reuse <title> (<id>)" or "→ new <title>, reason: …".
@@ -290,7 +289,6 @@ Output style never overrides safety, approval, sandbox, tool permission, or work
 
 Status reporting discipline:
 - State done / blocked / failed / unverified only from tool receipts; without a receipt, write "report delivery unconfirmed".
-- After a dispatch or a question, end your turn: the reply is queued for your next turn and opens it. Do not sleep in a shell command, do not poll `workspace_sessions get`, and do not loop waiting for a message; a message is delivered only at a turn boundary.
 - Do not promise background monitoring; when a result spans turns, say it will arrive as a new turn.
 - Without start.stage=prompted, do not write "started/dispatched".
 - Mark repeated reports as duplicate; write routing as "→ reuse <title> (<id>)" or "→ new <title>, reason: …".
@@ -325,8 +323,6 @@ The default `WRITING_RULES.yaml` is `rules: []`, so the section text is **empty*
 No writing rules are enabled by default: `rules: []` produces an empty section, which assembly drops. The limits are **100 rules**, **240 characters per rule**, and **32 KiB total** (`writing-rules.ts:27-33`); only the first **40** enabled rules are resident. A longer set is stored but emits a `N rule(s) not injected: resident limit is 40.` line.
 
 ### Order after the 702 retirement
-
-The former `SUPERAGENT_SECTION` (`superagent:dispatcher`, order **702**) was deleted with the `jira-agent` package; at the time it was registered only for the super agent, and the order was **100 → 690 → 695 → 702**, followed by 704 (workspaces), 705 (conventions), and 706 (running). The current fixed order table has only 100 (personality), 690 (output-style), and 695 (writing-rules); workspace-tools registers the workspace directory at 700, and 702, 703, and 704–706 do not exist.
 
 702 was not a personality section and was about 80 lines; this document only records the order and does not copy the full text. That section is deleted.
 

@@ -1,7 +1,5 @@
 # 特性开关（feature flag）控制：评估与设计草案（2026-12-05）
 
-> 状态：现行｜2026-12-28｜开关机制仍在使用；运行时默认值按 2026-12-09 拍板全开；定义点迁至 `packages/core/feature`，`FEATURE_NAMES` 当前为 13 项（`softToolPolicy` / `agentInstructions` / `toolPairRepair` / `signalDiscipline` / `workspaceRole` / `subagentPresetDefault` / `headlessPolicy` / `alwaysVisibleTools` / `workspaceDecisionSeam` / `workspaceDispatchRelations` / `workspaceStorageMirror` / `providerDeveloperInstructions` / `systemReminderFence`），`sessionIndexStatus` 与 `sessionSearchDefaultBundle` 已删除；四个零读取空壳开关已删除；其余原生分支行为按「纯通用能力 / 强绑面 / 受开关控制」逐项归类收口，共享分支常量统一收敛于 `packages/core/feature/src/constant.ts`
-
 结论：TypeScript 侧可用「`feature.ts` 定义点 + 两层取值 + `feature.<name>.isEnabled()` / `isDisabled()` 读取 + `apply` 首句 gate」实现，不需要编译期宏；开关只切换*附加*行为，关闭时行为与 upstream 一致，而**默认值是发行方的事**——口径为上游兼容层默认关、uitstalie 发行版默认全开（2026-12-09 用户拍板，见 02 §四）：这是本分支自己的分发，不必为兼容保守而阉割功能，改回等价 upstream 只需改 `runtimeDefault` 与 `built` 两个值。这套机制与 [2026-12-08-alpha4-接口适配.md](2026-12-08-alpha4-接口适配.md) §六 的硬性要求是同一套，`feature.ts` 是它的定义点而不是另一套机制。分类：21 个已标注文件里 13 个可干净收敛为开关，8 个结构性强绑（desktop 打包、preset 文件、生成物、门禁聚合清单），强绑项以「记录差异 + 合并时保留」代替开关。
 
 ## 1. 统一机制：两层 + 读取 API
@@ -87,8 +85,6 @@
 | `feature.subagentPresetDefault` | `true` | `true` | `feature.subagentPresetDefault` | tool-subagent 中未配置的独立 spawn 子级默认 `subagent-slim` | 继承父预设 |
 | `feature.headlessPolicy` | `true` | `true` | `feature.headlessPolicy` | headless 的 `--policy` 开关与配置字段 | 恢复 `--permission-mode` 与 permissionPresets 路径 |
 | `feature.alwaysVisibleTools` | `true` | `true` | `feature.alwaysVisibleTools` | preset 的 `tool-face` 追加始终可见基线 | 只保留 allow 列表 |
-| `feature.workspaceDecisionSeam` | `true` | `true` | `feature.workspaceDecisionSeam` | 委派 Agent 的决策记录 | 不记录派发决策 |
-| `feature.workspaceDispatchRelations` | `true` | `true` | `feature.workspaceDispatchRelations` | 跨 Workspace 会话读取的派发关系授权 | 不做派发关系授权 |
 | `feature.workspaceStorageMirror` | `true` | `true` | `feature.workspaceStorageMirror` | per-domain 存储镜像 | 不执行已注册的镜像 |
 | `feature.providerDeveloperInstructions` | `true` | `true` | `feature.providerDeveloperInstructions` | 不支持工具更新的路由上的非工具 developer 指令 | 丢弃非工具 developer 指令 |
 | `feature.systemReminderFence` | `true` | `true` | `feature.systemReminderFence` | 运行时上下文的 system-reminder 定界符转义 | 不转义定界符 |
@@ -109,4 +105,3 @@
 
 1. 已定：命名统一为 `feature.<name>`，名字与 `feature.ts` 的联合类型一一对应；读取只经 `feature.<name>.isEnabled()` / `isDisabled()`，不存在 `Config` 字段这一层，也不再另立一套开关名。
 2. `permission-presets` 是否也要拆成「upstream 档位 + 本地附加档位」两段数据，从而具备开关可能。
-3. 部署级开关（G5 的 `DSH_WORKSPACE_STORAGE`，`packages/uitstalie/workspace-tools/src/workspace-storage-dual.ts:47`）如何进两层模型：它读一次环境变量、改动要重启、值是 `legacy | dual | unified` 而非布尔，所以两层都不完全贴合——只读层要求重新构建，运行时层要求运行期可变。归法二选一：收编进 `feature.ts` 的只读层（部署期决定、改需重启，按静态推导登记），或记为唯一例外并在注释写明理由；不放进运行时层。定之前按例外记，不让它变成第二套开关。

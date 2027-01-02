@@ -45,7 +45,6 @@ it.skipIf(MODE === 'record')('admits the read-only sidechat:policy prompt sectio
     compareReplaySession: false,
   })
   try {
-    // The local workspace-tools prompt names the registered workspace count.
     await scaffold.ctx.workspaceRegistry.create(scaffold.workspaceCwd)
     const { sessionId: mainId } = await scaffold.ctx.sessionController.create({ cwd: scaffold.workspaceCwd })
     const main = scaffold.ctx.agents.get(mainId)

@@ -35,15 +35,6 @@ export function classifyAttentionEvent(
         : { category: 'turnComplete', sessionId }
     case 'tool/call':
       return INPUT_TOOLS.has(event.data.name) ? { category: 'needsInput', sessionId } : undefined
-    case 'user/message': {
-      // Workspace deliveries enter the target session as user messages with a
-      // stable bracket marker; plain user prompts stay silent.
-      const first = event.data.content.find(block => block.type === 'text')
-      const text = first?.type === 'text' ? first.text : ''
-      return text.startsWith('[workspace_message]') || text.startsWith('[task-report]')
-        ? { category: 'crossSession', sessionId }
-        : undefined
-    }
     default:
       return undefined
   }

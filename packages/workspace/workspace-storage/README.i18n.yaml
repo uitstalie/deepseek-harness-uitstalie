@@ -3,32 +3,32 @@
 # After editing either side, bring the other along and re-record with:
 #   pnpm run verify-translation-pairing --write packages/workspace/workspace-storage/README.md
 /:
-  en: c755cb76139c2f7b
-  zh: f7ab70c7a0f86068
+  en: 01dd52aecdb9ce8a
+  zh: 2a62993a82c82a0c
 /deepseek-ai-dsh-workspace-storage:
   en: 02b8b7bb64fa11cd
   zh: 34d9c7383f09f11b
 /deepseek-ai-dsh-workspace-storage/summary:
-  en: 72a61350aea7545e
-  zh: 79ffec51a2bbc464
+  en: 23135e61a0205e5a
+  zh: ef4971435df7ee75
 /deepseek-ai-dsh-workspace-storage/table-of-contents:
-  en: adf9a038054ac61b
-  zh: 660065a99ec60f1f
+  en: 0572d3d4d57d7222
+  zh: 409503d301c01a77
 /deepseek-ai-dsh-workspace-storage/use-this-package:
-  en: ce31a3bc35b2c3c8
-  zh: 5c858ac04c777146
-/deepseek-ai-dsh-workspace-storage/storage-and-removal-guard:
-  en: ef9dd8006eac9063
-  zh: b2792d637b8a91fd
+  en: 6c1bfe16d1d74b9c
+  zh: 8f38945532046c8e
+/deepseek-ai-dsh-workspace-storage/storage-routing:
+  en: 546c4b7e8c27ae7b
+  zh: 88031eff0833f380
 /deepseek-ai-dsh-workspace-storage/model-experience:
-  en: 65775c2d832a4459
-  zh: ff394420181ddf7c
+  en: 1974b098fffcaca4
+  zh: f87c8fd926d9fee8
 /deepseek-ai-dsh-workspace-storage/model-experience/kv-cache-effect:
   en: 51aca5cc1ccd8704
   zh: 4701ede5e8652407
 /deepseek-ai-dsh-workspace-storage/known-limitations-and-deferred-work:
-  en: 45566c9953d7b042
-  zh: 7ba5868d87a3dc22
+  en: 662f712164ce4fb2
+  zh: efa5368c9a68a2d2
 /deepseek-ai-dsh-workspace-storage/known-limitations-and-deferred-work/dev-note:
   en: e67f633dc6fe7773
   zh: 8ec3e73528ddb1a6

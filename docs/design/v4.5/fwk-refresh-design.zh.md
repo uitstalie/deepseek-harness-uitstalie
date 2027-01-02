@@ -2,7 +2,7 @@
 
 [English](fwk-refresh-design.md) | 中文
 
-状态：v4.5 交付设计，`refresh` 基础能力与 `all` 扩展已在 `packages/uitstalie/refresh` 实现；`workspace-file` 注册 `project_index`｜2027-01-01｜来源：用户要求先记录 `refresh all` 设计，再实现。本文取代 [以工具为中心的 FWK 重设计](fwk-tool-first.zh.md) 与 [refresh project_overview 子命令](refresh-project-overview.zh.md)，并整体作废 [refresh state.json](refresh-state-json.zh.md)：`refresh` 只做只读校验，不读写 `.dsh/state.json`。
+状态：`packages/uitstalie/refresh` 提供只读校验和 `all` 自查规则。
 
 ## 职责
 
@@ -20,12 +20,6 @@
 - `all: true`：返回固定的自查规则文本；不能与其他参数组合。
 
 `project_overview` 的调用读取 `AGENTS.md` 与 `.dsh/workspace/index.md` 的内容，并对索引中的本地链接目标做存在性检查（只探测、不读取目标正文）；不接收文件内容、路径或重写参数，也不隐式写入任何文件。
-
-## workspace-file 注册的 `project_index` 项
-
-`workspace-file` 通过既有 `ctx.refresh` 服务注册 `project_index`。该项不接收参数，原样复用现有只读 `workspace_index check` 逻辑，不增加或改变规则。它读取 `.dsh/projects/index.md` 与索引到的 `structure.md` 文件，再把既有检查结果与诊断放入标准 `{ status, message }` 返回值。它不创建、更新或删除文件。
-
-挂载 `workspace-file` 时，`refresh list` 与 `help` 显示该项。缺少 refresh 注册服务时，`workspace-file` 加载失败，不会静默省略该项。此项不改变 `project_overview` 或 `all`。
 
 ## all 固定规则响应
 
@@ -74,7 +68,7 @@
 
 - 目标缺失时，状态为 `needs_changes`，提示文本点名缺失的文件和应由 Agent 补写的内容。
 - 目标存在时运行机械格式检查；发现违规时，提示文本列出文件、行号、规则和修正办法。
-- 只有两份文档都存在并且全部检查通过，状态才是 `ok`。此项不改变独立的 `project_index` 项。
+- 两份文档均存在且通过所有检查时，状态才是 `ok`。
 - 校验不修改或创建任何文件，不读写 `.dsh/state.json`，也不比较上次摘要。
 
 ## 写作规范
@@ -115,7 +109,6 @@
 
 本稿只重写 `refresh`，不再让 `refresh` 承担知识条目的退场操作，也不再使用旧共享 `refresh-core` 内核。按 FWK 总设计已定的方向：
 
-- `workspace_index` 模型工具退场，不迁入 `workspace-file`；Agent 用普通文件工具写文档。其既有只读项目索引与结构检查逻辑由 `workspace-file` 以 `project_index` 名称注册到 `refresh`。
 - `manage_rules` 与 `manage_skills` 在普通工作区文档覆盖它们当前服务的规则后退场；原生技能不在本次替换范围。
 - `agent-instructions-plus` 不再把 `.dsh/rules` 或其他规则块注入指令基线；它保留为通用上下文来源切面，其他上下文来源另行处理。
 - `refresh-core` 退场，新 `refresh` 不依赖它；全局记忆的 `refresh_global` 保持自己的工具范围，若仍使用旧内核则在后续实现中解耦。
@@ -123,9 +116,7 @@
 
 ## 实现与文档影响（已批准）
 
-`refresh` 保持现有工具、`list`、`help`、`project_overview` 与 `all` 契约。`workspace-file` 用既有 `ctx.refresh` 服务注册无参数 `project_index`，原样复用 `.dsh/projects/index.md` 与结构文件的 `workspace_index` 检查规则，不写文件；refresh 服务缺失时 `workspace-file` 加载失败。`project_overview` 的路径与 P1-P9 规则不变。
-
-文档同步范围包括 `refresh`、`fwk-core`、`uitstalie` 的 README、包/本地化/工具目录生成项、相关 Web 快照，以及 v4.5 的 `fwk-tool-first`、`refresh-project-overview`、`refresh-state-json` 和索引；`knowledge-refresh-and-refresh-global` 中仍称新 `refresh` 消费 `workspaceTerms` 的文字须改为已不适用。
+`refresh` 提供 `list`、`help`、`project_overview` 和 `all`，不写文件。
 
 ## 与旧设计的关系
 

@@ -1,11 +1,5 @@
 /**
- * The wire schema of the ask-user tool, shared by the Host tool and the
- * workspace-aware variant that wraps it.
- *
- * `ask_user_question` and `ask_user_question_plus` send the same request to the
- * host's user-questions service, so both definitions read the parameters and
- * answer schema from here instead of each carrying a copy. The variant adds
- * `forwardedTo` to the output on its own.
+ * The wire schema of the ask-user tool.
  * @module @deepseek-ai/dsh-ask-user-schema
  */
 

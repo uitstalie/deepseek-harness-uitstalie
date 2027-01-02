@@ -212,8 +212,6 @@ interface WritingRulesDocument {
 | 695 | `personality:writing-rules` | section | all | Enabled writing rules; includes the priority line when any are enabled |
 | 1000+ | Tool sections | section | all | Tool descriptions |
 
-**702, 703, and 704–706 do not exist.** 702 and 704–706 were deleted with the JIRA retirement, and there is no `dispatch-brief.md`; do not add a separate dispatch section or data file. The current fixed table ends at 695, and workspace-tools registers the workspace directory at 700. The three new names are `PERSONALITY` (100), `PERSONALITY_OUTPUT_STYLE` (690), and `PERSONALITY_WRITING_RULES` (695); all three are added to `SECTION_ORDERS` and resolved through `getSectionOrder`.
-
 ### 4.2 Cache impact
 
 | Change | Invalidated range | Design tradeoff |
@@ -373,7 +371,6 @@ Result contract:
 - Do not require memory_search; do not modify ACLs, admin permissions, or system directories.
 ```
 
-- At the time the template sat at the same layer as the existing rules; that section is deleted, and the template content is now expressed by intent cards and the `workspace_tasks` coverage map.
 - 2026-11-14 user decision: comparison, selection, and A/B acceptance must give per-dimension verdicts with numeric evidence, name which dimension improves or worsens and under what condition, and mark unmeasured dimensions "untested + why"; a single "better overall" verdict is forbidden.
 - 2026-11-14 user criticism: do not dispatch implementation paths, commands, or step lists; give only goal, acceptance, and boundaries, and offer a method only when the workspace says it cannot start.
 - The 704 (workspace identity), 705 (target workspace conventions), and 706 (long-task status) sections of the time were deleted with JIRA together with 702; that relationship no longer holds, and there is no new order.
@@ -501,7 +498,6 @@ Output style never overrides safety, approval, sandbox, tool permission, or work
 Fixed status constraints (not disabled by configuration):
 
 - State `done / blocked / failed / unverified` only from tool receipts; without a receipt, write "report delivery unconfirmed".
-- After a dispatch or a question, end your turn; the reply arrives as your next turn (messages are delivered only at a turn boundary). Do not sleep, do not poll `workspace_sessions get`, and do not loop waiting for a message.
 - Do not promise background monitoring; when a result spans turns, say it will arrive as a new message.
 - Without `start.stage=prompted`, do not write "started/dispatched".
 - Mark repeated reports as `duplicate`; write routing as `→ reuse <title> (<id>)` or `→ new <title>, reason: …`.
@@ -566,7 +562,6 @@ Do 1 first because "drop the old implementation directly" is the highest constra
 | Old personality implementation | `packages/uitstalie/personality` | Delete the old provider/tools/commands/proposals/overlay; put the new implementation in the same package or a new one, and per decision 4 do not reuse the old API |
 | Old UI | `packages/uitstalie/ui-personality` | Remove the old proposal pages/settings fields; build new output-style/writing-rules pages separately |
 | Organizer | `packages/uitstalie/dafeiyu` | The new personality can still register as a capability; tools and sections use the existing contribution |
-| prompt order | `packages/core/system-prompt` | 100/690/695 reuse/add fixed orders; workspace-tools registers the workspace directory at 700; 702 is retired, and mechanisms outside the fixed table do not change |
 | super agent rules (retired) | The former `jira-agent` package, deleted | No change needed; the current dispatch and return contract is in the [memory and workspace design](memory-scoping.md) section 6.5 |
 | Global file service | `packages/uitstalie/store-atom`, `packages/fs/fs` | Global `$DSH_HOME` reads/writes, version guard, file watching |
 | web mounting | `packages/bundle/web-app/cordis.patch.uitstalie.yml` | Replace old personality/UI lines; new tools and pages need new lines |
